@@ -1,6 +1,27 @@
 #include "opencv2/highgui.hpp"
 #include "opencv2/opencv.hpp"
 #include "opencv2/tracking.hpp"
+#include <vector>
+
+using Contour = std::vector<cv::Point>;
+
+cv::Mat getBoundsMask(const cv::Mat hsv, const cv::Scalar &lower_bound,
+                      const cv::Scalar &upper_bound) {
+  cv::Mat mask;
+  cv::inRange(hsv, lower_bound, upper_bound, mask);
+
+  // clean the mask
+  cv::erode(mask, mask, cv::Mat(), cv::Point(-1, -1), 2);
+  cv::dilate(mask, mask, cv::Mat(), cv::Point(-1, -1), 2);
+
+  return mask;
+}
+
+std::vector<Contour> getContours(const cv::Mat &hsv, cv::Mat &mask) {
+  std::vector<Contour> contours;
+  cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+  return contours;
+}
 
 int main() {
 
@@ -23,24 +44,13 @@ int main() {
     cv::Mat hsv;
     cv::cvtColor(frame, hsv, cv::COLOR_BGR2HSV);
 
-    // Threshold the HSV image to get only white colors
-    cv::Mat mask;
-    // cv::Scalar lower_white(0, 0, 200);    // Lower bound for white
-    // cv::Scalar upper_white(180, 40, 255); // Upper bound for white
-    // cv::inRange(hsv, lower_white, upper_white, mask);
-
-    cv::Scalar lower_black(0, 0, 0);      // Lower bound for black
-    cv::Scalar upper_black(180, 255, 70); // Upper bound for black
-    cv::inRange(hsv, lower_black, upper_black, mask);
-
-    // clean the mask
-    cv::erode(mask, mask, cv::Mat(), cv::Point(-1, -1), 2);
-    cv::dilate(mask, mask, cv::Mat(), cv::Point(-1, -1), 2);
+    // Threshold the HSV image
+    cv::Scalar lower_black(0, 0, 0);
+    cv::Scalar upper_black(180, 255, 70);
+    cv::Mat mask = getBoundsMask(hsv, lower_black, upper_black);
 
     // Find contours
-    std::vector<std::vector<cv::Point>> contours;
-    cv::findContours(mask, contours, cv::RETR_EXTERNAL,
-                     cv::CHAIN_APPROX_SIMPLE);
+    std::vector<Contour> contours = getContours(hsv, mask);
 
     double min_area = 0.01;
     for (size_t i = 0; i < contours.size(); i++) {
@@ -63,8 +73,8 @@ int main() {
       break;
   }
 
+  // cleanup
   video.release();
-
   cv::destroyAllWindows();
 
   return 0;
