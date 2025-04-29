@@ -4,8 +4,7 @@
 
 int main() {
 
-  // Create video capturing object
-  // 0 opens default camera, otherwise filename as argument
+  // 0 opens default camera
   cv::VideoCapture video(0);
 
   // Check that video is opened
@@ -26,9 +25,13 @@ int main() {
 
     // Threshold the HSV image to get only white colors
     cv::Mat mask;
-    cv::Scalar lower_white(0, 0, 200);    // Lower bound for white
-    cv::Scalar upper_white(180, 40, 255); // Upper bound for white
-    cv::inRange(hsv, lower_white, upper_white, mask);
+    // cv::Scalar lower_white(0, 0, 200);    // Lower bound for white
+    // cv::Scalar upper_white(180, 40, 255); // Upper bound for white
+    // cv::inRange(hsv, lower_white, upper_white, mask);
+
+    cv::Scalar lower_black(0, 0, 0);      // Lower bound for black
+    cv::Scalar upper_black(180, 255, 70); // Upper bound for black
+    cv::inRange(hsv, lower_black, upper_black, mask);
 
     // clean the mask
     cv::erode(mask, mask, cv::Mat(), cv::Point(-1, -1), 2);
@@ -39,25 +42,13 @@ int main() {
     cv::findContours(mask, contours, cv::RETR_EXTERNAL,
                      cv::CHAIN_APPROX_SIMPLE);
 
-    // Find the largest contour
-    int largest_area = 0;
-    int largest_contour_index = -1;
+    double min_area = 0.01;
     for (size_t i = 0; i < contours.size(); i++) {
       double area = cv::contourArea(contours[i]);
-      if (area > largest_area) {
-        largest_area = area;
-        largest_contour_index = i;
-      }
-    }
-
-    // Draw a circle around the detected white object
-    if (largest_contour_index >= 0) {
-      cv::Point2f center;
-      float radius;
-      cv::minEnclosingCircle(contours[largest_contour_index], center, radius);
-
-      // Draw only if the radius is reasonable
-      if (radius > 10) {
+      if (area > min_area) {
+        cv::Point2f center;
+        float radius;
+        cv::minEnclosingCircle(contours[i], center, radius);
         cv::circle(frame, center, static_cast<int>(radius),
                    cv::Scalar(0, 255, 0), 2);
       }
