@@ -6,7 +6,7 @@ project(OpenCVTest)
 find_package(OpenCV REQUIRED)
 
 # Add the executable
-add_executable(obj_tracking obj-tracking.cpp)
+add_executable(multipoint-tracking multipoint-tracking.cpp)
 
 # Link OpenCV libraries
-target_link_libraries(obj_tracking ${OpenCV_LIBS})
+target_link_libraries(multipoint-tracking ${OpenCV_LIBS})
