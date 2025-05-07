@@ -18,7 +18,7 @@
             # ... other non-ROS packages
             (with pkgs.rosPackages.jazzy; buildEnv {
               paths = [
-                ros-desktop
+                  desktop-full
                 # ... other ROS packages
               ];
             })
