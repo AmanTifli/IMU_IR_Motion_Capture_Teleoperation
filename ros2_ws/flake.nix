@@ -33,7 +33,10 @@
             pkgs.gtk2              # Or pkgs.gtk3 if you use GTK3
             opencvWithGtk
             (with pkgs.rosPackages.jazzy; buildEnv {
-              paths = [ desktop ];
+              paths = [ 
+                  desktop
+                  ament-cmake-core
+              ];
             })
           ];
 
