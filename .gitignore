@@ -1,1 +1,50 @@
+# nix ignores
 devshell
+
+# ROS 2 colcon build artifacts
+build/
+install/
+log/
+
+# ROS 2 overlay workspaces
+*.pyc
+*.pyo
+*.swp
+*.bak
+*.tmp
+*.DS_Store
+
+# ROS 2 launch file logs and cache
+.launch_config.yaml
+.rosinstall
+.rosdeps
+
+# ROS-specific
+.ros/
+
+# Python virtual environments
+venv/
+env/
+ENV/
+
+# CMake artifacts
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+
+# VSCode and CLion IDE config
+.vscode/
+.idea/
+
+# Colcon metadata
+.colcon/
+
+# ROS 2 tools (e.g. rosdep keys or keyring)
+*.key
+*.gpg
+
+# Optional: exclude user config files
+*.user
+*.code-workspace
+
