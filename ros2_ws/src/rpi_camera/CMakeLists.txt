@@ -9,8 +9,12 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(sensor_msgs REQUIRED)
+find_package(OpenCV REQUIRED)
+find_package(cv_bridge REQUIRED)
 add_executable(rpi_camera src/rpi_camera_node.cpp)
-ament_target_dependencies(rpi_camera rclcpp std_msgs)
+ament_target_dependencies(rpi_camera rclcpp std_msgs sensor_msgs OpenCV
+                          cv_bridge)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -24,8 +28,6 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 endif()
 
-install(TARGETS
-  rpi_camera
-  DESTINATION lib/${PROJECT_NAME})
+install(TARGETS rpi_camera DESTINATION lib/${PROJECT_NAME})
 
 ament_package()
