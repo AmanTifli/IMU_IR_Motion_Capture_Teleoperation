@@ -36,6 +36,11 @@
               paths = [ 
                   desktop
                   ament-cmake-core
+                  ament-cmake
+                  rclcpp
+                  std-msgs
+                  sensor-msgs
+                  cv-bridge
               ];
             })
           ];
