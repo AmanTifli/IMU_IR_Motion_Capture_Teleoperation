@@ -1,38 +1,56 @@
 #include <chrono>
+#include <cv_bridge/cv_bridge.hpp>
 #include <memory>
-#include <string>
+#include <opencv2/opencv.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <sensor_msgs/msg/image.hpp>
 
-#include "rclcpp/rclcpp.hpp"
-#include "std_msgs/msg/string.hpp"
+class RpiCameraNode : public rclcpp::Node
+{
+  private:
+    rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr imagePublisher_;
+    rclcpp::TimerBase::SharedPtr timer_;
+    cv::VideoCapture video_;
 
-using namespace std::chrono_literals;
+  public:
+    RpiCameraNode() : Node("rpi_camera_node"), video_(0)
+    {
+        imagePublisher_ = this->create_publisher<sensor_msgs::msg::Image>("camera/image_raw", 10);
+        timer_ =
+            this->create_wall_timer(std::chrono::milliseconds(100), std::bind(&RpiCameraNode::timer_callback, this));
 
-/* This example creates a subclass of Node and uses a fancy C++11 lambda
- * function to shorten the callback syntax, at the expense of making the
- * code somewhat more difficult to understand at first glance. */
+        if (!video_.isOpened())
+        {
+            RCLCPP_ERROR(this->get_logger(), "Failed to open camera");
+            rclcpp::shutdown();
+        }
 
-class RpiCameraNode : public rclcpp::Node {
-public:
-  RpiCameraNode() : Node("rpi_camera_node"), count_(0) {
-    publisher_ = this->create_publisher<std_msgs::msg::String>("topic", 10);
-    auto timer_callback = [this]() -> void {
-      auto message = std_msgs::msg::String();
-      message.data = "Hello, world! " + std::to_string(this->count_++);
-      RCLCPP_INFO(this->get_logger(), "Publishing: '%s'", message.data.c_str());
-      this->publisher_->publish(message);
-    };
-    timer_ = this->create_wall_timer(500ms, timer_callback);
-  }
+        RCLCPP_INFO(this->get_logger(), "RpiCameraNode started.");
+    }
 
-private:
-  rclcpp::TimerBase::SharedPtr timer_;
-  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr publisher_;
-  size_t count_;
+  private:
+    void timer_callback()
+    {
+        cv::Mat frame;
+        if (!video_.read(frame))
+        {
+            RCLCPP_WARN(this->get_logger(), "Failed to capture image");
+            return;
+        }
+
+        std_msgs::msg::Header header;
+        header.stamp = this->now();
+        header.frame_id = "camera_frame";
+
+        auto msg = cv_bridge::CvImage(header, "bgr8", frame).toImageMsg();
+        imagePublisher_->publish(*msg);
+    }
 };
 
-int main(int argc, char *argv[]) {
-  rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<RpiCameraNode>());
-  rclcpp::shutdown();
-  return 0;
+int main(int argc, char *argv[])
+{
+    rclcpp::init(argc, argv);
+    rclcpp::spin(std::make_shared<RpiCameraNode>());
+    rclcpp::shutdown();
+    return 0;
 }
