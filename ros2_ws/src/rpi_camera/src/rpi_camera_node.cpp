@@ -1,9 +1,9 @@
 #include <chrono>
 #include <cv_bridge/cv_bridge.hpp>
+#include <image_transport/image_transport.h>
 #include <memory>
 #include <opencv2/opencv.hpp>
 #include <rclcpp/rclcpp.hpp>
-#include <sensor_msgs/msg/image.hpp>
 
 class RpiCameraNode : public rclcpp::Node
 {
@@ -19,7 +19,9 @@ class RpiCameraNode : public rclcpp::Node
         timer_ =
             this->create_wall_timer(std::chrono::milliseconds(100), std::bind(&RpiCameraNode::timer_callback, this));
         // Minimal GStreamer pipeline using libcamerasrc
-        video_.open("libcamerasrc ! video/x-raw,format=RGB,width=640,height=480 ! videoconvert ! video/x-raw,format=BGR ! appsink", cv::CAP_GSTREAMER);	
+        video_.open("libcamerasrc ! video/x-raw,format=RGB,width=640,height=480 ! videoconvert ! "
+                    "video/x-raw,format=BGR ! appsink",
+                    cv::CAP_GSTREAMER);
 
         if (!video_.isOpened())
         {
