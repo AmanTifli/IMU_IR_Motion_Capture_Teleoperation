@@ -39,7 +39,8 @@
                   ament-cmake
                   rclcpp
                   std-msgs
-                  sensor-msgs
+                  image-transport
+                  compressed-image-transport
                   cv-bridge
                   rqt-gui
               ];
