@@ -1,6 +1,6 @@
 #include <chrono>
 #include <cv_bridge/cv_bridge.hpp>
-#include <image_transport/image_transport.h>
+#include <image_transport/image_transport.hpp>
 #include <memory>
 #include <opencv2/opencv.hpp>
 #include <rclcpp/rclcpp.hpp>
@@ -8,16 +8,16 @@
 class RpiCameraNode : public rclcpp::Node
 {
   private:
-    rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr imagePublisher_;
+    image_transport::Publisher imagePublisher_;
     rclcpp::TimerBase::SharedPtr timer_;
     cv::VideoCapture video_;
 
   public:
     RpiCameraNode() : Node("rpi_camera_node")
     {
-        imagePublisher_ = this->create_publisher<sensor_msgs::msg::Image>("camera/image_raw", 10);
-        timer_ =
-            this->create_wall_timer(std::chrono::milliseconds(100), std::bind(&RpiCameraNode::timer_callback, this));
+        image_transport::ImageTransport it(shared_from_this());
+        imagePublisher_ = it.advertise("camera/image", 10);
+
         // Minimal GStreamer pipeline using libcamerasrc
         video_.open("libcamerasrc ! video/x-raw,format=RGB,width=640,height=480 ! videoconvert ! "
                     "video/x-raw,format=BGR ! appsink",
@@ -29,6 +29,8 @@ class RpiCameraNode : public rclcpp::Node
             rclcpp::shutdown();
         }
 
+        timer_ =
+            this->create_wall_timer(std::chrono::milliseconds(100), std::bind(&RpiCameraNode::timer_callback, this));
         RCLCPP_INFO(this->get_logger(), "RpiCameraNode started.");
     }
 
@@ -47,7 +49,7 @@ class RpiCameraNode : public rclcpp::Node
         header.frame_id = "camera_frame";
 
         auto msg = cv_bridge::CvImage(header, "bgr8", frame).toImageMsg();
-        imagePublisher_->publish(*msg);
+        imagePublisher_.publish(*msg);
     }
 };
 
