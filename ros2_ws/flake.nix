@@ -41,6 +41,7 @@
                   std-msgs
                   sensor-msgs
                   cv-bridge
+                  rqt-gui
               ];
             })
           ];
