@@ -13,11 +13,13 @@ class RpiCameraNode : public rclcpp::Node
     cv::VideoCapture video_;
 
   public:
-    RpiCameraNode() : Node("rpi_camera_node"), video_(0)
+    RpiCameraNode() : Node("rpi_camera_node")
     {
         imagePublisher_ = this->create_publisher<sensor_msgs::msg::Image>("camera/image_raw", 10);
         timer_ =
             this->create_wall_timer(std::chrono::milliseconds(100), std::bind(&RpiCameraNode::timer_callback, this));
+        // Minimal GStreamer pipeline using libcamerasrc
+        video_.open("libcamerasrc ! video/x-raw,format=RGB,width=640,height=480 ! videoconvert ! video/x-raw,format=BGR ! appsink", cv::CAP_GSTREAMER);	
 
         if (!video_.isOpened())
         {
