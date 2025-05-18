@@ -10,8 +10,9 @@
 namespace
 {
 static const std::string NODE_NAME = "rpi_camera_node";
-const std::string GSTREAMER_PIPELINE_STR = "libcamerasrc ! video/x-raw,format=RGB,width=640,height=480 ! "
-                                           "videoconvert ! video/x-raw,format=BGR ! appsink";
+const std::string GSTREAMER_PIPELINE_STR =
+    "libcamerasrc ! video/x-raw,framerate=15/1,format=RGB,width=640,height=480 ! "
+    "videoconvert ! video/x-raw,format=BGR ! appsink";
 constexpr int PUBLISHER_PERIOD_MS = 100;
 
 } // namespace
