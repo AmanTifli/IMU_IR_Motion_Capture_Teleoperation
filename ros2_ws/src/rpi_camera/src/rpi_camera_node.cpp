@@ -4,24 +4,31 @@
 #include <memory>
 #include <opencv2/opencv.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <string>
+
+// constants
+namespace
+{
+static const std::string NODE_NAME = "rpi_camera_node";
+const std::string GSTREAMER_PIPELINE_STR = "libcamerasrc ! video/x-raw,format=RGB,width=640,height=480 ! "
+                                           "videoconvert ! video/x-raw,format=BGR ! appsink";
+constexpr int PUBLISHER_PERIOD_MS = 100;
+
+} // namespace
 
 class RpiCameraNode : public rclcpp::Node
 {
   private:
+    std::shared_ptr<image_transport::ImageTransport> imageTransport_ = nullptr;
     image_transport::Publisher imagePublisher_;
     rclcpp::TimerBase::SharedPtr timer_;
     cv::VideoCapture video_;
 
   public:
-    RpiCameraNode() : Node("rpi_camera_node")
+    RpiCameraNode() : Node(NODE_NAME)
     {
-        image_transport::ImageTransport it(shared_from_this());
-        imagePublisher_ = it.advertise("camera/image", 10);
-
         // Minimal GStreamer pipeline using libcamerasrc
-        video_.open("libcamerasrc ! video/x-raw,format=RGB,width=640,height=480 ! videoconvert ! "
-                    "video/x-raw,format=BGR ! appsink",
-                    cv::CAP_GSTREAMER);
+        video_.open(GSTREAMER_PIPELINE_STR, cv::CAP_GSTREAMER);
 
         if (!video_.isOpened())
         {
@@ -29,14 +36,27 @@ class RpiCameraNode : public rclcpp::Node
             rclcpp::shutdown();
         }
 
-        timer_ =
-            this->create_wall_timer(std::chrono::milliseconds(100), std::bind(&RpiCameraNode::timer_callback, this));
+        timer_ = this->create_wall_timer(std::chrono::milliseconds(PUBLISHER_PERIOD_MS),
+                                         std::bind(&RpiCameraNode::timer_callback, this));
         RCLCPP_INFO(this->get_logger(), "RpiCameraNode started.");
     }
 
   private:
+    void init_image_publisher()
+    {
+        imageTransport_ = std::make_shared<image_transport::ImageTransport>(shared_from_this());
+        imagePublisher_ = imageTransport_->advertise("camera/image", 10);
+        RCLCPP_INFO(this->get_logger(), "ImageTransport initialized.");
+    }
+
     void timer_callback()
     {
+        if (imageTransport_ == nullptr)
+        {
+            // initialized later due to use of shared_from_this()
+            init_image_publisher();
+        }
+
         cv::Mat frame;
         if (!video_.read(frame))
         {
