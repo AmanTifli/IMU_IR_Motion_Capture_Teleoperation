@@ -46,6 +46,7 @@
             rosPackages.image-transport
             rosPackages.compressed-image-transport
             rosPackages.rqt-gui
+            rosPackages.cv-bridge
           ];
 
           shellHook = ''
