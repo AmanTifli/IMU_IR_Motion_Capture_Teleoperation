@@ -1,5 +1,5 @@
 {
-  description = "ROS2 + OpenCV + GTK dev environment";
+  description = "ROS2 + OpenCV (with GTK) Dev Environment";
 
   inputs = {
     nix-ros-overlay.url = "github:lopsided98/nix-ros-overlay/master";
@@ -10,46 +10,47 @@
   outputs = { self, nixpkgs, nix-ros-overlay, flake-utils }:
     flake-utils.lib.eachDefaultSystem (system:
       let
-        pkgs = import nixpkgs {
-          inherit system;
-          overlays = [ nix-ros-overlay.overlays.default ];
+        # Define our overlay to force ROS packages to use the GTK-enabled OpenCV
+        opencvOverlay = final: prev: {
+          opencv = prev.opencv.override {
+            enableGtk2 = true;
+            enableFfmpeg = true;
+            enableGStreamer = true;
+          };
         };
 
-        # Custom OpenCV build with GTK
-        opencvWithGtk = pkgs.opencv.override {
-          enableGtk2 = true;           # Change to enableGtk3 if desired
-          enableGStreamer = true;
-          enableFfmpeg = true;
+        pkgs = import nixpkgs {
+          inherit system;
+          overlays = [
+            nix-ros-overlay.overlays.default
+            opencvOverlay
+          ];
         };
+
+        rosPackages = pkgs.rosPackages.jazzy;
       in {
         devShells.default = pkgs.mkShell {
-          name = "ROS2 + OpenCV + GTK Dev Shell";
+          name = "ros2-opencv-gtk";
 
           packages = [
             pkgs.gcc
             pkgs.cmake
             pkgs.pkg-config
+            pkgs.gtk2  # or gtk3 if your override uses it
             pkgs.colcon
-            pkgs.gtk2              # Or pkgs.gtk3 if you use GTK3
-            opencvWithGtk
-            (with pkgs.rosPackages.jazzy; buildEnv {
-              paths = [ 
-                  desktop
-                  ament-cmake-core
-                  ament-cmake
-                  rclcpp
-                  std-msgs
-                  image-transport
-                  compressed-image-transport
-                  cv-bridge
-                  rqt-gui
-              ];
-            })
+            rosPackages.desktop
+            rosPackages.ament-cmake
+            rosPackages.ament-cmake-core
+            rosPackages.rclcpp
+            rosPackages.std-msgs
+            rosPackages.image-transport
+            rosPackages.compressed-image-transport
+            rosPackages.rqt-gui
           ];
 
           shellHook = ''
             export ROS_DOMAIN_ID=0
-            echo "Dev shell with ROS2 + OpenCV + GTK ready."
+            echo "Dev shell with ROS2 + OpenCV (GTK-enabled) ready."
           '';
         };
       });
