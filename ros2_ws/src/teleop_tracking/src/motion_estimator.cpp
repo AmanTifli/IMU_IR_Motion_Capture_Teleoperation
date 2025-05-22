@@ -1,5 +1,6 @@
 #include "teleop_tracking/motion_estimator.hpp"
 #include <opencv2/core/types.hpp>
+#include <opencv2/highgui.hpp>
 
 using namespace teleop_tracking;
 
@@ -50,6 +51,7 @@ void MotionEstimator::updateVideoTracking(const cv::Mat &videoFrame, bool debugV
     {
         cv::imshow("Video feed", videoFrame);
         cv::imshow("Mask", mask);
+        cv::waitKey(1);
     }
 }
 

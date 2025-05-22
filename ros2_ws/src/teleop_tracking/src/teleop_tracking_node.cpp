@@ -4,6 +4,7 @@
 #include <image_transport/image_transport.hpp>
 #include <memory>
 #include <opencv2/opencv.hpp>
+#include <rclcpp/logging.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 namespace
@@ -20,6 +21,7 @@ class TeleopTrackingNode : public rclcpp::Node
     MotionEstimator motionEstimator_;
     std::shared_ptr<image_transport::ImageTransport> imageTransport_;
     image_transport::Subscriber imageSubscriber_;
+    bool firstImageReceived_ = false;
     bool initialized_ = false;
 
   public:
@@ -49,6 +51,12 @@ class TeleopTrackingNode : public rclcpp::Node
         {
             RCLCPP_ERROR(this->get_logger(), "imageCallback called before initialize!");
             return;
+        }
+
+        if (!firstImageReceived_)
+        {
+            RCLCPP_INFO(this->get_logger(), "Received video frame!");
+            firstImageReceived_ = true;
         }
 
         try
