@@ -1,0 +1,35 @@
+#pragma once
+#include <opencv2/core/types.hpp>
+#include <opencv2/opencv.hpp>
+
+using Contour = std::vector<cv::Point>;
+
+namespace teleop_tracking
+{
+class MotionEstimator
+{
+  private:
+    // Lucas Kanade variables
+    cv::Mat prevGrayFrame_;
+    std::vector<cv::Point2f> previousLKPoints_;
+
+    // detection variables
+    cv::Scalar hsvLowerBound_;
+    cv::Scalar hsvUpperBound_;
+    float minimumContourArea_;
+
+  public:
+    MotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound);
+    MotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, float minimumContourArea);
+    ~MotionEstimator();
+    void updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable);
+
+  private:
+    cv::Mat getBoundsMask(const cv::Mat &hsvFrame);
+    std::vector<Contour> getContours(const cv::Mat &mask);
+    std::vector<cv::Point2f> calculateContourCentroids(std::vector<Contour> contours);
+    void drawDetectedContours(std::vector<Contour> &contours, cv::Mat videoFrame);
+    void drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<cv::Point2f> &centroids,
+                         const std::vector<cv::Point2f> &nextPoints, const std::vector<uchar> &status);
+};
+} // namespace teleop_tracking
