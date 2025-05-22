@@ -14,6 +14,11 @@ find_package(OpenCV REQUIRED)
 find_package(cv_bridge REQUIRED)
 
 add_executable(teleop_tracking src/teleop_tracking.cpp)
+add_executable(my_node src/my_node.cpp)
+target_include_directories(
+  my_node PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+                 $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
+
 ament_target_dependencies(teleop_tracking rclcpp std_msgs image_transport
                           OpenCV cv_bridge)
 if(BUILD_TESTING)
