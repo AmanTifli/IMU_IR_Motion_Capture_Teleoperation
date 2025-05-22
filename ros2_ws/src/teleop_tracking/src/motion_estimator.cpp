@@ -16,18 +16,13 @@ MotionEstimator::MotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBo
 
 MotionEstimator::~MotionEstimator() { cv::destroyAllWindows(); }
 
-void MotionEstimator::updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable = false)
+void MotionEstimator::updateVideoTracking(const cv::Mat &maskedVideoFrame, bool debugVisualizeEnable = false)
 {
-    // Convert the frame from BGR to HSV color space
-    cv::Mat hsvFrame;
-    cv::cvtColor(videoFrame, hsvFrame, cv::COLOR_BGR2HSV);
-
-    cv::Mat mask = getBoundsMask(hsvFrame);
-    std::vector<Contour> contours = getContours(mask);
+    std::vector<Contour> contours = getContours(maskedVideoFrame);
 
     // Lucas-Kanade optical flow
     cv::Mat grayFrame;
-    cv::cvtColor(videoFrame, grayFrame, cv::COLOR_BGR2GRAY);
+    cv::cvtColor(maskedVideoFrame, grayFrame, cv::COLOR_BGR2GRAY);
     std::vector<cv::Point2f> centroids = calculateContourCentroids(contours);
     if (!previousLKPoints_.empty())
     {
@@ -39,8 +34,8 @@ void MotionEstimator::updateVideoTracking(const cv::Mat &videoFrame, bool debugV
 
         if (debugVisualizeEnable)
         {
-            drawDetectedContours(contours, videoFrame);
-            drawOpticalFlow(videoFrame, centroids, nextPoints, status);
+            drawDetectedContours(contours, maskedVideoFrame);
+            drawOpticalFlow(maskedVideoFrame, centroids, nextPoints, status);
         }
     }
     prevGrayFrame_ = grayFrame.clone();
@@ -49,8 +44,7 @@ void MotionEstimator::updateVideoTracking(const cv::Mat &videoFrame, bool debugV
     // Show the result
     if (debugVisualizeEnable)
     {
-        cv::imshow("Video feed", videoFrame);
-        cv::imshow("Mask", mask);
+        cv::imshow("Video feed", maskedVideoFrame);
         cv::waitKey(1);
     }
 }
