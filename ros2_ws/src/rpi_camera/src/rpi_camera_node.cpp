@@ -101,7 +101,7 @@ class RpiCameraNode : public rclcpp::Node
         header.stamp = this->now();
         header.frame_id = "camera_frame";
 
-        auto msg = cv_bridge::CvImage(header, "bgr8", maskedFrame).toImageMsg();
+        auto msg = cv_bridge::CvImage(header, "mono8", maskedFrame).toImageMsg();
         imagePublisher_.publish(*msg);
     }
 };
