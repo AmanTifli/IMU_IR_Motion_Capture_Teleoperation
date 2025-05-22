@@ -51,7 +51,7 @@
 
           shellHook = ''
             export ROS_DOMAIN_ID=0
-            echo "Dev shell with ROS2 + OpenCV (GTK-enabled) ready."
+            echo "===== Dev shell with ROS2 + OpenCV (GTK-enabled) ready! ====="
           '';
         };
       });
