@@ -60,6 +60,7 @@ class RpiCameraNode : public rclcpp::Node
         {
             // initialized later due to use of shared_from_this()
             init_image_publisher();
+            RCLCPP_INFO(this->get_logger(), "Beginning video transmission...");
         }
 
         cv::Mat frame;
