@@ -36,6 +36,9 @@ class TeleopTrackingNode : public rclcpp::Node
         imageSubscriber_ = imageTransport_->subscribe(
             IMAGE_TOPIC, 10, std::bind(&TeleopTrackingNode::imageCallback, this, std::placeholders::_1));
         initialized_ = true;
+
+        RCLCPP_INFO(this->get_logger(), "TeleopTrackingNode successfully initialized.");
+        RCLCPP_INFO(this->get_logger(), "Waiting for first video frame...");
     }
 
   private:
@@ -44,7 +47,7 @@ class TeleopTrackingNode : public rclcpp::Node
         // guard against uninitialized use
         if (!initialized_)
         {
-            RCLCPP_ERROR(this->get_logger(), "image_callback called before initialize!");
+            RCLCPP_ERROR(this->get_logger(), "imageCallback called before initialize!");
             return;
         }
 
