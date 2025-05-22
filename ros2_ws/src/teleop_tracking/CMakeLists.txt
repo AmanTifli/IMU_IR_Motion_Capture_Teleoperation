@@ -13,7 +13,8 @@ find_package(image_transport REQUIRED)
 find_package(OpenCV REQUIRED)
 find_package(cv_bridge REQUIRED)
 
-add_executable(teleop_tracking src/teleop_tracking.cpp src/motion_estimator.cpp)
+add_executable(teleop_tracking src/teleop_tracking_node.cpp
+                               src/motion_estimator.cpp)
 
 target_include_directories(
   teleop_tracking PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
