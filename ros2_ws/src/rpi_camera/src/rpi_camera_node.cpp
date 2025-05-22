@@ -30,7 +30,7 @@ class RpiCameraNode : public rclcpp::Node
     {
         // Declare plugin parameters early
         this->declare_parameter("compressed_image_transport.format", "jpeg");
-        this->declare_parameter("compressed_image_transport.jpeg_quality", 50);
+        this->declare_parameter("compressed_image_transport.jpeg_quality", 30);
 
         // Minimal GStreamer pipeline using libcamerasrc
         video_.open(GSTREAMER_PIPELINE_STR, cv::CAP_GSTREAMER);
