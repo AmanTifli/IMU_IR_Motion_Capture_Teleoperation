@@ -10,7 +10,7 @@
 namespace
 {
 static const std::string NODE_NAME = "teleop_tracking_node";
-static const std::string IMAGE_TOPIC = "camera/image";
+static const std::string IMAGE_TOPIC = "camera/hsv_filter/image";
 }; // namespace
 
 namespace teleop_tracking
