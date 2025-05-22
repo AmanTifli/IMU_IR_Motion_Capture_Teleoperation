@@ -49,18 +49,6 @@ void MotionEstimator::updateVideoTracking(const cv::Mat &maskedVideoFrame, bool 
     }
 }
 
-cv::Mat MotionEstimator::getBoundsMask(const cv::Mat &hsvFrame)
-{
-    cv::Mat mask;
-    cv::inRange(hsvFrame, hsvLowerBound_, hsvUpperBound_, mask);
-
-    // clean the mask
-    cv::erode(mask, mask, cv::Mat(), cv::Point(-1, -1), 2);
-    cv::dilate(mask, mask, cv::Mat(), cv::Point(-1, -1), 2);
-
-    return mask;
-}
-
 std::vector<Contour> MotionEstimator::getContours(const cv::Mat &mask)
 {
     std::vector<Contour> contours;
