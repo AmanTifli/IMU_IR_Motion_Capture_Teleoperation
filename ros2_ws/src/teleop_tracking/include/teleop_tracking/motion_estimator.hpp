@@ -22,9 +22,10 @@ class MotionEstimator
     MotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound);
     MotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, float minimumContourArea);
     ~MotionEstimator();
-    void updateVideoTracking(const cv::Mat &maskedVideoFrame, bool debugVisualizeEnable);
+    void updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable);
 
   private:
+    cv::Mat getBoundsMask(const cv::Mat &hsvFrame);
     std::vector<Contour> getContours(const cv::Mat &mask);
     std::vector<cv::Point2f> calculateContourCentroids(std::vector<Contour> contours);
     void drawDetectedContours(std::vector<Contour> &contours, cv::Mat videoFrame);
