@@ -24,21 +24,13 @@ class RpiCameraNode : public rclcpp::Node
     image_transport::Publisher imagePublisher_;
     rclcpp::TimerBase::SharedPtr timer_;
     cv::VideoCapture video_;
-    cv::Scalar hsvLowerBound_;
-    cv::Scalar hsvUpperBound_;
 
   public:
     RpiCameraNode() : Node(NODE_NAME)
     {
-        this->declare_parameter("compressed_image_transport.format", "png");
-        this->declare_parameter("compressed_image_transport.png_level", 4);
-        this->declare_parameter<std::vector<int>>("hsv_lower_bound", {0, 0, 200});
-        this->declare_parameter<std::vector<int>>("hsv_upper_bound", {180, 40, 255});
-
-        auto hsvLowerParam = this->get_parameter("hsv_lower_bound").as_integer_array();
-        auto hsvUpperParam = this->get_parameter("hsv_upper_bound").as_integer_array();
-        hsvLowerBound_ = cv::Scalar(hsvLowerParam[0], hsvLowerParam[1], hsvLowerParam[2]);
-        hsvUpperBound_ = cv::Scalar(hsvUpperParam[0], hsvUpperParam[1], hsvUpperParam[2]);
+        // Declare plugin parameters early
+        this->declare_parameter("compressed_image_transport.format", "jpeg");
+        this->declare_parameter("compressed_image_transport.jpeg_quality", 30);
 
         // Minimal GStreamer pipeline using libcamerasrc
         video_.open(GSTREAMER_PIPELINE_STR, cv::CAP_GSTREAMER);
@@ -58,20 +50,8 @@ class RpiCameraNode : public rclcpp::Node
     void init_image_publisher()
     {
         imageTransport_ = std::make_shared<image_transport::ImageTransport>(shared_from_this());
-        imagePublisher_ = imageTransport_->advertise("camera/hsv_filter/image", 10);
+        imagePublisher_ = imageTransport_->advertise("camera/image", 10);
         RCLCPP_INFO(this->get_logger(), "ImageTransport initialized.");
-    }
-
-    cv::Mat getBinaryMask(const cv::Mat &hsvFrame)
-    {
-        cv::Mat mask;
-        cv::inRange(hsvFrame, hsvLowerBound_, hsvUpperBound_, mask);
-
-        // clean the mask
-        cv::erode(mask, mask, cv::Mat(), cv::Point(-1, -1), 2);
-        cv::dilate(mask, mask, cv::Mat(), cv::Point(-1, -1), 2);
-
-        return mask;
     }
 
     void timer_callback()
@@ -83,25 +63,18 @@ class RpiCameraNode : public rclcpp::Node
             RCLCPP_INFO(this->get_logger(), "Beginning video transmission...");
         }
 
-        cv::Mat rawVideoFrame;
-        if (!video_.read(rawVideoFrame))
+        cv::Mat frame;
+        if (!video_.read(frame))
         {
             RCLCPP_WARN(this->get_logger(), "Failed to capture image");
             return;
         }
 
-        // Convert the frame from BGR to HSV color space
-        cv::Mat hsvFrame;
-        cv::cvtColor(rawVideoFrame, hsvFrame, cv::COLOR_BGR2HSV);
-
-        // get white on black masked frame
-        cv::Mat maskedFrame = getBinaryMask(hsvFrame);
-
         std_msgs::msg::Header header;
         header.stamp = this->now();
         header.frame_id = "camera_frame";
 
-        auto msg = cv_bridge::CvImage(header, "bgr8", maskedFrame).toImageMsg();
+        auto msg = cv_bridge::CvImage(header, "bgr8", frame).toImageMsg();
         imagePublisher_.publish(*msg);
     }
 };
