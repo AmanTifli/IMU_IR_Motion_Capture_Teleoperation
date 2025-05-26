@@ -40,4 +40,5 @@ if(BUILD_TESTING)
 endif()
 
 install(TARGETS teleop_tracking DESTINATION lib/${PROJECT_NAME})
+install(TARGETS udp_video_receiver DESTINATION lib/${PROJECT_NAME})
 ament_package()
