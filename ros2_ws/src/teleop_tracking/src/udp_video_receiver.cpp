@@ -8,7 +8,7 @@ class UDPVideoReceiver : public rclcpp::Node
   private:
     rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr publisher_;
     rclcpp::TimerBase::SharedPtr timer_;
-    cv::VideoCapture cap_;
+    cv::VideoCapture video_;
 
   public:
     UDPVideoReceiver() : Node("udp_video_receiver")
@@ -19,9 +19,9 @@ class UDPVideoReceiver : public rclcpp::Node
         std::string pipeline = "udpsrc port=5000 ! application/x-rtp, encoding-name=H264 ! "
                                "rtph264depay ! avdec_h264 ! videoconvert ! appsink";
 
-        cap_.open(pipeline, cv::CAP_GSTREAMER);
+        video_.open(pipeline, cv::CAP_GSTREAMER);
 
-        if (!cap_.isOpened())
+        if (!video_.isOpened())
         {
             RCLCPP_ERROR(this->get_logger(), "Failed to open video stream");
             return;
@@ -30,13 +30,14 @@ class UDPVideoReceiver : public rclcpp::Node
         // Timer for publishing at ~15 Hz
         timer_ = this->create_wall_timer(std::chrono::milliseconds(66), // ~15 FPS
                                          std::bind(&UDPVideoReceiver::publish_frame, this));
+        RCLCPP_INFO(this->get_logger(), "Image publisher initialized");
     }
 
   private:
     void publish_frame()
     {
         cv::Mat frame;
-        if (!cap_.read(frame))
+        if (!video_.read(frame))
         {
             RCLCPP_WARN(this->get_logger(), "Failed to read frame");
             return;
