@@ -14,9 +14,10 @@ gst-launch-1.0 \
     libcamerasrc ! \
     video/x-raw,format=YUY2,width=640,height=480,framerate=15/1 ! \
     videoconvert ! \
-    x264enc tune=zerolatency bitrate=500 speed-preset=ultrafast ! \
+    x264enc tune=zerolatency bitrate=1000 speed-preset=superfast key-int-max=30 intra-refresh=true ! \
     rtph264pay ! \
     udpsink host=$IP_ADDRESS port=$PORT
+
 
 # Explanation of the pipeline:
 # libcamerasrc                  : Captures video from the camera using libcamera.
