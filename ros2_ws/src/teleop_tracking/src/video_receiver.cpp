@@ -26,7 +26,8 @@ class VideoReceiver : public rclcpp::Node
 
         if (!video_.isOpened())
         {
-            RCLCPP_ERROR(this->get_logger(), "Failed to open video stream");
+            RCLCPP_ERROR(this->get_logger(),
+                         "Failed to open video stream. Please ensure a TCP server is already transmitting video.");
             return;
         }
 
