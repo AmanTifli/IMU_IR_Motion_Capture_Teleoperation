@@ -22,10 +22,9 @@ target_include_directories(
 ament_target_dependencies(teleop_tracking rclcpp std_msgs image_transport
                           OpenCV cv_bridge)
 
-# udp video receiver node
-add_executable(udp_video_receiver src/udp_video_receiver.cpp)
-ament_target_dependencies(udp_video_receiver rclcpp sensor_msgs OpenCV
-                          cv_bridge)
+# video receiver node
+add_executable(video_receiver src/video_receiver.cpp)
+ament_target_dependencies(video_receiver rclcpp sensor_msgs OpenCV cv_bridge)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -40,5 +39,5 @@ if(BUILD_TESTING)
 endif()
 
 install(TARGETS teleop_tracking DESTINATION lib/${PROJECT_NAME})
-install(TARGETS udp_video_receiver DESTINATION lib/${PROJECT_NAME})
+install(TARGETS video_receiver DESTINATION lib/${PROJECT_NAME})
 ament_package()

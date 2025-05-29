@@ -3,7 +3,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/image.hpp>
 
-class UDPVideoReceiver : public rclcpp::Node
+class VideoReceiver : public rclcpp::Node
 {
   private:
     rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr publisher_;
@@ -11,13 +11,16 @@ class UDPVideoReceiver : public rclcpp::Node
     cv::VideoCapture video_;
 
   public:
-    UDPVideoReceiver() : Node("udp_video_receiver")
+    VideoReceiver() : Node("udp_video_receiver")
     {
         publisher_ = this->create_publisher<sensor_msgs::msg::Image>("camera/image_raw", 10);
 
-        // GStreamer pipeline for receiving H.264 video over UDP
-        std::string pipeline = "udpsrc port=5000 ! application/x-rtp, encoding-name=H264 ! "
-                               "rtph264depay ! avdec_h264 ! videoconvert ! appsink";
+        // GStreamer pipeline for receiving H.264 video
+        std::string pipeline = "tcpclientsrc host=192.168.178.50 port=5000 ! "
+                               "h264parse ! "
+                               "avdec_h264 ! "
+                               "videoconvert ! "
+                               "appsink";
 
         video_.open(pipeline, cv::CAP_GSTREAMER);
 
@@ -29,7 +32,7 @@ class UDPVideoReceiver : public rclcpp::Node
 
         // Timer for publishing at ~15 Hz
         timer_ = this->create_wall_timer(std::chrono::milliseconds(66), // ~15 FPS
-                                         std::bind(&UDPVideoReceiver::publish_frame, this));
+                                         std::bind(&VideoReceiver::publish_frame, this));
         RCLCPP_INFO(this->get_logger(), "Image publisher initialized");
     }
 
@@ -52,7 +55,7 @@ class UDPVideoReceiver : public rclcpp::Node
 int main(int argc, char *argv[])
 {
     rclcpp::init(argc, argv);
-    auto node = std::make_shared<UDPVideoReceiver>();
+    auto node = std::make_shared<VideoReceiver>();
     rclcpp::spin(node);
     rclcpp::shutdown();
     return 0;
