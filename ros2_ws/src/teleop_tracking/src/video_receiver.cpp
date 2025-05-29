@@ -20,7 +20,7 @@ class VideoReceiver : public rclcpp::Node
                                "h264parse ! "
                                "avdec_h264 ! "
                                "videoconvert ! "
-                               "appsink";
+                               "appsink drop=true max-buffers=1 sync=false";
 
         video_.open(pipeline, cv::CAP_GSTREAMER);
 
