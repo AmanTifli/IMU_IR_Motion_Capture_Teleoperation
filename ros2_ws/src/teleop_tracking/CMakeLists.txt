@@ -22,10 +22,6 @@ target_include_directories(
 ament_target_dependencies(teleop_tracking rclcpp std_msgs image_transport
                           OpenCV cv_bridge)
 
-# video receiver node
-add_executable(video_receiver src/video_receiver.cpp)
-ament_target_dependencies(video_receiver rclcpp sensor_msgs OpenCV cv_bridge)
-
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights comment the
@@ -39,5 +35,4 @@ if(BUILD_TESTING)
 endif()
 
 install(TARGETS teleop_tracking DESTINATION lib/${PROJECT_NAME})
-install(TARGETS video_receiver DESTINATION lib/${PROJECT_NAME})
 ament_package()

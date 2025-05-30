@@ -6,11 +6,19 @@
 #include <rclcpp/logging.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/image.hpp>
+#include <stdexcept>
 
 namespace
 {
 static const std::string NODE_NAME = "teleop_tracking_node";
 static const std::string IMAGE_TOPIC = "camera/image_raw";
+
+// GStreamer pipeline for receiving H.264 video via TCP
+static const std::string GSTREAMER_PIPELINE = "tcpclientsrc host=192.168.178.50 port=5000 ! "
+                                              "h264parse ! "
+                                              "avdec_h264 ! "
+                                              "videoconvert ! "
+                                              "appsink drop=true max-buffers=1 sync=false";
 }; // namespace
 
 namespace teleop_tracking
@@ -19,33 +27,45 @@ class TeleopTrackingNode : public rclcpp::Node
 {
   private:
     MotionEstimator motionEstimator_;
-    rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr imageSubscriber_;
-    bool firstImageReceived_ = false;
-    bool initialized_ = false;
+    rclcpp::TimerBase::SharedPtr timer_;
+    cv::VideoCapture video_;
+    bool firstVidFrameReceived_ = false;
 
   public:
     TeleopTrackingNode() : Node(NODE_NAME), motionEstimator_(cv::Scalar(0, 0, 200), cv::Scalar(180, 40, 255))
     {
-        imageSubscriber_ = this->create_subscription<sensor_msgs::msg::Image>(
-            IMAGE_TOPIC, 10, std::bind(&TeleopTrackingNode::imageCallback, this, std::placeholders::_1));
-        initialized_ = true;
-
         RCLCPP_INFO(this->get_logger(), "TeleopTrackingNode successfully initialized.");
+        video_.open(GSTREAMER_PIPELINE, cv::CAP_GSTREAMER);
+        if (!video_.isOpened())
+        {
+            throw std::runtime_error(
+                "Failed to open video stream. Please ensure a TCP server is already transmitting video.");
+        }
+
+        // Timer for updating video stream at ~15 Hz
+        timer_ = this->create_wall_timer(std::chrono::milliseconds(66), // ~15 FPS
+                                         std::bind(&TeleopTrackingNode::onVideoUpdate, this));
+
         RCLCPP_INFO(this->get_logger(), "Waiting for first video frame...");
     }
 
   private:
-    void imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr &msg)
+    void onVideoUpdate()
     {
-        if (!firstImageReceived_)
+        cv::Mat frame;
+        if (!video_.read(frame))
         {
-            RCLCPP_INFO(this->get_logger(), "Received video frame!");
-            firstImageReceived_ = true;
+            RCLCPP_WARN(this->get_logger(), "Failed to read frame. Skipping frame...");
+            return;
+        }
+        else if (!firstVidFrameReceived_)
+        {
+            RCLCPP_INFO(this->get_logger(), "First successfully read video frame!");
+            firstVidFrameReceived_ = true;
         }
 
         try
         {
-            cv::Mat frame = cv_bridge::toCvShare(msg, "bgr8")->image;
             motionEstimator_.updateVideoTracking(frame, true);
         }
         catch (cv_bridge::Exception &e)
@@ -59,8 +79,7 @@ class TeleopTrackingNode : public rclcpp::Node
 int main(int argc, char **argv)
 {
     rclcpp::init(argc, argv);
-    auto teleop_node = std::make_shared<teleop_tracking::TeleopTrackingNode>();
-    rclcpp::spin(teleop_node);
+    rclcpp::spin(std::make_shared<teleop_tracking::TeleopTrackingNode>());
     rclcpp::shutdown();
     return 0;
 }
