@@ -17,19 +17,22 @@ class MotionEstimator
     cv::Scalar hsvLowerBound_;
     cv::Scalar hsvUpperBound_;
     float minimumContourArea_;
+    cv::Point2f estimatedTranslation_;
 
   public:
     MotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound);
     MotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, float minimumContourArea);
     ~MotionEstimator();
     void updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable);
+    cv::Point2f getEstimatedTranslation();
 
   private:
     cv::Mat getBoundsMask(const cv::Mat &hsvFrame);
-    std::vector<Contour> getContours(const cv::Mat &mask);
+    std::vector<Contour> getContours(const cv::Mat &mask, const unsigned long maximumContourCount);
     std::vector<cv::Point2f> calculateContourCentroids(std::vector<Contour> contours);
     void drawDetectedContours(std::vector<Contour> &contours, cv::Mat videoFrame);
     void drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<cv::Point2f> &centroids,
                          const std::vector<cv::Point2f> &nextPoints, const std::vector<uchar> &status);
+    void calculateEstimatedTranslation(const std::vector<cv::Point2f> &nextPoints, const std::vector<uchar> &status);
 };
 } // namespace teleop_tracking

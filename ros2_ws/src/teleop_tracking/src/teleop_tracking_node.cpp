@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cv_bridge/cv_bridge.hpp>
 #include <memory>
+#include <opencv2/core/types.hpp>
 #include <opencv2/opencv.hpp>
 #include <rclcpp/logging.hpp>
 #include <rclcpp/rclcpp.hpp>
@@ -67,6 +68,9 @@ class TeleopTrackingNode : public rclcpp::Node
         try
         {
             motionEstimator_.updateVideoTracking(frame, true);
+            cv::Point2f estimatedTranslation = motionEstimator_.getEstimatedTranslation();
+            RCLCPP_INFO(this->get_logger(), "Estimated 2d translation: %f, %f", estimatedTranslation.x,
+                        estimatedTranslation.y);
         }
         catch (cv_bridge::Exception &e)
         {
