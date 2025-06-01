@@ -43,6 +43,6 @@ if(BUILD_TESTING)
 endif()
 
 install(TARGETS teleop_tracking DESTINATION lib/${PROJECT_NAME})
-install(FILES camera_calibration.npz DESTINATION share/${PROJECT_NAME})
+install(FILES camera_calibration.yaml DESTINATION share/${PROJECT_NAME})
 
 ament_package()

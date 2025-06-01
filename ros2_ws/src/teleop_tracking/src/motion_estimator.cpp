@@ -26,7 +26,7 @@ MotionEstimator::MotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBo
 void MotionEstimator::loadIntrinsicMatrix()
 {
     std::string packagePath = ament_index_cpp::get_package_share_directory("teleop_tracking");
-    std::string calibFilePath = packagePath + "/camera_calibration.npz";
+    std::string calibFilePath = packagePath + "/camera_calibration.yaml";
     cv::FileStorage fs(calibFilePath, cv::FileStorage::READ);
 
     if (!fs.isOpened())
