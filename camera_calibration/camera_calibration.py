@@ -14,13 +14,17 @@ objp *= square_size
 objpoints = []  # 3D points
 imgpoints = []  # 2D points
 
-images = glob.glob('calib_images/imageh2.jpg')
+images = glob.glob('calib_images/imageh*.jpg')
 
+print("Processing images...")
 for fname in images:
+    print("Reading frame..")
     img = cv2.imread(fname)
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 
+    print("Looking for chessboard corners")
     ret, corners = cv2.findChessboardCorners(gray, CHECKERBOARD, None)
+    print("Ret: {}", ret)
 
     if ret:
         objpoints.append(objp)
@@ -32,6 +36,7 @@ for fname in images:
 cv2.destroyAllWindows()
 
 # Calibrate
+print("Running calibration...")
 ret, K, dist, rvecs, tvecs = cv2.calibrateCamera(objpoints, imgpoints, gray.shape[::-1], None, None)
 
 print("Camera matrix:\n", K)
