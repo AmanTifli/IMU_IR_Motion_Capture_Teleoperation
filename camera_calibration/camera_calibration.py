@@ -14,17 +14,19 @@ objp *= square_size
 objpoints = []  # 3D points
 imgpoints = []  # 2D points
 
-images = glob.glob('calib_images/imageh*.jpg')
+images = glob.glob('calib_images/*.jpg')
 
 print("Processing images...")
 for fname in images:
-    print("Reading frame..")
+    print(f"Reading frame of {fname}..")
     img = cv2.imread(fname)
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    cv2.imshow('gray', gray)
+    cv2.waitKey(100)
 
     print("Looking for chessboard corners")
     ret, corners = cv2.findChessboardCorners(gray, CHECKERBOARD, None)
-    print("Ret: {}", ret)
+    print(f"Ret: {ret}")
 
     if ret:
         objpoints.append(objp)
