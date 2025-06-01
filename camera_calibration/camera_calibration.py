@@ -21,9 +21,6 @@ for fname in images:
     print(f"Reading frame of {fname}..")
     img = cv2.imread(fname)
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    cv2.imshow('gray', gray)
-    cv2.waitKey(100)
-
     print("Looking for chessboard corners")
     ret, corners = cv2.findChessboardCorners(gray, CHECKERBOARD, None)
     print(f"Ret: {ret}")
