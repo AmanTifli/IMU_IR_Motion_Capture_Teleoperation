@@ -1,4 +1,5 @@
 #include "teleop_tracking/motion_estimator.hpp"
+#include "ament_index_cpp/get_package_share_directory.hpp"
 #include <opencv2/core/types.hpp>
 #include <opencv2/highgui.hpp>
 
@@ -12,12 +13,26 @@ static const unsigned long MAX_TRACKED_POINTS = 5;
 MotionEstimator::MotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound)
     : hsvLowerBound_(hsvLowerBound), hsvUpperBound_(hsvUpperBound), estimatedTranslation_(0, 0)
 {
+    loadIntrinsicMatrix();
 }
 
 MotionEstimator::MotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound, float minimumContourArea)
     : hsvLowerBound_(hsvLowerBound), hsvUpperBound_(hsvUpperBound), minimumContourArea_(minimumContourArea),
       estimatedTranslation_(0, 0)
 {
+    loadIntrinsicMatrix();
+}
+
+void MotionEstimator::loadIntrinsicMatrix()
+{
+    std::string packagePath = ament_index_cpp::get_package_share_directory("teleop_tracking");
+    std::string calibFilePath = packagePath + "/camera_calibration.npz";
+    cv::FileStorage fs(calibFilePath, cv::FileStorage::READ);
+
+    if (!fs.isOpened())
+        throw std::runtime_error("Failed to open calibration file at: " + calibFilePath);
+
+    fs["camera_matrix"] >> intrinsicMatrixK_;
 }
 
 MotionEstimator::~MotionEstimator() { cv::destroyAllWindows(); }

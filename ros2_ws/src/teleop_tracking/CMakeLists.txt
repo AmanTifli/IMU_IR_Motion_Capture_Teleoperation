@@ -7,6 +7,7 @@ endif()
 
 # find dependencies
 find_package(ament_cmake REQUIRED)
+find_package(ament_index_cpp REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(image_transport REQUIRED)
@@ -19,8 +20,15 @@ add_executable(teleop_tracking src/teleop_tracking_node.cpp
 target_include_directories(
   teleop_tracking PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
                          $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
-ament_target_dependencies(teleop_tracking rclcpp std_msgs image_transport
-                          OpenCV cv_bridge)
+
+ament_target_dependencies(
+  teleop_tracking
+  rclcpp
+  std_msgs
+  image_transport
+  OpenCV
+  cv_bridge
+  ament_index_cpp)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -35,4 +43,6 @@ if(BUILD_TESTING)
 endif()
 
 install(TARGETS teleop_tracking DESTINATION lib/${PROJECT_NAME})
+install(FILES camera_calibration.npz DESTINATION share/${PROJECT_NAME})
+
 ament_package()

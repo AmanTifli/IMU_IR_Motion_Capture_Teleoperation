@@ -18,6 +18,7 @@ class MotionEstimator
     cv::Scalar hsvUpperBound_;
     float minimumContourArea_;
     cv::Point2f estimatedTranslation_;
+    cv::Mat intrinsicMatrixK_;
 
   public:
     MotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound);
@@ -27,6 +28,7 @@ class MotionEstimator
     cv::Point2f getEstimatedTranslation();
 
   private:
+    void loadIntrinsicMatrix();
     cv::Mat getBoundsMask(const cv::Mat &hsvFrame);
     std::vector<Contour> getContours(const cv::Mat &mask, const unsigned long maximumContourCount);
     std::vector<cv::Point2f> calculateContourCentroids(std::vector<Contour> contours);
