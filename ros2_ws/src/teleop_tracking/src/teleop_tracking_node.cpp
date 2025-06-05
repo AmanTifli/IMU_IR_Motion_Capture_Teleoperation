@@ -27,13 +27,13 @@ namespace teleop_tracking
 class TeleopTrackingNode : public rclcpp::Node
 {
   private:
-    LedMotionEstimator motionEstimator_;
+    LedMotionEstimator ledMotionEstimator_;
     rclcpp::TimerBase::SharedPtr timer_;
     cv::VideoCapture video_;
     bool firstVidFrameReceived_ = false;
 
   public:
-    TeleopTrackingNode() : Node(NODE_NAME), motionEstimator_(cv::Scalar(0, 0, 200), cv::Scalar(180, 40, 255))
+    TeleopTrackingNode() : Node(NODE_NAME), ledMotionEstimator_(cv::Scalar(0, 0, 200), cv::Scalar(180, 40, 255))
     {
         RCLCPP_INFO(this->get_logger(), "TeleopTrackingNode successfully initialized.");
         video_.open(GSTREAMER_PIPELINE, cv::CAP_GSTREAMER);
@@ -67,8 +67,8 @@ class TeleopTrackingNode : public rclcpp::Node
 
         try
         {
-            motionEstimator_.updateVideoTracking(frame, true);
-            cv::Point2f estimatedTranslation = motionEstimator_.getEstimatedTranslation();
+            ledMotionEstimator_.updateVideoTracking(frame, true);
+            cv::Point2f estimatedTranslation = ledMotionEstimator_.getEstimatedTranslation();
             RCLCPP_INFO(this->get_logger(), "Estimated 2d translation: %f, %f", estimatedTranslation.x,
                         estimatedTranslation.y);
         }
