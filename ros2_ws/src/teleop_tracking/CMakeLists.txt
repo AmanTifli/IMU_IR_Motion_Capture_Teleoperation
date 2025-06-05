@@ -16,7 +16,7 @@ find_package(cv_bridge REQUIRED)
 
 # teleop tracking node
 add_executable(teleop_tracking src/teleop_tracking_node.cpp
-                               src/motion_estimator.cpp)
+                               src/led_motion_estimator.cpp)
 target_include_directories(
   teleop_tracking PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
                          $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)

@@ -6,7 +6,7 @@ using Contour = std::vector<cv::Point>;
 
 namespace teleop_tracking
 {
-class MotionEstimator
+class LedMotionEstimator
 {
   private:
     // Lucas Kanade variables
@@ -21,9 +21,9 @@ class MotionEstimator
     cv::Mat intrinsicMatrixK_;
 
   public:
-    MotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound);
-    MotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, float minimumContourArea);
-    ~MotionEstimator();
+    LedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound);
+    LedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, float minimumContourArea);
+    ~LedMotionEstimator();
     void updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable);
     cv::Point2f getEstimatedTranslation();
 
