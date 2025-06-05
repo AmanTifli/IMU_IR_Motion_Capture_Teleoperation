@@ -27,7 +27,7 @@ namespace teleop_tracking
 class TeleopTrackingNode : public rclcpp::Node
 {
   private:
-    MotionEstimator motionEstimator_;
+    LedMotionEstimator motionEstimator_;
     rclcpp::TimerBase::SharedPtr timer_;
     cv::VideoCapture video_;
     bool firstVidFrameReceived_ = false;
