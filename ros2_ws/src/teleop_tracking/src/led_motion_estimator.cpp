@@ -1,7 +1,9 @@
 #include "teleop_tracking/led_motion_estimator.hpp"
 #include "ament_index_cpp/get_package_share_directory.hpp"
+#include <opencv2/calib3d.hpp>
 #include <opencv2/core/types.hpp>
 #include <opencv2/highgui.hpp>
+#include <stdexcept>
 
 using namespace teleop_tracking;
 
@@ -13,17 +15,17 @@ static const unsigned long MAX_TRACKED_POINTS = 5;
 LedMotionEstimator::LedMotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound)
     : hsvLowerBound_(hsvLowerBound), hsvUpperBound_(hsvUpperBound), estimatedTranslation_(0, 0)
 {
-    loadIntrinsicMatrix();
+    loadCalibrationMatrices();
 }
 
 LedMotionEstimator::LedMotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound, float minimumContourArea)
     : hsvLowerBound_(hsvLowerBound), hsvUpperBound_(hsvUpperBound), minimumContourArea_(minimumContourArea),
       estimatedTranslation_(0, 0)
 {
-    loadIntrinsicMatrix();
+    loadCalibrationMatrices();
 }
 
-void LedMotionEstimator::loadIntrinsicMatrix()
+void LedMotionEstimator::loadCalibrationMatrices()
 {
     std::string packagePath = ament_index_cpp::get_package_share_directory("teleop_tracking");
     std::string calibFilePath = packagePath + "/camera_calibration.yaml";
@@ -33,12 +35,15 @@ void LedMotionEstimator::loadIntrinsicMatrix()
         throw std::runtime_error("Failed to open calibration file at: " + calibFilePath);
 
     fs["camera_matrix"] >> intrinsicMatrixK_;
+    fs["distortion_coefficients"] >> distortionMatrix_;
 }
 
 LedMotionEstimator::~LedMotionEstimator() { cv::destroyAllWindows(); }
 
-void LedMotionEstimator::updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable = false)
+bool LedMotionEstimator::updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable = false)
 {
+    bool pnpSuccess = false;
+
     // Convert the frame from BGR to HSV color space
     cv::Mat hsvFrame;
     cv::cvtColor(videoFrame, hsvFrame, cv::COLOR_BGR2HSV);
@@ -46,35 +51,72 @@ void LedMotionEstimator::updateVideoTracking(const cv::Mat &videoFrame, bool deb
     cv::Mat mask = getBoundsMask(hsvFrame);
     std::vector<Contour> contours = getContours(mask, MAX_TRACKED_POINTS);
 
-    // Lucas-Kanade optical flow
-    cv::Mat grayFrame;
-    cv::cvtColor(videoFrame, grayFrame, cv::COLOR_BGR2GRAY);
-    std::vector<cv::Point2f> centroids = calculateContourCentroids(contours);
-    if (!previousLKPoints_.empty())
+    // carry out solvePnP
+    if (contours.size() == 5)
     {
-        std::vector<cv::Point2f> nextPoints;
-        std::vector<uchar> status;
-        std::vector<float> err;
+        std::vector<cv::Point2f> centroids = calculateContourCentroids(contours);
+        sortCentroids(centroids);
 
-        cv::calcOpticalFlowPyrLK(prevGrayFrame_, grayFrame, previousLKPoints_, nextPoints, status, err);
-        calculateEstimatedTranslation(nextPoints, status);
+        std::cout << "---------------------------------\n";
+        for (const auto &point : centroids)
+        {
+            std::cout << point << "\n";
+        }
 
+        cv::Mat rvec, tvec;
+        pnpSuccess = cv::solvePnP(objectPoints_, centroids, intrinsicMatrixK_, distortionMatrix_, rvec, tvec, false,
+                                  cv::SOLVEPNP_EPNP);
+
+        // visual debugging information
         if (debugVisualizeEnable)
         {
-            drawDetectedContours(contours, videoFrame);
-            drawOpticalFlow(videoFrame, centroids, nextPoints, status);
+            std::vector<cv::Point3f> axes = {
+                {20, 0, 0}, // X axis (red)
+                {0, 20, 0}, // Y axis (green)
+                {0, 0, 20}  // Z axis (blue)
+            };
+
+            std::vector<cv::Point2f> imagePoints;
+            cv::projectPoints(axes, rvec, tvec, intrinsicMatrixK_, distortionMatrix_, imagePoints);
+
+            cv::line(videoFrame, centroids[0], imagePoints[0], cv::Scalar(0, 0, 255), 2); // X
+            cv::line(videoFrame, centroids[0], imagePoints[1], cv::Scalar(0, 255, 0), 2); // Y
+            cv::line(videoFrame, centroids[0], imagePoints[2], cv::Scalar(255, 0, 0), 2); // Z
         }
     }
-    prevGrayFrame_ = grayFrame.clone();
-    previousLKPoints_ = centroids;
+
+    // Lucas-Kanade optical flow
+    // cv::Mat grayFrame;
+    // cv::cvtColor(videoFrame, grayFrame, cv::COLOR_BGR2GRAY);
+    // std::vector<cv::Point2f> centroids = calculateContourCentroids(contours);
+    // if (!previousLKPoints_.empty())
+    // {
+    //     std::vector<cv::Point2f> nextPoints;
+    //     std::vector<uchar> status;
+    //     std::vector<float> err;
+    //
+    //     cv::calcOpticalFlowPyrLK(prevGrayFrame_, grayFrame, previousLKPoints_, nextPoints, status, err);
+    //     calculateEstimatedTranslation(nextPoints, status);
+    //
+    //     if (debugVisualizeEnable)
+    //     {
+    //         drawDetectedContours(contours, videoFrame);
+    //         drawOpticalFlow(videoFrame, centroids, nextPoints, status);
+    //     }
+    // }
+    // prevGrayFrame_ = grayFrame.clone();
+    // previousLKPoints_ = centroids;
 
     // Show the result
     if (debugVisualizeEnable)
     {
-        cv::imshow("Video feed", videoFrame);
+        drawDetectedContours(contours, videoFrame);
         cv::imshow("Mask", mask);
+        cv::imshow("Video feed", videoFrame);
         cv::waitKey(1);
     }
+
+    return pnpSuccess;
 }
 
 cv::Mat LedMotionEstimator::getBoundsMask(const cv::Mat &hsvFrame)
@@ -125,6 +167,23 @@ std::vector<cv::Point2f> LedMotionEstimator::calculateContourCentroids(std::vect
     }
 
     return currentPoints;
+}
+
+void LedMotionEstimator::sortCentroids(std::vector<cv::Point2f> &centroids)
+{
+    if (centroids.size() != 5)
+        throw std::runtime_error("Expected exactly 5 centroids");
+
+    // Sort by y-coordinate (top to bottom)
+    std::sort(centroids.begin(), centroids.end(), [](const cv::Point2f &a, const cv::Point2f &b) { return a.y < b.y; });
+
+    // Extract middle and bottom slices
+    auto middleBegin = centroids.begin() + 1;
+    auto bottomBegin = centroids.begin() + 3;
+
+    // Sort middle and bottom rows by x-coordinate (left to right)
+    std::sort(middleBegin, middleBegin + 2, [](const cv::Point2f &a, const cv::Point2f &b) { return a.x < b.x; });
+    std::sort(bottomBegin, bottomBegin + 2, [](const cv::Point2f &a, const cv::Point2f &b) { return a.x < b.x; });
 }
 
 void LedMotionEstimator::drawDetectedContours(std::vector<Contour> &contours, cv::Mat videoFrame)

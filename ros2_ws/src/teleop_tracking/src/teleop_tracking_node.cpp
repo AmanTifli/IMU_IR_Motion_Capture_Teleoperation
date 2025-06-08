@@ -67,10 +67,12 @@ class TeleopTrackingNode : public rclcpp::Node
 
         try
         {
-            ledMotionEstimator_.updateVideoTracking(frame, true);
-            cv::Point2f estimatedTranslation = ledMotionEstimator_.getEstimatedTranslation();
-            RCLCPP_INFO(this->get_logger(), "Estimated 2d translation: %f, %f", estimatedTranslation.x,
-                        estimatedTranslation.y);
+            bool pnpSucess = ledMotionEstimator_.updateVideoTracking(frame, true);
+            if (!pnpSucess)
+                RCLCPP_WARN(this->get_logger(), "solvePnP for frame unsuccessful skipping");
+            // cv::Point2f estimatedTranslation = ledMotionEstimator_.getEstimatedTranslation();
+            // RCLCPP_INFO(this->get_logger(), "Estimated 2d translation: %f, %f", estimatedTranslation.x,
+            //             estimatedTranslation.y);
         }
         catch (cv_bridge::Exception &e)
         {
