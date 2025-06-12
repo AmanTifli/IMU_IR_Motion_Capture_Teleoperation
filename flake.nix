@@ -43,6 +43,7 @@
             pkgs.cmake
             pkgs.pkg-config
             pkgs.gtk2  # or gtk3 if your override uses it
+            pkgs.vcstool
             pkgs.colcon
             rosPackages.desktop
             rosPackages.ament-cmake
@@ -54,10 +55,16 @@
             rosPackages.rqt-gui
             rosPackages.cv-bridge
             rosPackages.moveit
+            rosPackages.controller-interface
+            rosPackages.octomap
+            rosPackages.ros-testing
+            rosPackages.pluginlib
           ];
 
           shellHook = ''
             export ROS_DOMAIN_ID=0
+            # Source ROS2 setup files
+            source ${rosPackages.desktop}/setup.zsh
             echo "===== Dev shell with ROS2 + OpenCV (GTK-enabled) ready! ====="
           '';
         };
