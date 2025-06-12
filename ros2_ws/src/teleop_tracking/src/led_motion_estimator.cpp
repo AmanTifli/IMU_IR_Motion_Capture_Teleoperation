@@ -13,14 +13,13 @@ static const unsigned long MAX_TRACKED_POINTS = 5;
 }
 
 LedMotionEstimator::LedMotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound)
-    : hsvLowerBound_(hsvLowerBound), hsvUpperBound_(hsvUpperBound), estimatedTranslation_(0, 0)
+    : hsvLowerBound_(hsvLowerBound), hsvUpperBound_(hsvUpperBound)
 {
     loadCalibrationMatrices();
 }
 
 LedMotionEstimator::LedMotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound, float minimumContourArea)
-    : hsvLowerBound_(hsvLowerBound), hsvUpperBound_(hsvUpperBound), minimumContourArea_(minimumContourArea),
-      estimatedTranslation_(0, 0)
+    : hsvLowerBound_(hsvLowerBound), hsvUpperBound_(hsvUpperBound), minimumContourArea_(minimumContourArea)
 {
     loadCalibrationMatrices();
 }
@@ -57,15 +56,18 @@ bool LedMotionEstimator::updateVideoTracking(const cv::Mat &videoFrame, bool deb
         std::vector<cv::Point2f> centroids = calculateContourCentroids(contours);
         sortCentroids(centroids);
 
-        std::cout << "---------------------------------\n";
-        for (const auto &point : centroids)
-        {
-            std::cout << point << "\n";
-        }
-
         cv::Mat rvec, tvec;
         pnpSuccess = cv::solvePnP(objectPoints_, centroids, intrinsicMatrixK_, distortionMatrix_, rvec, tvec, false,
                                   cv::SOLVEPNP_EPNP);
+
+        if (pnpSuccess)
+        {
+            translationDelta_ = translation_ - tvec;
+            rotationDelta_ = rotation_ - rvec;
+
+            translation_ = tvec.clone();
+            rotation_ = rvec.clone();
+        }
 
         // visual debugging information
         if (debugVisualizeEnable)
@@ -201,29 +203,6 @@ void LedMotionEstimator::drawDetectedContours(std::vector<Contour> &contours, cv
     }
 }
 
-void LedMotionEstimator::calculateEstimatedTranslation(const std::vector<cv::Point2f> &nextPoints,
-                                                       const std::vector<uchar> &status)
-{
-    cv::Point2f totalTranslation(0, 0);
-    int count = 0;
-
-    for (size_t i = 0; i < nextPoints.size(); ++i)
-    {
-        if (status[i])
-        {
-            cv::Point2f delta = nextPoints[i] - previousLKPoints_[i];
-            totalTranslation += delta;
-            count++;
-        }
-    }
-
-    if (count > 0)
-    {
-        // for now, use average translation
-        estimatedTranslation_ = totalTranslation * (1.0f / count);
-    }
-}
-
 void LedMotionEstimator::drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<cv::Point2f> &centroids,
                                          const std::vector<cv::Point2f> &nextPoints, const std::vector<uchar> &status)
 {
@@ -243,4 +222,10 @@ void LedMotionEstimator::drawOpticalFlow(const cv::Mat &videoFrame, const std::v
     }
 }
 
-cv::Point2f LedMotionEstimator::getEstimatedTranslation() { return estimatedTranslation_; }
+const cv::Mat &LedMotionEstimator::getTranslation() { return translation_; }
+
+const cv::Mat &LedMotionEstimator::getRotation() { return rotation_; }
+
+const cv::Mat &LedMotionEstimator::getTranslationDelta() { return translationDelta_; }
+
+const cv::Mat &LedMotionEstimator::getRotationDelta() { return rotationDelta_; }

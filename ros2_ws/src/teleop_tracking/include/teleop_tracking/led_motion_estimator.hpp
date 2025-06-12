@@ -17,7 +17,6 @@ class LedMotionEstimator
     cv::Scalar hsvLowerBound_;
     cv::Scalar hsvUpperBound_;
     float minimumContourArea_;
-    cv::Point2f estimatedTranslation_;
     cv::Mat intrinsicMatrixK_;
     cv::Mat distortionMatrix_;
     std::vector<cv::Point3f> objectPoints_ = {
@@ -28,12 +27,21 @@ class LedMotionEstimator
         {30.0f, 40.0f, 0.0f},  // bottom row right LED
     }; // coordinates in mm
 
+    // pose estimation
+    cv::Mat translation_ = cv::Mat::zeros(3, 1, CV_64F);
+    cv::Mat rotation_ = cv::Mat::zeros(3, 1, CV_64F);
+    cv::Mat translationDelta_;
+    cv::Mat rotationDelta_;
+
   public:
     LedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound);
     LedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, float minimumContourArea);
     ~LedMotionEstimator();
     bool updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable);
-    cv::Point2f getEstimatedTranslation();
+    const cv::Mat &getTranslation();
+    const cv::Mat &getRotation();
+    const cv::Mat &getTranslationDelta();
+    const cv::Mat &getRotationDelta();
 
   private:
     void loadCalibrationMatrices();
@@ -57,6 +65,5 @@ class LedMotionEstimator
     void drawDetectedContours(std::vector<Contour> &contours, cv::Mat videoFrame);
     void drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<cv::Point2f> &centroids,
                          const std::vector<cv::Point2f> &nextPoints, const std::vector<uchar> &status);
-    void calculateEstimatedTranslation(const std::vector<cv::Point2f> &nextPoints, const std::vector<uchar> &status);
 };
 } // namespace teleop_tracking

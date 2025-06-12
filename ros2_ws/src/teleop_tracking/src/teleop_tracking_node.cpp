@@ -68,11 +68,22 @@ class TeleopTrackingNode : public rclcpp::Node
         try
         {
             bool pnpSucess = ledMotionEstimator_.updateVideoTracking(frame, true);
-            if (!pnpSucess)
+            if (pnpSucess)
+            {
+                const cv::Mat &tvec = ledMotionEstimator_.getTranslation();
+                const cv::Mat &rvec = ledMotionEstimator_.getRotation();
+
+                RCLCPP_INFO(this->get_logger(), "========================================");
+                RCLCPP_INFO(get_logger(),
+                            "Translation: x = %.2f, y = %.2f, z = %.2f | Rotation: x = %.2f, y = "
+                            "%.2f, z = %.2f",
+                            tvec.at<double>(0), tvec.at<double>(1), tvec.at<double>(2), rvec.at<double>(0),
+                            rvec.at<double>(1), rvec.at<double>(2));
+            }
+            else
+            {
                 RCLCPP_WARN(this->get_logger(), "solvePnP for frame unsuccessful skipping");
-            // cv::Point2f estimatedTranslation = ledMotionEstimator_.getEstimatedTranslation();
-            // RCLCPP_INFO(this->get_logger(), "Estimated 2d translation: %f, %f", estimatedTranslation.x,
-            //             estimatedTranslation.y);
+            }
         }
         catch (cv_bridge::Exception &e)
         {
