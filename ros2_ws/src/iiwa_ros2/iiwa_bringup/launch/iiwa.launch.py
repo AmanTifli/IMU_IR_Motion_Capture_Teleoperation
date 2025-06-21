@@ -17,7 +17,7 @@ from launch.actions import IncludeLaunchDescription, DeclareLaunchArgument, Regi
 from launch.conditions import IfCondition, UnlessCondition
 from launch.event_handlers import OnProcessExit, OnProcessStart
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import Command, FindExecutable, LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import Command, FindExecutable, LaunchConfiguration, PathJoinSubstitution, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
@@ -290,7 +290,11 @@ def generate_launch_description():
         parameters=[
             robot_description,
         ],
-        condition=UnlessCondition(use_planning),
+        condition=UnlessCondition(
+            PythonExpression(
+                ["'", use_planning, "' == 'true' or '", use_servoing, "' == 'true'"]
+            )
+        ),
     )
     iiwa_simulation_world = PathJoinSubstitution(
         [FindPackageShare(description_package),
