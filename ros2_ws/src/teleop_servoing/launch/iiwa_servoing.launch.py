@@ -6,6 +6,9 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, FindExecutable, LaunchConfiguration, PathJoinSubstitution, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
+from launch_param_builder import ParameterBuilder
+from moveit_configs_utils import MoveItConfigsBuilder
+import launch_ros
 
 def generate_launch_description():
     # Declare arguments
@@ -129,6 +132,15 @@ def generate_launch_description():
         )
     )
 
+    declared_arguments.append(
+        DeclareLaunchArgument(
+            'rviz_config',
+            default_value='iiwa.rviz',
+            description='Name of the RViz config file to use (from the iiwa_description/rviz folder).',
+        )
+    )
+
+
     # Initialize Arguments
     runtime_config_package = LaunchConfiguration('runtime_config_package')
     controllers_file = LaunchConfiguration('controllers_file')
@@ -147,72 +159,63 @@ def generate_launch_description():
     base_frame_file = LaunchConfiguration('base_frame_file')
     namespace = LaunchConfiguration('namespace')
 
-    # Get URDF via xacro
-    robot_description_content = Command(
-        [
-            PathJoinSubstitution([FindExecutable(name='xacro')]),
-            ' ',
-            PathJoinSubstitution(
-                [FindPackageShare(description_package), 'config', description_file]
-            ),
-            ' ',
-            'prefix:=',
-            prefix,
-            ' ',
-            'use_sim:=',
-            use_sim,
-            ' ',
-            'use_fake_hardware:=',
-            use_fake_hardware,
-            ' ',
-            'robot_ip:=',
-            robot_ip,
-            ' ',
-            'robot_port:=',
-            robot_port,
-            ' ',
-            'initial_positions_file:=',
-            initial_positions_file,
-            ' ',
-            'command_interface:=',
-            command_interface,
-            ' ',
-            'base_frame_file:=',
-            base_frame_file,
-            ' ',
-            'description_package:=',
-            description_package,
-            ' ',
-            'runtime_config_package:=',
-            runtime_config_package,
-            ' ',
-            'controllers_file:=',
-            controllers_file,
-            ' ',
-            'namespace:=',
-            namespace,
-        ]
+    moveit_config = (
+        # NOTE: MoveItConfigsBuilder looks for files in the package robot_name + "_moveit_config"
+        # So in this case the files are looked for in iiwa_description_moveit_config
+        MoveItConfigsBuilder("iiwa_description")
+        .robot_description(file_path="config/iiwa.urdf.xacro",
+            mappings={
+                "prefix": prefix,
+                "base_frame_file": base_frame_file,
+                "description_package": description_package,
+                "namespace": namespace
+            },
+        )
+        .robot_description_semantic(file_path="config/iiwa.srdf.xacro",
+            mappings={
+                "name": "iiwa",
+                "prefix": prefix,
+                "description_package": description_package,
+            },
+        )
+        .robot_description_kinematics(file_path="config/kinematics.yaml")  # "config/bio_ik_kinematics.yaml"
+        .planning_scene_monitor(
+            publish_robot_description=True, publish_robot_description_semantic=True
+        )
+        .trajectory_execution(file_path="config/moveit_controllers.yaml")
+        .joint_limits(file_path="config/hard_joint_limits.yaml")
+        .planning_pipelines(
+            pipelines=["ompl", "pilz_industrial_motion_planner", "stomp"]
+        )
+        .to_moveit_configs()
     )
 
-    robot_description = {'robot_description': robot_description_content}
+    # Get parameters for the Servo node
+    servo_params = {
+        "moveit_servo": ParameterBuilder("iiwa_description_moveit_config")
+        .yaml("config/iiwa_moveit2_servo_config.yaml")
+        .to_dict()
+    }
 
-    # Running with Moveit2 servoing
-    iiwa_servoing_launch = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource([
-            FindPackageShare('iiwa_bringup'),
-            '/launch',
-            '/iiwa_servoing.launch.py'
-        ]),
-        launch_arguments={
-            'description_package': description_package,
-            'description_file': description_file,
-            'prefix': prefix,
-            'base_frame_file': base_frame_file,
-            'servo_config_package': 'teleop_servoing',
-            'servo_config_file': 'config/iiwa_moveit2_servo_config.yaml',
-            'namespace': namespace,
-        }.items(),
-        condition=IfCondition(use_servoing),
+    # This sets the update rate and planning group name for the acceleration limiting filter.
+    acceleration_filter_update_period = {"update_period": 0.01}
+    planning_group_name = {"planning_group_name": "iiwa_arm"}
+    
+    servo_node = launch_ros.actions.Node(
+        package="moveit_servo",
+        executable="servo_node",
+        name="servo_node",
+        arguments=['--ros-args', '--log-level', 'INFO'],
+        parameters=[
+            servo_params,
+            acceleration_filter_update_period,
+            planning_group_name,
+            moveit_config.robot_description,
+            moveit_config.robot_description_semantic,
+            moveit_config.robot_description_kinematics,
+            moveit_config.joint_limits,
+        ],
+        output="screen"
     )
 
     robot_controllers = PathJoinSubstitution(
@@ -227,53 +230,42 @@ def generate_launch_description():
     )
 
     control_node = Node(
-        package='controller_manager',
-        executable='ros2_control_node',
-        parameters=[robot_description, robot_controllers],
-        output='both',
-        namespace=namespace,
+        package="controller_manager",
+        executable="ros2_control_node",
+        parameters=[robot_controllers],
+        remappings=[
+            ("/controller_manager/robot_description", "/robot_description"),
+        ],
+        output="screen",
         condition=UnlessCondition(use_sim),
     )
+
     robot_state_pub_node = Node(
         package='robot_state_publisher',
         executable='robot_state_publisher',
         namespace=namespace,
         output='both',
-        parameters=[robot_description],
+        parameters=[moveit_config.robot_description],
+    )
+
+    # RViz
+    rviz_base = LaunchConfiguration("rviz_config")
+    rviz_config = PathJoinSubstitution(
+        [FindPackageShare("iiwa_description"), "rviz", rviz_base]
     )
     rviz_node = Node(
-        package='rviz2',
-        executable='rviz2',
-        name='rviz2',
-        output='log',
-        arguments=['-d', rviz_config_file],
+        package="rviz2",
+        executable="rviz2",
+        name="rviz2",
+        output="log",
+        arguments=["-d", rviz_config],
         parameters=[
-            robot_description,
-        ],
-        condition=UnlessCondition(use_servoing),
-    )
-    iiwa_simulation_world = PathJoinSubstitution(
-        [FindPackageShare(description_package),
-            'gazebo/worlds', 'empty.world']
-    )
-
-    gazebo = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            [PathJoinSubstitution(
-                [FindPackageShare('gazebo_ros'),
-                    'launch', 'gazebo.launch.py']
-            )]
-        ),
-        launch_arguments={'verbose': 'false', 'world': iiwa_simulation_world}.items(),
-        condition=IfCondition(use_sim),
-    )
-
-    spawn_entity = Node(
-        package='gazebo_ros',
-        executable='spawn_entity.py',
-        arguments=['-topic', [namespace, 'robot_description'], '-entity', [namespace, 'iiwa14']],
-        output='screen',
-        condition=IfCondition(use_sim),
+            moveit_config.robot_description,
+            moveit_config.robot_description_semantic,
+            moveit_config.planning_pipelines,
+            moveit_config.robot_description_kinematics,
+            moveit_config.joint_limits,
+        ]
     )
 
     joint_state_broadcaster_spawner = Node(
@@ -295,15 +287,6 @@ def generate_launch_description():
         package='controller_manager',
         executable='spawner',
         arguments=[robot_controller, '--controller-manager', [namespace, 'controller_manager']],
-    )
-
-    # Delay `joint_state_broadcaster` after spawn_entity
-    delay_joint_state_broadcaster_spawner_after_spawn_entity = RegisterEventHandler(
-        event_handler=OnProcessExit(
-            target_action=spawn_entity,
-            on_exit=[joint_state_broadcaster_spawner],
-        ),
-        condition=IfCondition(use_sim),
     )
 
     # Delay `joint_state_broadcaster` after control_node
@@ -333,13 +316,10 @@ def generate_launch_description():
     )
 
     nodes = [
-        gazebo,
         control_node,
-        iiwa_servoing_launch,
-        spawn_entity,
+        servo_node,
         robot_state_pub_node,
         delay_joint_state_broadcaster_spawner_after_control_node,
-        delay_joint_state_broadcaster_spawner_after_spawn_entity,
         delay_rviz_after_joint_state_broadcaster_spawner,
         external_torque_broadcaster_spawner,
         delay_robot_controller_spawner_after_joint_state_broadcaster_spawner,
