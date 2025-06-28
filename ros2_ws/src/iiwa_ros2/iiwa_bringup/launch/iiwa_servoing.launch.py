@@ -16,7 +16,7 @@ import os
 import launch
 import launch_ros
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition
 from launch.substitutions import Command, FindExecutable, LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
@@ -26,41 +26,6 @@ from ament_index_python.packages import get_package_share_directory
 
 from launch_param_builder import ParameterBuilder
 from moveit_configs_utils import MoveItConfigsBuilder
-
-def create_servo_node(context, *args, **kwargs):
-    servo_config_package_val = context.perform_substitution(LaunchConfiguration("servo_config_package"))
-    servo_config_file_val = context.perform_substitution(LaunchConfiguration("servo_config_file"))
-
-    servo_params = {
-        "moveit_servo": ParameterBuilder(servo_config_package_val)
-            .yaml(servo_config_file_val)
-            .to_dict()
-    }
-
-    acceleration_filter_update_period = {"update_period": 0.01}
-    planning_group_name = {"planning_group_name": "iiwa_arm"}
-
-    moveit_config = kwargs["moveit_config"]
-
-
-    return [
-        launch_ros.actions.Node(
-            package="moveit_servo",
-            executable="servo_node",
-            name="servo_node",
-            arguments=['--ros-args', '--log-level', 'INFO'],
-            parameters=[
-                servo_params,
-                acceleration_filter_update_period,
-                planning_group_name,
-                moveit_config.robot_description,
-                moveit_config.robot_description_semantic,
-                moveit_config.robot_description_kinematics,
-                moveit_config.joint_limits,
-            ],
-            output="screen"
-        )
-    ]
 
 
 def generate_launch_description():
@@ -112,22 +77,6 @@ def generate_launch_description():
             description='Start robot in Gazebo simulation.',
         )
     )
-    
-    declared_arguments.append(
-        DeclareLaunchArgument(
-            'servo_config_package',
-            default_value='iiwa_description_moveit_config',
-            description='Package which contains the MoveIt Servo configuration YAML file.'
-        )
-    )
-
-    declared_arguments.append(
-        DeclareLaunchArgument(
-            'servo_config_file',
-            default_value='config/iiwa_moveit2_servo_config.yaml',
-            description='Path to the MoveIt Servo configuration YAML file.'
-        )
-    )
 
     # Initialize Arguments
     description_package = 'iiwa_description'
@@ -136,8 +85,6 @@ def generate_launch_description():
     base_frame_file = LaunchConfiguration('base_frame_file')
     namespace = LaunchConfiguration('namespace')
     use_sim = LaunchConfiguration('use_sim')
-    servo_config_package = LaunchConfiguration("servo_config_package")
-    servo_config_file = LaunchConfiguration("servo_config_file")
 
     moveit_config = (
         MoveItConfigsBuilder("iiwa_description")
@@ -168,6 +115,13 @@ def generate_launch_description():
         .to_moveit_configs()
     )
 
+    # Get parameters for the Servo node
+    servo_params = {
+        "moveit_servo": ParameterBuilder("iiwa_description_moveit_config")
+        .yaml("config/iiwa_moveit2_servo_config.yaml")
+        .to_dict()
+    }
+
     # This sets the update rate and planning group name for the acceleration limiting filter.
     acceleration_filter_update_period = {"update_period": 0.01}
     planning_group_name = {"planning_group_name": "iiwa_arm"}
@@ -193,14 +147,26 @@ def generate_launch_description():
         condition=IfCondition(start_rviz),
     )
 
-    servo_node_action = OpaqueFunction(
-        function=create_servo_node,
-        kwargs={"moveit_config": moveit_config}
+    servo_node = launch_ros.actions.Node(
+        package="moveit_servo",
+        executable="servo_node",
+        name="servo_node",
+        arguments=['--ros-args', '--log-level', 'INFO'],
+        parameters=[
+            servo_params,
+            acceleration_filter_update_period,
+            planning_group_name,
+            moveit_config.robot_description,
+            moveit_config.robot_description_semantic,
+            moveit_config.robot_description_kinematics,
+            moveit_config.joint_limits,
+        ],
+        output="screen"
     )
 
     nodes = [
         rviz_node,
-        servo_node_action,
+        servo_node,
     ]
 
     return LaunchDescription(declared_arguments + nodes)

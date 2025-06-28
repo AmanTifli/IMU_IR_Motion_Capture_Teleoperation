@@ -1,0 +1,129 @@
+import os
+import launch
+import launch_ros
+from ament_index_python.packages import get_package_share_directory
+from launch.conditions import IfCondition, UnlessCondition
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch_param_builder import ParameterBuilder
+from moveit_configs_utils import MoveItConfigsBuilder
+from launch_ros.substitutions import FindPackageShare
+
+def generate_launch_description():
+    moveit_config = (
+        # NOTE: MoveItConfigsBuilder looks for files in the package robot_name + "_moveit_config"
+        # So in this case the files are looked for in iiwa_description_moveit_config
+        MoveItConfigsBuilder("iiwa_description")
+        .robot_description(file_path="config/iiwa.urdf.xacro",
+            mappings={
+                "base_frame_file": "base_frame.yaml",
+                "description_package": "iiwa_description",
+                "namespace": "/"
+            },
+        )
+        .robot_description_semantic(file_path="config/iiwa.srdf.xacro",
+            mappings={
+                "name": "iiwa",
+                "description_package": "iiwa_description",
+            },
+        )
+        .robot_description_kinematics(file_path="config/kinematics.yaml")  # "config/bio_ik_kinematics.yaml"
+        .planning_scene_monitor(
+            publish_robot_description=True, publish_robot_description_semantic=True
+        )
+        .trajectory_execution(file_path="config/moveit_controllers.yaml")
+        .joint_limits(file_path="config/hard_joint_limits.yaml")
+        .planning_pipelines(
+            pipelines=["ompl", "pilz_industrial_motion_planner", "stomp"]
+        )
+        .to_moveit_configs()
+    )
+
+
+    # RViz config
+    rviz_config_file = os.path.join(
+        get_package_share_directory("iiwa_description"),
+        "rviz",
+        "iiwa.rviz"
+    )
+    rviz_node = launch_ros.actions.Node(
+        package="rviz2",
+        executable="rviz2",
+        name="rviz2",
+        output="log",
+        arguments=["-d", rviz_config_file],
+        parameters=[
+            moveit_config.robot_description,
+            moveit_config.robot_description_semantic,
+        ],
+    )
+
+    ros2_controllers_path = os.path.join(
+        get_package_share_directory("iiwa_description_moveit_config"),
+        "config",
+        "ros2_controllers.yaml",
+    )
+    ros2_control_node = launch_ros.actions.Node(
+        package="controller_manager",
+        executable="ros2_control_node",
+        parameters=[ros2_controllers_path],
+        remappings=[
+            ("/controller_manager/robot_description", "/robot_description"),
+        ],
+        output="screen",
+    )
+
+    # Standalone Servo node
+    servo_params = {
+        "moveit_servo": ParameterBuilder("iiwa_description_moveit_config")
+        .yaml("config/iiwa_moveit2_servo_config.yaml")
+        .to_dict()
+    }
+    acceleration_filter_update_period = {"update_period": 0.01}
+    planning_group_name = {"planning_group_name": "iiwa_arm"}
+    servo_node = launch_ros.actions.Node(
+        package="moveit_servo",
+        executable="servo_node",
+        name="servo_node",
+        parameters=[
+            servo_params,
+            acceleration_filter_update_period,
+            planning_group_name,
+            moveit_config.robot_description,
+            moveit_config.robot_description_semantic,
+            moveit_config.robot_description_kinematics,
+            moveit_config.joint_limits,
+        ],
+        output="screen",
+    )
+
+    joint_state_broadcaster_spawner = launch_ros.actions.Node(
+        package='controller_manager',
+        executable='spawner',
+        arguments=['joint_state_broadcaster', '--controller-manager',
+                   ["/", 'controller_manager']],
+    )
+
+    #
+    iiwa_arm_controller_spawner = launch_ros.actions.Node(
+        package='controller_manager',
+        executable='spawner',
+        arguments=['iiwa_arm_controller', '--controller-manager', ['/', 'controller_manager']],
+    )
+
+    robot_state_publisher_node = launch_ros.actions.Node(
+        package="robot_state_publisher",
+        executable="robot_state_publisher",
+        name="robot_state_publisher",
+        output="screen",
+        parameters=[moveit_config.robot_description],
+    )
+
+    return launch.LaunchDescription([
+        rviz_node,
+        ros2_control_node,
+        joint_state_broadcaster_spawner,
+        iiwa_arm_controller_spawner,
+        robot_state_publisher_node,
+        servo_node,
+    ])
+

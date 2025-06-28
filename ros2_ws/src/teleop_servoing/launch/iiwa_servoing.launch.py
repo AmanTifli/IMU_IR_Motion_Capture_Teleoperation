@@ -10,6 +10,9 @@ from launch_param_builder import ParameterBuilder
 from moveit_configs_utils import MoveItConfigsBuilder
 import launch_ros
 
+# debugging
+from yaml import dump as yamldump
+
 def generate_launch_description():
     # Declare arguments
     declared_arguments = []
@@ -145,17 +148,17 @@ def generate_launch_description():
     runtime_config_package = LaunchConfiguration('runtime_config_package')
     controllers_file = LaunchConfiguration('controllers_file')
     description_package = LaunchConfiguration('description_package')
-    description_file = LaunchConfiguration('description_file')
+    # description_file = LaunchConfiguration('description_file')
     prefix = LaunchConfiguration('prefix')
     use_sim = LaunchConfiguration('use_sim')
-    use_fake_hardware = LaunchConfiguration('use_fake_hardware')
-    use_servoing = LaunchConfiguration('use_servoing')
+    # use_fake_hardware = LaunchConfiguration('use_fake_hardware')
+    # use_servoing = LaunchConfiguration('use_servoing')
     robot_controller = LaunchConfiguration('robot_controller')
     start_rviz = LaunchConfiguration('start_rviz')
-    robot_ip = LaunchConfiguration('robot_ip')
-    robot_port = LaunchConfiguration('robot_port')
-    initial_positions_file = LaunchConfiguration('initial_positions_file')
-    command_interface = LaunchConfiguration('command_interface')
+    # robot_ip = LaunchConfiguration('robot_ip')
+    # robot_port = LaunchConfiguration('robot_port')
+    # initial_positions_file = LaunchConfiguration('initial_positions_file')
+    # command_interface = LaunchConfiguration('command_interface')
     base_frame_file = LaunchConfiguration('base_frame_file')
     namespace = LaunchConfiguration('namespace')
 
@@ -189,6 +192,10 @@ def generate_launch_description():
         )
         .to_moveit_configs()
     )
+
+    print("========== MOVEIT CONFIG DUMP ==========")
+    print(yamldump(moveit_config.to_dict(), default_flow_style=False))
+    print("========================================")
 
     # Get parameters for the Servo node
     servo_params = {
