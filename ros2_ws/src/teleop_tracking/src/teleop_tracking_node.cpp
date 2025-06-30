@@ -46,7 +46,7 @@ class TeleopTrackingNode : public rclcpp::Node
     std::atomic<bool> moveTriggerPressed_{false};
     std::thread triggerListenerThread_;
     const char TRIGGER_CHAR = ' ';
-    const double MOVEMENT_SCALE_FACTOR = 0.01;
+    const double MOVEMENT_SCALE_FACTOR = 0.1;
 
   private:
     void keyListener()
@@ -149,13 +149,16 @@ class TeleopTrackingNode : public rclcpp::Node
                 twistMsg.header.stamp = this->get_clock()->now();
                 twistMsg.header.frame_id = "iiwa_base";
 
-                twistMsg.twist.linear.x = translationDelta.at<double>(0) * MOVEMENT_SCALE_FACTOR;
-                twistMsg.twist.linear.y = translationDelta.at<double>(1) * MOVEMENT_SCALE_FACTOR;
-                // twistMsg.twist.linear.z = translationDelta.at<double>(2) * MOVEMENT_SCALE_FACTOR;
-                twistMsg.twist.linear.z = 0;
+                double deltaX = translationDelta.at<double>(0) * MOVEMENT_SCALE_FACTOR;
+                double deltaY = translationDelta.at<double>(1) * MOVEMENT_SCALE_FACTOR;
+                double deltaZ = 0;
 
-                RCLCPP_INFO(get_logger(), "Translation: x = %.2f, y = %.2f, z = %.2f", translationDelta.at<double>(0),
-                            translationDelta.at<double>(1), translationDelta.at<double>(2));
+                twistMsg.twist.linear.x = deltaX;
+                twistMsg.twist.linear.y = deltaY;
+                // twistMsg.twist.linear.z = translationDelta.at<double>(2) * MOVEMENT_SCALE_FACTOR;
+                twistMsg.twist.linear.z = deltaZ;
+
+                RCLCPP_INFO(get_logger(), "Translation: x = %.2f, y = %.2f, z = %.2f", deltaX, deltaY, deltaZ);
 
                 twistPublisher_->publish(twistMsg);
             }
