@@ -151,14 +151,13 @@ class TeleopTrackingNode : public rclcpp::Node
 
                 double deltaX = translationDelta.at<double>(0) * MOVEMENT_SCALE_FACTOR;
                 double deltaY = translationDelta.at<double>(1) * MOVEMENT_SCALE_FACTOR;
-                double deltaZ = 0;
+                double deltaZ = translationDelta.at<double>(2) * MOVEMENT_SCALE_FACTOR;
 
-                twistMsg.twist.linear.x = deltaX;
-                twistMsg.twist.linear.y = deltaY;
-                // twistMsg.twist.linear.z = translationDelta.at<double>(2) * MOVEMENT_SCALE_FACTOR;
-                twistMsg.twist.linear.z = deltaZ;
+                twistMsg.twist.linear.x = deltaZ;
+                twistMsg.twist.linear.y = 0;
+                twistMsg.twist.linear.z = 0;
 
-                RCLCPP_INFO(get_logger(), "Translation: x = %.2f, y = %.2f, z = %.2f", deltaX, deltaY, deltaZ);
+                RCLCPP_INFO(get_logger(), "Sending twist: x = %.2f, y = %.2f, z = %.2f", deltaX, deltaY, deltaZ);
 
                 twistPublisher_->publish(twistMsg);
             }
