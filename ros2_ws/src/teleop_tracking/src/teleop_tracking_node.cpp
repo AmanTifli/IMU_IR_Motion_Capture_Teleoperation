@@ -1,3 +1,4 @@
+#include "std_msgs/msg/float32.hpp"
 #include "teleop_tracking/led_motion_estimator.hpp"
 #include <cv_bridge/cv_bridge.hpp>
 #include <geometry_msgs/msg/twist_stamped.hpp>
@@ -37,6 +38,7 @@ class TeleopTrackingNode : public rclcpp::Node
 {
   private:
     rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr twistPublisher_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprojectionErrorPublisher_;
     LedMotionEstimator ledMotionEstimator_;
     rclcpp::TimerBase::SharedPtr timer_;
     cv::VideoCapture video_;
@@ -97,9 +99,11 @@ class TeleopTrackingNode : public rclcpp::Node
     }
 
   public:
-    TeleopTrackingNode() : Node(NODE_NAME), ledMotionEstimator_(cv::Scalar(0, 0, 200), cv::Scalar(180, 40, 255))
+    TeleopTrackingNode()
+        : Node(NODE_NAME), ledMotionEstimator_(cv::Scalar(0, 0, 200), cv::Scalar(180, 40, 255), this->get_logger())
     {
         twistPublisher_ = this->create_publisher<geometry_msgs::msg::TwistStamped>("/servo_node/delta_twist_cmds", 10);
+        reprojectionErrorPublisher_ = this->create_publisher<std_msgs::msg::Float32>("/reprojection_error", 10);
         triggerListenerThread_ = std::thread(&TeleopTrackingNode::keyListener, this);
         RCLCPP_INFO(this->get_logger(), "TeleopTrackingNode successfully initialized.");
         video_.open(GSTREAMER_PIPELINE, cv::CAP_GSTREAMER);
@@ -141,8 +145,17 @@ class TeleopTrackingNode : public rclcpp::Node
 
         try
         {
-            bool pnpSucess = ledMotionEstimator_.updateVideoTracking(frame, true);
-            if (pnpSucess && moveTriggerPressed_)
+            TrackingResult trackingResult = ledMotionEstimator_.updateVideoTracking(frame, true);
+
+            // debug info
+            if (trackingResult.success)
+            {
+                std_msgs::msg::Float32 reprojectionErrorMsg;
+                reprojectionErrorMsg.data = trackingResult.reprojectionErr;
+                reprojectionErrorPublisher_->publish(reprojectionErrorMsg);
+            }
+
+            if (trackingResult.success && moveTriggerPressed_)
             {
                 const cv::Mat &translationDelta = ledMotionEstimator_.getTranslationDelta();
                 auto twistMsg = geometry_msgs::msg::TwistStamped();
@@ -161,7 +174,7 @@ class TeleopTrackingNode : public rclcpp::Node
 
                 twistPublisher_->publish(twistMsg);
             }
-            else if (!pnpSucess)
+            else if (!trackingResult.success)
             {
                 RCLCPP_WARN(this->get_logger(), "solvePnP for frame unsuccessful skipping");
             }

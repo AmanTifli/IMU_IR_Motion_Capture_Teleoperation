@@ -3,6 +3,8 @@
 #include <opencv2/calib3d.hpp>
 #include <opencv2/core/types.hpp>
 #include <opencv2/highgui.hpp>
+#include <optional>
+#include <rclcpp/rclcpp.hpp>
 #include <stdexcept>
 
 using namespace teleop_tracking;
@@ -12,14 +14,16 @@ namespace
 static const unsigned long MAX_TRACKED_POINTS = 5;
 }
 
-LedMotionEstimator::LedMotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound)
-    : hsvLowerBound_(hsvLowerBound), hsvUpperBound_(hsvUpperBound)
+LedMotionEstimator::LedMotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound, rclcpp::Logger logger)
+    : hsvLowerBound_(hsvLowerBound), hsvUpperBound_(hsvUpperBound), logger_(logger)
 {
     loadCalibrationMatrices();
 }
 
-LedMotionEstimator::LedMotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound, float minimumContourArea)
-    : hsvLowerBound_(hsvLowerBound), hsvUpperBound_(hsvUpperBound), minimumContourArea_(minimumContourArea)
+LedMotionEstimator::LedMotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound, float minimumContourArea,
+                                       rclcpp::Logger logger)
+    : hsvLowerBound_(hsvLowerBound), hsvUpperBound_(hsvUpperBound), minimumContourArea_(minimumContourArea),
+      logger_(logger)
 {
     loadCalibrationMatrices();
 }
@@ -39,9 +43,10 @@ void LedMotionEstimator::loadCalibrationMatrices()
 
 LedMotionEstimator::~LedMotionEstimator() { cv::destroyAllWindows(); }
 
-bool LedMotionEstimator::updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable = false)
+TrackingResult LedMotionEstimator::updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable = false)
 {
-    bool pnpSuccess = false;
+    // return value struct
+    TrackingResult result;
 
     // Convert the frame from BGR to HSV color space
     cv::Mat hsvFrame;
@@ -57,16 +62,22 @@ bool LedMotionEstimator::updateVideoTracking(const cv::Mat &videoFrame, bool deb
         sortCentroids(centroids);
 
         cv::Mat rvec, tvec;
-        pnpSuccess = cv::solvePnP(objectPoints_, centroids, intrinsicMatrixK_, distortionMatrix_, rvec, tvec, false,
-                                  cv::SOLVEPNP_EPNP);
+        bool pnpSuccess = cv::solvePnP(objectPoints_, centroids, intrinsicMatrixK_, distortionMatrix_, rvec, tvec,
+                                       false, cv::SOLVEPNP_EPNP);
 
         if (pnpSuccess)
         {
+            double reprojectionErr = calculateReprojectionError(rvec, tvec, centroids);
+            RCLCPP_INFO(logger_, "Reprojection error: %f", reprojectionErr);
+
             translationDelta_ = translation_ - tvec;
             rotationDelta_ = rotation_ - rvec;
 
             translation_ = tvec.clone();
             rotation_ = rvec.clone();
+
+            result.success = true;
+            result.reprojectionErr = reprojectionErr;
         }
 
         // visual debugging information
@@ -118,7 +129,27 @@ bool LedMotionEstimator::updateVideoTracking(const cv::Mat &videoFrame, bool deb
         cv::waitKey(1);
     }
 
-    return pnpSuccess;
+    return result;
+}
+
+double LedMotionEstimator::calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec,
+                                                      const std::vector<cv::Point2f> &centroids) const
+{
+    std::vector<cv::Point2f> projectedPoints;
+    cv::projectPoints(objectPoints_, rvec, tvec, intrinsicMatrixK_, distortionMatrix_, projectedPoints);
+
+    double totalError = 0.0;
+    for (size_t i = 0; i < centroids.size(); i++)
+    {
+        // euclidean distance
+        double err = cv::norm(centroids[i] - projectedPoints[i]);
+
+        // squared error
+        totalError += err * err;
+    }
+
+    double meanReprojectionError = std::sqrt(totalError / centroids.size());
+    return meanReprojectionError;
 }
 
 cv::Mat LedMotionEstimator::getBoundsMask(const cv::Mat &hsvFrame)

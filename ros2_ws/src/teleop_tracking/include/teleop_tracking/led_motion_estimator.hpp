@@ -1,11 +1,19 @@
 #pragma once
 #include <opencv2/core/types.hpp>
 #include <opencv2/opencv.hpp>
+#include <optional>
+#include <rclcpp/logger.hpp>
 
 using Contour = std::vector<cv::Point>;
 
 namespace teleop_tracking
 {
+struct TrackingResult
+{
+    bool success = false;
+    double reprojectionErr = 0;
+};
+
 class LedMotionEstimator
 {
   private:
@@ -33,11 +41,15 @@ class LedMotionEstimator
     cv::Mat translationDelta_;
     cv::Mat rotationDelta_;
 
+    // logging
+    const rclcpp::Logger logger_;
+
   public:
-    LedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound);
-    LedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, float minimumContourArea);
+    LedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, rclcpp::Logger logger);
+    LedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, float minimumContourArea,
+                       rclcpp::Logger logger);
     ~LedMotionEstimator();
-    bool updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable);
+    TrackingResult updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable);
     const cv::Mat &getTranslation();
     const cv::Mat &getRotation();
     const cv::Mat &getTranslationDelta();
@@ -48,6 +60,8 @@ class LedMotionEstimator
     cv::Mat getBoundsMask(const cv::Mat &hsvFrame);
     std::vector<Contour> getContours(const cv::Mat &mask, const unsigned long maximumContourCount);
     std::vector<cv::Point2f> calculateContourCentroids(std::vector<Contour> contours);
+    double calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec,
+                                      const std::vector<cv::Point2f> &centroids) const;
 
     /**
      * @brief Sorts the given vector of 2D centroids in-place to match the order of known 3D objectPoints
