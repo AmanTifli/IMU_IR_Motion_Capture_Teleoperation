@@ -1,4 +1,5 @@
 #include "std_msgs/msg/float32.hpp"
+#include "teleop_tracking/csv_logger.hpp"
 #include "teleop_tracking/led_motion_estimator.hpp"
 #include <cv_bridge/cv_bridge.hpp>
 #include <geometry_msgs/msg/twist_stamped.hpp>
@@ -30,6 +31,10 @@ static const std::string GSTREAMER_PIPELINE = "tcpclientsrc host=192.168.178.50 
                                               "avdec_h264 ! "
                                               "videoconvert ! "
                                               "appsink drop=true max-buffers=1 sync=false";
+// data logging constants
+static const std::string CSV_FILE_NAME = "teleop_tracking_node";
+static const std::vector<std::string> DATA_LOGGING_HEADERS = {"timestamp", "X",      "Y",      "Z",
+                                                              "deltaX",    "deltaY", "deltaZ", "reprojection_error"};
 }; // namespace
 
 namespace teleop_tracking
@@ -102,8 +107,14 @@ class TeleopTrackingNode : public rclcpp::Node
     TeleopTrackingNode()
         : Node(NODE_NAME), ledMotionEstimator_(cv::Scalar(0, 0, 200), cv::Scalar(180, 40, 255), this->get_logger())
     {
+        // logging setup
+        CsvDataLogger::getInstance().open(CSV_FILE_NAME, DATA_LOGGING_HEADERS);
+        RCLCPP_INFO(this->get_logger(), "Logging initialized to file prefix %s", CSV_FILE_NAME.c_str());
+
+        // define publishers
         twistPublisher_ = this->create_publisher<geometry_msgs::msg::TwistStamped>("/servo_node/delta_twist_cmds", 10);
         reprojectionErrorPublisher_ = this->create_publisher<std_msgs::msg::Float32>("/reprojection_error", 10);
+
         triggerListenerThread_ = std::thread(&TeleopTrackingNode::keyListener, this);
         RCLCPP_INFO(this->get_logger(), "TeleopTrackingNode successfully initialized.");
         video_.open(GSTREAMER_PIPELINE, cv::CAP_GSTREAMER);
@@ -146,17 +157,9 @@ class TeleopTrackingNode : public rclcpp::Node
         try
         {
             TrackingResult trackingResult = ledMotionEstimator_.updateVideoTracking(frame, true);
-
-            // debug info
             if (trackingResult.success)
             {
-                std_msgs::msg::Float32 reprojectionErrorMsg;
-                reprojectionErrorMsg.data = trackingResult.reprojectionErr;
-                reprojectionErrorPublisher_->publish(reprojectionErrorMsg);
-            }
-
-            if (trackingResult.success && moveTriggerPressed_)
-            {
+                // process translation deltas
                 const cv::Mat &translationDelta = ledMotionEstimator_.getTranslationDelta();
                 auto twistMsg = geometry_msgs::msg::TwistStamped();
                 twistMsg.header.stamp = this->get_clock()->now();
@@ -166,13 +169,30 @@ class TeleopTrackingNode : public rclcpp::Node
                 double deltaY = translationDelta.at<double>(1) * MOVEMENT_SCALE_FACTOR;
                 double deltaZ = translationDelta.at<double>(2) * MOVEMENT_SCALE_FACTOR;
 
-                twistMsg.twist.linear.x = deltaZ;
+                double moveX = deltaX * MOVEMENT_SCALE_FACTOR;
+                double moveY = deltaY * MOVEMENT_SCALE_FACTOR;
+                double moveZ = deltaZ * MOVEMENT_SCALE_FACTOR;
+
+                twistMsg.twist.linear.x = moveZ;
                 twistMsg.twist.linear.y = 0;
                 twistMsg.twist.linear.z = 0;
 
-                RCLCPP_INFO(get_logger(), "Sending twist: x = %.2f, y = %.2f, z = %.2f", deltaX, deltaY, deltaZ);
+                // process absolute translation predictions
+                const cv::Mat &estTranslation = ledMotionEstimator_.getTranslation();
+                double estX = estTranslation.at<double>(0);
+                double estY = estTranslation.at<double>(1);
+                double estZ = estTranslation.at<double>(2);
 
-                twistPublisher_->publish(twistMsg);
+                // data logging
+                CsvDataLogger::getInstance().addDataPoint(
+                    {this->now().seconds(), estX, estY, estZ, deltaX, deltaY, deltaZ, trackingResult.reprojectionErr});
+
+                // send move message
+                if (moveTriggerPressed_)
+                {
+                    RCLCPP_INFO(get_logger(), "Sending twist: x = %.2f, y = %.2f, z = %.2f", moveX, moveY, moveZ);
+                    twistPublisher_->publish(twistMsg);
+                }
             }
             else if (!trackingResult.success)
             {
