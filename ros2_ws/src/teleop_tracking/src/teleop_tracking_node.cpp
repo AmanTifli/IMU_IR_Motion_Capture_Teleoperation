@@ -133,6 +133,7 @@ class TeleopTrackingNode : public rclcpp::Node
 
     ~TeleopTrackingNode()
     {
+        CsvDataLogger::getInstance().close();
         if (triggerListenerThread_.joinable())
         {
             triggerListenerThread_.join();
