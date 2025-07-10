@@ -157,9 +157,14 @@ cv::Mat LedMotionEstimator::getBoundsMask(const cv::Mat &hsvFrame)
     cv::Mat mask;
     cv::inRange(hsvFrame, hsvLowerBound_, hsvUpperBound_, mask);
 
+    // Apply Gaussian blur before morphology
+    // As done in the Faessler paper
+    // Smooths contours and fewer false detections
+    cv::GaussianBlur(mask, mask, cv::Size(5, 5), 2.0);
+
     // clean the mask
-    cv::erode(mask, mask, cv::Mat(), cv::Point(-1, -1), 2);
-    cv::dilate(mask, mask, cv::Mat(), cv::Point(-1, -1), 2);
+    cv::erode(mask, mask, cv::Mat(), cv::Point(-1, -1), 2);  // removes noise
+    cv::dilate(mask, mask, cv::Mat(), cv::Point(-1, -1), 2); // fill holes
 
     return mask;
 }
@@ -193,6 +198,11 @@ std::vector<cv::Point2f> LedMotionEstimator::calculateContourCentroids(std::vect
             cv::Moments m = cv::moments(contour);
             if (m.m00 != 0)
             {
+                // m.m00 = spatial moment (area)
+                // m.m10 = sum of x-coordinates weighted by pixel intensity (1.0 in binary mask)
+                // m.m01 = sum of y-coordinates weighted by pixel intensity
+                // Centroid (x, y) = (m10 / m00, m01 / m00)
+                // Seen in the Faessler paper
                 cv::Point2f centroid(m.m10 / m.m00, m.m01 / m.m00);
                 currentPoints.push_back(centroid);
             }
