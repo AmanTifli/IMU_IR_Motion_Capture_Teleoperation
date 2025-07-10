@@ -50,3 +50,5 @@ Makefile
 *.user
 *.code-workspace
 
+# data logging
+*.csv
