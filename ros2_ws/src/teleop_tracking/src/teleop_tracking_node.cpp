@@ -1,6 +1,7 @@
 #include "std_msgs/msg/float32.hpp"
 #include "teleop_tracking/base_led_motion_estimator.hpp"
 #include "teleop_tracking/csv_logger.hpp"
+#include "teleop_tracking/faessler_led_motion_estimator.hpp"
 #include "teleop_tracking/led_motion_estimator_interface.hpp"
 #include <algorithm>
 #include <cv_bridge/cv_bridge.hpp>
@@ -115,7 +116,6 @@ class TeleopTrackingNode : public rclcpp::Node
         // params
         this->declare_parameter<std::string>("led_tracker", "base"); // default is "base"
         std::string ledTrackerAlgo = this->get_parameter("led_tracker").as_string();
-        RCLCPP_INFO(this->get_logger(), "Using LED tracking algorithm: %s", ledTrackerAlgo.c_str());
 
         // initialize selected LED tracker
         if (ledTrackerAlgo == "base")
@@ -125,7 +125,7 @@ class TeleopTrackingNode : public rclcpp::Node
         }
         else if (ledTrackerAlgo == "faessler")
         {
-            ledMotionEstimator_ = std::make_unique<BaseLedMotionEstimator>(
+            ledMotionEstimator_ = std::make_unique<FaesslerLedMotionEstimator>(
                 cv::Scalar(0, 0, 200), cv::Scalar(180, 40, 255), this->get_logger());
         }
         else
@@ -133,6 +133,7 @@ class TeleopTrackingNode : public rclcpp::Node
             RCLCPP_ERROR(this->get_logger(), "Unrecognized LED tracking algorithm: %s", ledTrackerAlgo.c_str());
             rclcpp::shutdown();
         }
+        RCLCPP_INFO(this->get_logger(), "Using LED tracking algorithm: %s", ledTrackerAlgo.c_str());
 
         // data logging setup
         CsvDataLogger::getInstance().open(CSV_FILE_NAME, DATA_LOGGING_HEADERS);
