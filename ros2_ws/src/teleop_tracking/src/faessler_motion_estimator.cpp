@@ -80,6 +80,7 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
                         centroidPermutations.size());
         }
 
+        // carry out P3P to get all four solutions
         for (const auto &imgPts : centroidPermutations)
         {
             for (const auto &objPts : led3dCombos_)
@@ -89,13 +90,8 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
                 std::vector<cv::Point3f> objectPoints(objPts.begin(), objPts.end());
 
                 std::vector<cv::Mat> rvecs, tvecs;
-                bool success = cv::solvePnPGeneric(objectPoints, imagePoints,
-                                                   intrinsicMatrixK_, // camera intrinsic matrix
-                                                   distortionMatrix_, // distortion (or cv::noArray() if skipping)
-                                                   rvecs, tvecs,
-                                                   false,           // don't use extrinsic guess
-                                                   cv::SOLVEPNP_P3P // use OpenCV's P3P solver
-                );
+                bool success = cv::solvePnPGeneric(objectPoints, imagePoints, intrinsicMatrixK_, distortionMatrix_,
+                                                   rvecs, tvecs, false, cv::SOLVEPNP_P3P);
 
                 if (!success || rvecs.empty())
                     continue;
