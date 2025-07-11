@@ -76,7 +76,39 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
         // sanity check
         if (centroidPermutations.size() != 60)
         {
-            RCLCPP_WARN(logger_, "Not enough permutations!");
+            RCLCPP_WARN(logger_, "Not enough permutations (Expected 60)! Permutations found: %zu",
+                        centroidPermutations.size());
+        }
+
+        for (const auto &imgPts : centroidPermutations)
+        {
+            for (const auto &objPts : led3dCombos_)
+            {
+
+                std::vector<cv::Point2f> imagePoints(imgPts.begin(), imgPts.end());
+                std::vector<cv::Point3f> objectPoints(objPts.begin(), objPts.end());
+
+                std::vector<cv::Mat> rvecs, tvecs;
+                bool success = cv::solvePnPGeneric(objectPoints, imagePoints,
+                                                   intrinsicMatrixK_, // camera intrinsic matrix
+                                                   distortionMatrix_, // distortion (or cv::noArray() if skipping)
+                                                   rvecs, tvecs,
+                                                   false,           // don't use extrinsic guess
+                                                   cv::SOLVEPNP_P3P // use OpenCV's P3P solver
+                );
+
+                if (!success || rvecs.empty())
+                    continue;
+
+                // Each (rvecs[i], tvecs[i]) is a pose candidate
+                for (size_t i = 0; i < rvecs.size(); ++i)
+                {
+                    // TODO:
+                    // 1. Project remaining 3D points (LEDs not in objPts)
+                    // 2. Compare with unused 2D detections
+                    // 3. Score or filter pose
+                }
+            }
         }
     }
 
