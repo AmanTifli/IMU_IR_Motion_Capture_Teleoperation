@@ -1,9 +1,8 @@
-#include "teleop_tracking/led_motion_estimator.hpp"
 #include "ament_index_cpp/get_package_share_directory.hpp"
+#include "teleop_tracking/base_led_motion_estimator.hpp"
 #include <opencv2/calib3d.hpp>
 #include <opencv2/core/types.hpp>
 #include <opencv2/highgui.hpp>
-#include <optional>
 #include <rclcpp/rclcpp.hpp>
 #include <stdexcept>
 
@@ -14,21 +13,22 @@ namespace
 static const unsigned long MAX_TRACKED_POINTS = 5;
 }
 
-LedMotionEstimator::LedMotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound, rclcpp::Logger logger)
+BaseLedMotionEstimator::BaseLedMotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound,
+                                               rclcpp::Logger logger)
     : hsvLowerBound_(hsvLowerBound), hsvUpperBound_(hsvUpperBound), logger_(logger)
 {
     loadCalibrationMatrices();
 }
 
-LedMotionEstimator::LedMotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound, float minimumContourArea,
-                                       rclcpp::Logger logger)
+BaseLedMotionEstimator::BaseLedMotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound,
+                                               float minimumContourArea, rclcpp::Logger logger)
     : hsvLowerBound_(hsvLowerBound), hsvUpperBound_(hsvUpperBound), minimumContourArea_(minimumContourArea),
       logger_(logger)
 {
     loadCalibrationMatrices();
 }
 
-void LedMotionEstimator::loadCalibrationMatrices()
+void BaseLedMotionEstimator::loadCalibrationMatrices()
 {
     std::string packagePath = ament_index_cpp::get_package_share_directory("teleop_tracking");
     std::string calibFilePath = packagePath + "/camera_calibration.yaml";
@@ -41,9 +41,9 @@ void LedMotionEstimator::loadCalibrationMatrices()
     fs["distortion_coefficients"] >> distortionMatrix_;
 }
 
-LedMotionEstimator::~LedMotionEstimator() { cv::destroyAllWindows(); }
+BaseLedMotionEstimator::~BaseLedMotionEstimator() { cv::destroyAllWindows(); }
 
-TrackingResult LedMotionEstimator::updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable = false)
+TrackingResult BaseLedMotionEstimator::updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable = false)
 {
     // return value struct
     TrackingResult result;
@@ -62,8 +62,8 @@ TrackingResult LedMotionEstimator::updateVideoTracking(const cv::Mat &videoFrame
         sortCentroids(centroids);
 
         cv::Mat rvec, tvec;
-        bool pnpSuccess = cv::solvePnP(objectPoints_, centroids, intrinsicMatrixK_, distortionMatrix_, rvec, tvec,
-                                       false, cv::SOLVEPNP_EPNP);
+        bool pnpSuccess = cv::solvePnPRansac(objectPoints_, centroids, intrinsicMatrixK_, distortionMatrix_, rvec, tvec,
+                                             false, cv::SOLVEPNP_EPNP);
 
         if (pnpSuccess)
         {
@@ -132,8 +132,8 @@ TrackingResult LedMotionEstimator::updateVideoTracking(const cv::Mat &videoFrame
     return result;
 }
 
-double LedMotionEstimator::calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec,
-                                                      const std::vector<cv::Point2f> &centroids) const
+double BaseLedMotionEstimator::calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec,
+                                                          const std::vector<cv::Point2f> &centroids) const
 {
     std::vector<cv::Point2f> projectedPoints;
     cv::projectPoints(objectPoints_, rvec, tvec, intrinsicMatrixK_, distortionMatrix_, projectedPoints);
@@ -152,7 +152,7 @@ double LedMotionEstimator::calculateReprojectionError(const cv::Mat &rvec, const
     return meanReprojectionError;
 }
 
-cv::Mat LedMotionEstimator::getBoundsMask(const cv::Mat &hsvFrame)
+cv::Mat BaseLedMotionEstimator::getBoundsMask(const cv::Mat &hsvFrame)
 {
     cv::Mat mask;
     cv::inRange(hsvFrame, hsvLowerBound_, hsvUpperBound_, mask);
@@ -169,7 +169,7 @@ cv::Mat LedMotionEstimator::getBoundsMask(const cv::Mat &hsvFrame)
     return mask;
 }
 
-std::vector<Contour> LedMotionEstimator::getContours(const cv::Mat &mask, const unsigned long maximumContourCount)
+std::vector<Contour> BaseLedMotionEstimator::getContours(const cv::Mat &mask, const unsigned long maximumContourCount)
 {
     std::vector<Contour> contours;
     cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
@@ -187,7 +187,7 @@ std::vector<Contour> LedMotionEstimator::getContours(const cv::Mat &mask, const 
     return contours;
 }
 
-std::vector<cv::Point2f> LedMotionEstimator::calculateContourCentroids(std::vector<Contour> contours)
+std::vector<cv::Point2f> BaseLedMotionEstimator::calculateContourCentroids(std::vector<Contour> contours)
 {
     std::vector<cv::Point2f> currentPoints;
     for (const auto &contour : contours)
@@ -212,7 +212,7 @@ std::vector<cv::Point2f> LedMotionEstimator::calculateContourCentroids(std::vect
     return currentPoints;
 }
 
-void LedMotionEstimator::sortCentroids(std::vector<cv::Point2f> &centroids)
+void BaseLedMotionEstimator::sortCentroids(std::vector<cv::Point2f> &centroids)
 {
     if (centroids.size() != 5)
         throw std::runtime_error("Expected exactly 5 centroids");
@@ -229,7 +229,7 @@ void LedMotionEstimator::sortCentroids(std::vector<cv::Point2f> &centroids)
     std::sort(bottomBegin, bottomBegin + 2, [](const cv::Point2f &a, const cv::Point2f &b) { return a.x < b.x; });
 }
 
-void LedMotionEstimator::drawDetectedContours(std::vector<Contour> &contours, cv::Mat videoFrame)
+void BaseLedMotionEstimator::drawDetectedContours(std::vector<Contour> &contours, cv::Mat videoFrame)
 {
     for (size_t i = 0; i < contours.size(); i++)
     {
@@ -244,8 +244,9 @@ void LedMotionEstimator::drawDetectedContours(std::vector<Contour> &contours, cv
     }
 }
 
-void LedMotionEstimator::drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<cv::Point2f> &centroids,
-                                         const std::vector<cv::Point2f> &nextPoints, const std::vector<uchar> &status)
+void BaseLedMotionEstimator::drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<cv::Point2f> &centroids,
+                                             const std::vector<cv::Point2f> &nextPoints,
+                                             const std::vector<uchar> &status)
 {
     // draw centroids of contours
     for (const auto &centroid : centroids)
@@ -263,10 +264,10 @@ void LedMotionEstimator::drawOpticalFlow(const cv::Mat &videoFrame, const std::v
     }
 }
 
-const cv::Mat &LedMotionEstimator::getTranslation() { return translation_; }
+const cv::Mat &BaseLedMotionEstimator::getTranslation() const { return translation_; }
 
-const cv::Mat &LedMotionEstimator::getRotation() { return rotation_; }
+const cv::Mat &BaseLedMotionEstimator::getRotation() const { return rotation_; }
 
-const cv::Mat &LedMotionEstimator::getTranslationDelta() { return translationDelta_; }
+const cv::Mat &BaseLedMotionEstimator::getTranslationDelta() const { return translationDelta_; }
 
-const cv::Mat &LedMotionEstimator::getRotationDelta() { return rotationDelta_; }
+const cv::Mat &BaseLedMotionEstimator::getRotationDelta() const { return rotationDelta_; }

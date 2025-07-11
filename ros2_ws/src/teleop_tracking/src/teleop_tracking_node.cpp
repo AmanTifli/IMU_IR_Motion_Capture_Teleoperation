@@ -1,6 +1,8 @@
 #include "std_msgs/msg/float32.hpp"
+#include "teleop_tracking/base_led_motion_estimator.hpp"
 #include "teleop_tracking/csv_logger.hpp"
-#include "teleop_tracking/led_motion_estimator.hpp"
+#include "teleop_tracking/led_motion_estimator_interface.hpp"
+#include <algorithm>
 #include <cv_bridge/cv_bridge.hpp>
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <memory>
@@ -8,6 +10,7 @@
 #include <opencv2/opencv.hpp>
 #include <rclcpp/logging.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <rclcpp/utilities.hpp>
 #include <sensor_msgs/msg/image.hpp>
 #include <stdexcept>
 
@@ -44,7 +47,7 @@ class TeleopTrackingNode : public rclcpp::Node
   private:
     rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr twistPublisher_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprojectionErrorPublisher_;
-    LedMotionEstimator ledMotionEstimator_;
+    std::unique_ptr<ILedMotionEstimator> ledMotionEstimator_;
     rclcpp::TimerBase::SharedPtr timer_;
     cv::VideoCapture video_;
     bool firstVidFrameReceived_ = false;
@@ -54,6 +57,9 @@ class TeleopTrackingNode : public rclcpp::Node
     std::thread triggerListenerThread_;
     const char TRIGGER_CHAR = ' ';
     const double MOVEMENT_SCALE_FACTOR = 0.1;
+
+    // data logging
+    const rclcpp::Time NODE_START_TIME;
 
   private:
     void keyListener()
@@ -104,10 +110,31 @@ class TeleopTrackingNode : public rclcpp::Node
     }
 
   public:
-    TeleopTrackingNode()
-        : Node(NODE_NAME), ledMotionEstimator_(cv::Scalar(0, 0, 200), cv::Scalar(180, 40, 255), this->get_logger())
+    TeleopTrackingNode() : Node(NODE_NAME), NODE_START_TIME(this->now())
     {
-        // logging setup
+        // params
+        this->declare_parameter<std::string>("led_tracker", "base"); // default is "base"
+        std::string ledTrackerAlgo = this->get_parameter("led_tracker").as_string();
+        RCLCPP_INFO(this->get_logger(), "Using LED tracking algorithm: %s", ledTrackerAlgo.c_str());
+
+        // initialize selected LED tracker
+        if (ledTrackerAlgo == "base")
+        {
+            ledMotionEstimator_ = std::make_unique<BaseLedMotionEstimator>(
+                cv::Scalar(0, 0, 200), cv::Scalar(180, 40, 255), this->get_logger());
+        }
+        else if (ledTrackerAlgo == "faessler")
+        {
+            ledMotionEstimator_ = std::make_unique<BaseLedMotionEstimator>(
+                cv::Scalar(0, 0, 200), cv::Scalar(180, 40, 255), this->get_logger());
+        }
+        else
+        {
+            RCLCPP_ERROR(this->get_logger(), "Unrecognized LED tracking algorithm: %s", ledTrackerAlgo.c_str());
+            rclcpp::shutdown();
+        }
+
+        // data logging setup
         CsvDataLogger::getInstance().open(CSV_FILE_NAME, DATA_LOGGING_HEADERS);
         RCLCPP_INFO(this->get_logger(), "Logging initialized to file prefix %s", CSV_FILE_NAME.c_str());
 
@@ -157,11 +184,11 @@ class TeleopTrackingNode : public rclcpp::Node
 
         try
         {
-            TrackingResult trackingResult = ledMotionEstimator_.updateVideoTracking(frame, true);
+            TrackingResult trackingResult = ledMotionEstimator_->updateVideoTracking(frame, true);
             if (trackingResult.success)
             {
                 // process translation deltas
-                const cv::Mat &translationDelta = ledMotionEstimator_.getTranslationDelta();
+                const cv::Mat &translationDelta = ledMotionEstimator_->getTranslationDelta();
                 auto twistMsg = geometry_msgs::msg::TwistStamped();
                 twistMsg.header.stamp = this->get_clock()->now();
                 twistMsg.header.frame_id = "iiwa_base";
@@ -179,14 +206,15 @@ class TeleopTrackingNode : public rclcpp::Node
                 twistMsg.twist.linear.z = 0;
 
                 // process absolute translation predictions
-                const cv::Mat &estTranslation = ledMotionEstimator_.getTranslation();
+                const cv::Mat &estTranslation = ledMotionEstimator_->getTranslation();
                 double estX = estTranslation.at<double>(0);
                 double estY = estTranslation.at<double>(1);
                 double estZ = estTranslation.at<double>(2);
 
                 // data logging
+                rclcpp::Duration timestamp = this->now() - NODE_START_TIME;
                 CsvDataLogger::getInstance().addDataPoint(
-                    {this->now().seconds(), estX, estY, estZ, deltaX, deltaY, deltaZ, trackingResult.reprojectionErr});
+                    {timestamp.seconds(), estX, estY, estZ, deltaX, deltaY, deltaZ, trackingResult.reprojectionErr});
 
                 // send move message
                 if (moveTriggerPressed_)

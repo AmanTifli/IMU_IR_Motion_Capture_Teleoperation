@@ -1,4 +1,5 @@
 #pragma once
+#include "led_motion_estimator_interface.hpp"
 #include <opencv2/core/types.hpp>
 #include <opencv2/opencv.hpp>
 #include <optional>
@@ -8,13 +9,7 @@ using Contour = std::vector<cv::Point>;
 
 namespace teleop_tracking
 {
-struct TrackingResult
-{
-    bool success = false;
-    double reprojectionErr = 0;
-};
-
-class LedMotionEstimator
+class BaseLedMotionEstimator : public ILedMotionEstimator
 {
   private:
     // Lucas Kanade variables
@@ -45,15 +40,15 @@ class LedMotionEstimator
     const rclcpp::Logger logger_;
 
   public:
-    LedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, rclcpp::Logger logger);
-    LedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, float minimumContourArea,
-                       rclcpp::Logger logger);
-    ~LedMotionEstimator();
-    TrackingResult updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable);
-    const cv::Mat &getTranslation();
-    const cv::Mat &getRotation();
-    const cv::Mat &getTranslationDelta();
-    const cv::Mat &getRotationDelta();
+    BaseLedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, rclcpp::Logger logger);
+    BaseLedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, float minimumContourArea,
+                           rclcpp::Logger logger);
+    ~BaseLedMotionEstimator();
+    TrackingResult updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable) override;
+    const cv::Mat &getTranslation() const override;
+    const cv::Mat &getRotation() const override;
+    const cv::Mat &getTranslationDelta() const override;
+    const cv::Mat &getRotationDelta() const override;
 
   private:
     void loadCalibrationMatrices();
