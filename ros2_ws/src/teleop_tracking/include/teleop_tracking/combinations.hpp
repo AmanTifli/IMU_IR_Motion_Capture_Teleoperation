@@ -2,6 +2,8 @@
 #include <cstddef>
 #include <vector>
 
+namespace faessler_utils
+{
 inline size_t calculatePermutations(size_t n, size_t k)
 {
     if (k > n)
@@ -26,10 +28,9 @@ inline size_t calculateCombinations(size_t n, size_t k)
     return result;
 }
 
-template <typename T> std::vector<std::array<T, 3>> retrieveCombinationsOfThree(const std::vector<T> &items)
+inline std::vector<std::array<std::size_t, 3>> retrieveCombinationsOfThreeIndices(std::size_t n)
 {
-    std::vector<std::array<T, 3>> result;
-    const std::size_t n = items.size();
+    std::vector<std::array<std::size_t, 3>> result;
     if (n < 3)
         return result;
 
@@ -39,26 +40,16 @@ template <typename T> std::vector<std::array<T, 3>> retrieveCombinationsOfThree(
         {
             for (std::size_t k = j + 1; k < n; ++k)
             {
-                result.push_back({items[i], items[j], items[k]});
+                result.push_back({i, j, k});
             }
         }
     }
     return result;
 }
 
-/**
- * Return every 3-permutation of the input items.
- * Each permutation is stored in a std::array<T,3>.
- *
- * Example:
- *   std::vector<char> v{'A','B','C','D'};
- *   auto perms = permutations_of_three(v);
- *   // perms == {{'A','B','C'}, {'A','C','B'}, {'B','A','C'}, ... , {'D','C','B'}}
- */
-template <typename T> std::vector<std::array<T, 3>> retrievePermutationsOfThree(const std::vector<T> &items)
+inline std::vector<std::array<std::size_t, 3>> retrievePermutationsOfThreeIndices(std::size_t n)
 {
-    std::vector<std::array<T, 3>> result;
-    const std::size_t n = items.size();
+    std::vector<std::array<std::size_t, 3>> result;
     if (n < 3)
         return result;
 
@@ -66,17 +57,16 @@ template <typename T> std::vector<std::array<T, 3>> retrievePermutationsOfThree(
     {
         for (std::size_t j = 0; j < n; ++j)
         {
-            if (j != i)
+            if (j == i)
+                continue;
+            for (std::size_t k = 0; k < n; ++k)
             {
-                for (std::size_t k = 0; k < n; ++k)
-                {
-                    if (k != i && k != j)
-                    {
-                        result.push_back({items[i], items[j], items[k]});
-                    }
-                }
+                if (k == i || k == j)
+                    continue;
+                result.push_back({i, j, k});
             }
         }
     }
     return result;
 }
+} // namespace faessler_utils

@@ -10,8 +10,8 @@ using Contour = std::vector<cv::Point>;
 
 struct Led3dCombo
 {
-    std::array<cv::Point3f, 3> combination;
-    std::vector<cv::Point3f> unused;
+    std::array<std::size_t, 3> combination;
+    std::vector<std::size_t> unused;
 };
 
 struct CorrespondanceResult
@@ -82,25 +82,6 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
                          const std::vector<cv::Point2f> &nextPoints, const std::vector<uchar> &status);
 
     CorrespondanceResult determineCorrespondences(const std::vector<cv::Point2f> &detections) const;
-
-    /**
-     * Returns all elements in vec that are not present in arr.
-     *
-     * This performs a one-way difference: it filters out any values in vec
-     * that also appear in arr.
-     *
-     * Used for finding unused LEDs and detections
-     */
-    template <typename T>
-    std::vector<T> getCollectionDifference(const std::vector<T> &vec, const std::array<T, 3> &arr) const
-    {
-        std::vector<T> result;
-
-        for (const auto &value : vec)
-            if (std::find(arr.begin(), arr.end(), value) == arr.end())
-                result.push_back(value);
-
-        return result;
-    }
+    std::vector<std::size_t> getMissingIndices(std::array<std::size_t, 3> usedIndices, size_t N) const;
 };
 } // namespace teleop_tracking

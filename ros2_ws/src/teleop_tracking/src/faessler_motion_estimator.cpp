@@ -9,6 +9,7 @@
 #include <unordered_map>
 
 using namespace teleop_tracking;
+using namespace faessler_utils;
 
 namespace
 {
@@ -47,9 +48,8 @@ void FaesslerLedMotionEstimator::initialize()
     loadCalibrationMatrices();
 
     // calculate all possible permutations of LED coordinates
-    std::vector<std::array<cv::Point3f, 3>> permutations = retrievePermutationsOfThree(objectPoints_);
+    std::vector<std::array<std::size_t, 3>> permutations = retrievePermutationsOfThreeIndices(objectPoints_.size());
     size_t expectedPermutations = calculatePermutations(objectPoints_.size(), 3);
-
     if (permutations.size() != expectedPermutations)
     {
         RCLCPP_WARN(logger_, "Not enough permutations! Expected: %zu Actual: %zu", expectedPermutations,
@@ -59,8 +59,8 @@ void FaesslerLedMotionEstimator::initialize()
     // find the unused LEDs in each combination
     for (const auto &permutation : permutations)
     {
-        std::vector<cv::Point3f> unusedPoints = getCollectionDifference(objectPoints_, permutation);
-        ledPositionPermutations_.emplace_back(std::move(permutation), std::move(unusedPoints));
+        std::vector<std::size_t> unusedPointsIndices = getMissingIndices(permutation, objectPoints_.size());
+        ledPositionPermutations_.emplace_back(std::move(permutation), std::move(unusedPointsIndices));
     }
 
     RCLCPP_INFO(logger_, "FaesslerLedMotionEstimator successfully initialized");
@@ -116,10 +116,6 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
 CorrespondanceResult
 FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point2f> &detections) const
 {
-    // size_t numLeds = objectPoints_.size();
-    // size_t numDetections = detections.size();
-    // cv::Mat1i histogram = cv::Mat1i::zeros(numLeds, numDetections);
-
     // Histogram implemented as a hashtable.
     // Each 3D point of the LED is a key and a vector keeps track of the
     // correspondence hits such that the index is the detection id.
@@ -328,6 +324,31 @@ void FaesslerLedMotionEstimator::drawOpticalFlow(const cv::Mat &videoFrame, cons
             cv::arrowedLine(videoFrame, previousLKPoints_[i], nextPoints[i], cv::Scalar(0, 0, 255), 2);
         }
     }
+}
+
+std::vector<std::size_t> FaesslerLedMotionEstimator::getMissingIndices(std::array<std::size_t, 3> usedIndices,
+                                                                       size_t N) const
+{
+    std::vector<std::size_t> missingIndices;
+    for (size_t i = 0; i < N; ++i)
+    {
+        bool foundIndex = false;
+        for (size_t j = 0; j < usedIndices.size(); ++j)
+        {
+            if (usedIndices[j] == i)
+            {
+                foundIndex = true;
+                break;
+            }
+        }
+
+        if (!foundIndex)
+        {
+            missingIndices.push_back(i);
+        }
+    }
+
+    return missingIndices;
 }
 
 const cv::Mat &FaesslerLedMotionEstimator::getTranslation() const { return translation_; }
