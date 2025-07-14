@@ -1,9 +1,12 @@
 #include "ament_index_cpp/get_package_share_directory.hpp"
-#include "teleop_tracking/combinations.h"
+#include "teleop_tracking/combinations.hpp"
 #include "teleop_tracking/faessler_led_motion_estimator.hpp"
 #include <array>
+#include <opencv2/calib3d.hpp>
+#include <opencv2/core/mat.hpp>
 #include <opencv2/core/types.hpp>
 #include <rclcpp/logging.hpp>
+#include <unordered_map>
 
 using namespace teleop_tracking;
 
@@ -11,6 +14,18 @@ namespace
 {
 static const unsigned long MAX_TRACKED_POINTS = 5;
 }
+
+struct Point3fHash
+{
+    std::size_t operator()(const cv::Point3f &pt) const
+    {
+        std::size_t h1 = std::hash<float>{}(pt.x);
+        std::size_t h2 = std::hash<float>{}(pt.y);
+        std::size_t h3 = std::hash<float>{}(pt.z);
+        // Combine the hashes
+        return h1 ^ (h2 << 1) ^ (h3 << 2);
+    }
+};
 
 FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound,
                                                        rclcpp::Logger logger)
@@ -31,12 +46,24 @@ void FaesslerLedMotionEstimator::initialize()
 {
     loadCalibrationMatrices();
 
-    // calculate all possible combinations of three
-    led3dCombos_ = combinations_of_three(objectPoints_);
-    if (led3dCombos_.size() != 10)
+    // calculate all possible permutations of LED coordinates
+    std::vector<std::array<cv::Point3f, 3>> permutations = retrievePermutationsOfThree(objectPoints_);
+    size_t expectedPermutations = calculatePermutations(objectPoints_.size(), 3);
+
+    if (permutations.size() != expectedPermutations)
     {
-        RCLCPP_WARN(logger_, "Not enough permutations!");
+        RCLCPP_WARN(logger_, "Not enough permutations! Expected: %zu Actual: %zu", expectedPermutations,
+                    permutations.size());
     }
+
+    // find the unused LEDs in each combination
+    for (const auto &permutation : permutations)
+    {
+        std::vector<cv::Point3f> unusedPoints = getCollectionDifference(objectPoints_, permutation);
+        ledPositionPermutations_.emplace_back(std::move(permutation), std::move(unusedPoints));
+    }
+
+    RCLCPP_INFO(logger_, "FaesslerLedMotionEstimator successfully initialized");
 }
 
 void FaesslerLedMotionEstimator::loadCalibrationMatrices()
@@ -70,42 +97,8 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
     {
         std::vector<cv::Point2f> centroids = calculateContourCentroids(contours);
 
-        // compute all permutations of LEDs
-        std::vector<std::array<cv::Point2f, 3>> centroidPermutations = permutations_of_three(centroids);
-
-        // sanity check
-        if (centroidPermutations.size() != 60)
-        {
-            RCLCPP_WARN(logger_, "Not enough permutations (Expected 60)! Permutations found: %zu",
-                        centroidPermutations.size());
-        }
-
-        // carry out P3P to get all four solutions
-        for (const auto &imgPts : centroidPermutations)
-        {
-            for (const auto &objPts : led3dCombos_)
-            {
-
-                std::vector<cv::Point2f> imagePoints(imgPts.begin(), imgPts.end());
-                std::vector<cv::Point3f> objectPoints(objPts.begin(), objPts.end());
-
-                std::vector<cv::Mat> rvecs, tvecs;
-                bool success = cv::solvePnPGeneric(objectPoints, imagePoints, intrinsicMatrixK_, distortionMatrix_,
-                                                   rvecs, tvecs, false, cv::SOLVEPNP_P3P);
-
-                if (!success || rvecs.empty())
-                    continue;
-
-                // Each (rvecs[i], tvecs[i]) is a pose candidate
-                for (size_t i = 0; i < rvecs.size(); ++i)
-                {
-                    // TODO:
-                    // 1. Project remaining 3D points (LEDs not in objPts)
-                    // 2. Compare with unused 2D detections
-                    // 3. Score or filter pose
-                }
-            }
-        }
+        // brute force correspondence step
+        CorrespondanceResult correspondence = determineCorrespondences(centroids);
     }
 
     // // Show the result
@@ -118,6 +111,107 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
     // }
 
     return result;
+}
+
+CorrespondanceResult
+FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point2f> &detections) const
+{
+    // size_t numLeds = objectPoints_.size();
+    // size_t numDetections = detections.size();
+    // cv::Mat1i histogram = cv::Mat1i::zeros(numLeds, numDetections);
+
+    // Histogram implemented as a hashtable.
+    // Each 3D point of the LED is a key and a vector keeps track of the
+    // correspondence hits such that the index is the detection id.
+    std::unordered_map<cv::Point3f, std::vector<size_t>, Point3fHash> histogram;
+    for (const auto &pt : objectPoints_)
+    {
+        // initialize with all zeros
+        histogram[pt] = std::vector<size_t>(detections.size(), 0);
+    }
+
+    // compute all combinations of detections
+    std::vector<std::array<cv::Point2f, 3>> detectionCombinations = retrieveCombinationsOfThree(detections);
+    std::vector<std::vector<cv::Point2f>> unusedCentroids;
+    for (const auto &combination : detectionCombinations)
+    {
+        unusedCentroids.push_back(getCollectionDifference(detections, combination));
+    }
+
+    // sanity check
+    size_t expectedCombinations = calculateCombinations(detections.size(), 3);
+    if (detectionCombinations.size() != expectedCombinations)
+    {
+        RCLCPP_WARN(logger_, "Not enough combinations! Expected %zu Actual: %zu", expectedCombinations,
+                    detectionCombinations.size());
+    }
+
+    // correspondence algorithm
+    for (const auto &detectionCombo : detectionCombinations)
+    {
+        for (const auto &ledPositionPermutation : ledPositionPermutations_)
+        {
+            const std::array<cv::Point3f, 3> &ledPositions = ledPositionPermutation.combination;
+            const std::vector<cv::Point3f> &unusedLeds = ledPositionPermutation.unused;
+
+            // carry out P3P to get four solutions
+            std::vector<cv::Point2f> imagePoints(detectionCombo.begin(), detectionCombo.end());
+            std::vector<cv::Point3f> objectPoints(ledPositions.begin(), ledPositions.end());
+
+            std::vector<cv::Mat> rvecs, tvecs;
+            bool success = cv::solvePnPGeneric(objectPoints, imagePoints, intrinsicMatrixK_, distortionMatrix_, rvecs,
+                                               tvecs, false, cv::SOLVEPNP_P3P);
+
+            // if P3P was not sucessful move onto the next set of permutations
+            if (!success || rvecs.empty())
+            {
+                continue;
+            }
+
+            // each solution of P3P
+            for (size_t i = 0; i < rvecs.size(); i++)
+            {
+                const cv::Mat &rvec = rvecs[i];
+                const cv::Mat &tvec = tvecs[i];
+
+                bool found = false;
+                for (const cv::Point3f unusedLed : unusedLeds)
+                {
+                    std::vector<cv::Point2f> projectedPoints;
+                    cv::projectPoints(ledPositions, rvec, tvec, intrinsicMatrixK_, distortionMatrix_, projectedPoints);
+
+                    // compare each projection with all detections
+                    for (const cv::Point2f &projection : projectedPoints)
+                    {
+                        size_t detectionsIndex = 0;
+                        for (const cv::Point2f &detection : detections)
+                        {
+                            float dx = detection.x - projection.x;
+                            float dy = detection.y - projection.y;
+
+                            // squared euclidean distance
+                            float dist2 = dx * dx + dy * dy;
+
+                            // use squared threshold to avoid costly std::sqrt
+                            if (dist2 < SQUARED_CORRESPONDANCE_THRESHOLD)
+                            {
+                                ++histogram[unusedLed][detectionsIndex];
+
+                                found = true;
+                            }
+
+                            ++detectionsIndex;
+                        }
+                    }
+                }
+
+                if (found)
+                {
+                    // TODO inc(histogram(L_3, D_3))
+                }
+            }
+        }
+    } // end for loop
 }
 
 double FaesslerLedMotionEstimator::calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec,
