@@ -48,8 +48,8 @@ void FaesslerLedMotionEstimator::initialize()
     loadCalibrationMatrices();
 
     // calculate all possible permutations of LED coordinates
-    std::vector<std::array<std::size_t, 3>> permutations = retrievePermutationsOfThreeIndices(objectPoints_.size());
-    size_t expectedPermutations = calculatePermutations(objectPoints_.size(), 3);
+    std::vector<std::array<std::size_t, 3>> permutations = retrievePermutationsOfThreeIndices(ledWorldCoords_.size());
+    size_t expectedPermutations = calculatePermutations(ledWorldCoords_.size(), 3);
     if (permutations.size() != expectedPermutations)
     {
         RCLCPP_WARN(logger_, "Not enough permutations! Expected: %zu Actual: %zu", expectedPermutations,
@@ -59,8 +59,8 @@ void FaesslerLedMotionEstimator::initialize()
     // find the unused LEDs in each combination
     for (const auto &permutation : permutations)
     {
-        std::vector<std::size_t> unusedPointsIndices = getMissingIndices(permutation, objectPoints_.size());
-        ledPositionPermutations_.emplace_back(std::move(permutation), std::move(unusedPointsIndices));
+        std::vector<std::size_t> unusedPointsIndices = getMissingIndices(permutation, ledWorldCoords_.size());
+        ledWorldCoordsPermutations_.emplace_back(std::move(permutation), std::move(unusedPointsIndices));
     }
 
     RCLCPP_INFO(logger_, "FaesslerLedMotionEstimator successfully initialized");
@@ -113,47 +113,32 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
     return result;
 }
 
-CorrespondanceResult
+std::vector<LedCorrespondence>
 FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point2f> &detections) const
 {
-    // Histogram implemented as a hashtable.
-    // Each 3D point of the LED is a key and a vector keeps track of the
-    // correspondence hits such that the index is the detection id.
-    std::unordered_map<cv::Point3f, std::vector<size_t>, Point3fHash> histogram;
-    for (const auto &pt : objectPoints_)
-    {
-        // initialize with all zeros
-        histogram[pt] = std::vector<size_t>(detections.size(), 0);
-    }
+    // init histogram
+    size_t numLEDs = ledWorldCoords_.size();
+    size_t numDetections = detections.size();
+    std::vector<std::vector<size_t>> histogram(numLEDs, std::vector<size_t>(numDetections, 0));
 
     // compute all combinations of detections
-    std::vector<std::array<cv::Point2f, 3>> detectionCombinations = retrieveCombinationsOfThree(detections);
-    std::vector<std::vector<cv::Point2f>> unusedCentroids;
-    for (const auto &combination : detectionCombinations)
-    {
-        unusedCentroids.push_back(getCollectionDifference(detections, combination));
-    }
-
-    // sanity check
-    size_t expectedCombinations = calculateCombinations(detections.size(), 3);
-    if (detectionCombinations.size() != expectedCombinations)
-    {
-        RCLCPP_WARN(logger_, "Not enough combinations! Expected %zu Actual: %zu", expectedCombinations,
-                    detectionCombinations.size());
-    }
+    std::vector<std::array<std::size_t, 3>> detectionCombosIndices =
+        retrieveCombinationsOfThreeIndices(detections.size());
 
     // correspondence algorithm
-    for (const auto &detectionCombo : detectionCombinations)
+    for (const std::array<std::size_t, 3> &detectionComboIndices : detectionCombosIndices)
     {
-        for (const auto &ledPositionPermutation : ledPositionPermutations_)
+        for (const Led3dCombo &ledCoordsPermutation : ledWorldCoordsPermutations_)
         {
-            const std::array<cv::Point3f, 3> &ledPositions = ledPositionPermutation.combination;
-            const std::vector<cv::Point3f> &unusedLeds = ledPositionPermutation.unused;
+            const std::array<size_t, 3> &ledCoordsIndices = ledCoordsPermutation.combinationIndices;
+            const std::vector<size_t> &unusedLedsIndices = ledCoordsPermutation.unusedIndices;
+
+            // get points from indices
+            const auto imagePoints = extractVecByIndices<cv::Point2f>(detections, detectionComboIndices);
+            const auto objectPoints = extractVecByIndices<cv::Point3f>(ledWorldCoords_, ledCoordsIndices);
+            // const auto unusedLeds = extractVecByIndices<cv::Point3f>(ledWorldCoords_, unusedLedsIndices);
 
             // carry out P3P to get four solutions
-            std::vector<cv::Point2f> imagePoints(detectionCombo.begin(), detectionCombo.end());
-            std::vector<cv::Point3f> objectPoints(ledPositions.begin(), ledPositions.end());
-
             std::vector<cv::Mat> rvecs, tvecs;
             bool success = cv::solvePnPGeneric(objectPoints, imagePoints, intrinsicMatrixK_, distortionMatrix_, rvecs,
                                                tvecs, false, cv::SOLVEPNP_P3P);
@@ -171,50 +156,84 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
                 const cv::Mat &tvec = tvecs[i];
 
                 bool found = false;
-                for (const cv::Point3f unusedLed : unusedLeds)
+                for (const size_t &unusedLedIndex : unusedLedsIndices)
                 {
+                    // actually just one 3D point to on 2D point but opencv wants a vector
+                    std::vector<cv::Point3f> inputPoint = {ledWorldCoords_[unusedLedIndex]};
                     std::vector<cv::Point2f> projectedPoints;
-                    cv::projectPoints(ledPositions, rvec, tvec, intrinsicMatrixK_, distortionMatrix_, projectedPoints);
+                    cv::projectPoints(inputPoint, rvec, tvec, intrinsicMatrixK_, distortionMatrix_, projectedPoints);
+                    cv::Point2f projectedPoint = projectedPoints[0];
 
                     // compare each projection with all detections
-                    for (const cv::Point2f &projection : projectedPoints)
+                    for (size_t detectionIdx = 0; detectionIdx < detections.size(); ++detectionIdx)
                     {
-                        size_t detectionsIndex = 0;
-                        for (const cv::Point2f &detection : detections)
+                        cv::Point2f detection = detections[detectionIdx];
+                        float dx = detection.x - projectedPoint.x;
+                        float dy = detection.y - projectedPoint.y;
+
+                        // squared euclidean distance
+                        float dist2 = dx * dx + dy * dy;
+
+                        // use squared threshold to avoid costly std::sqrt
+                        if (dist2 < SQUARED_CORRESPONDANCE_THRESHOLD)
                         {
-                            float dx = detection.x - projection.x;
-                            float dy = detection.y - projection.y;
+                            ++histogram[unusedLedIndex][detectionIdx];
 
-                            // squared euclidean distance
-                            float dist2 = dx * dx + dy * dy;
-
-                            // use squared threshold to avoid costly std::sqrt
-                            if (dist2 < SQUARED_CORRESPONDANCE_THRESHOLD)
-                            {
-                                ++histogram[unusedLed][detectionsIndex];
-
-                                found = true;
-                            }
-
-                            ++detectionsIndex;
+                            found = true;
                         }
                     }
                 }
 
                 if (found)
                 {
-                    // TODO inc(histogram(L_3, D_3))
+                    ++histogram[ledCoordsIndices[0]][detectionComboIndices[0]];
+                    ++histogram[ledCoordsIndices[1]][detectionComboIndices[1]];
+                    ++histogram[ledCoordsIndices[2]][detectionComboIndices[2]];
                 }
             }
         }
     } // end for loop
+
+    // Stores final correspondences: {ledIndex, detectionIndex}
+    std::vector<LedCorrespondence> correspondences;
+
+    // Track which detections have already been assigned
+    std::vector<bool> detectionUsed(numDetections, false);
+
+    // For each LED, find the detection with the highest vote that hasn't already been assigned
+    for (size_t ledIdx = 0; ledIdx < numLEDs; ++ledIdx)
+    {
+        size_t bestDetection = -1;
+        size_t bestVotes = 0;
+
+        for (size_t detectionIdx = 0; detectionIdx < numDetections; ++detectionIdx)
+        {
+            if (detectionUsed[detectionIdx])
+                continue;
+
+            size_t votes = histogram[ledIdx][detectionIdx];
+            if (votes > bestVotes)
+            {
+                bestVotes = votes;
+                bestDetection = detectionIdx;
+            }
+        }
+
+        if (bestDetection != static_cast<size_t>(-1))
+        {
+            correspondences.emplace_back(ledIdx, bestDetection);
+            detectionUsed[bestDetection] = true;
+        }
+    }
+
+    return correspondences;
 }
 
 double FaesslerLedMotionEstimator::calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec,
                                                               const std::vector<cv::Point2f> &centroids) const
 {
     std::vector<cv::Point2f> projectedPoints;
-    cv::projectPoints(objectPoints_, rvec, tvec, intrinsicMatrixK_, distortionMatrix_, projectedPoints);
+    cv::projectPoints(ledWorldCoords_, rvec, tvec, intrinsicMatrixK_, distortionMatrix_, projectedPoints);
 
     double totalError = 0.0;
     for (size_t i = 0; i < centroids.size(); i++)

@@ -10,14 +10,14 @@ using Contour = std::vector<cv::Point>;
 
 struct Led3dCombo
 {
-    std::array<std::size_t, 3> combination;
-    std::vector<std::size_t> unused;
+    std::array<std::size_t, 3> combinationIndices;
+    std::vector<std::size_t> unusedIndices;
 };
 
-struct CorrespondanceResult
+struct LedCorrespondence
 {
-    std::vector<cv::Point3f> objectPoints;
-    std::vector<cv::Point2f> imagePoints;
+    cv::Point3f objectPoint;
+    cv::Point2f imagePoint;
 };
 
 namespace teleop_tracking
@@ -31,14 +31,14 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     float minimumContourArea_;
     cv::Mat intrinsicMatrixK_;
     cv::Mat distortionMatrix_;
-    std::vector<cv::Point3f> objectPoints_ = {
+    std::vector<cv::Point3f> ledWorldCoords_ = {
         {0.0f, 0.0f, -5.0f},   // top LED
         {-20.0f, 20.0f, 0.0f}, // middle row left LED
         {20.0f, 20.0f, 0.0f},  // middle row right LED
         {-30.0f, 40.0f, 0.0f}, // bottom row left LED
         {30.0f, 40.0f, 0.0f},  // bottom row right LED
     }; // coordinates in mm
-    std::vector<Led3dCombo> ledPositionPermutations_;
+    std::vector<Led3dCombo> ledWorldCoordsPermutations_;
 
     // faessler paper
     const float CORRESPONDANCE_THRESHOLD = 10.0f;
@@ -81,7 +81,18 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     void drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<cv::Point2f> &centroids,
                          const std::vector<cv::Point2f> &nextPoints, const std::vector<uchar> &status);
 
-    CorrespondanceResult determineCorrespondences(const std::vector<cv::Point2f> &detections) const;
+    std::vector<LedCorrespondence> determineCorrespondences(const std::vector<cv::Point2f> &detections) const;
+
     std::vector<std::size_t> getMissingIndices(std::array<std::size_t, 3> usedIndices, size_t N) const;
+
+    template <typename T, typename Container, typename IndexContainer>
+    std::vector<T> extractVecByIndices(const Container &source, const IndexContainer &indices) const
+    {
+        std::vector<T> result;
+        result.reserve(indices.size());
+        for (size_t i = 0; i < indices.size(); ++i)
+            result.push_back(static_cast<T>(source[indices[i]]));
+        return result;
+    }
 };
 } // namespace teleop_tracking
