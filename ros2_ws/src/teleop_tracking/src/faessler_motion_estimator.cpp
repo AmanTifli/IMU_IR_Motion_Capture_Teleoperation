@@ -104,9 +104,7 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
 
                 // Convert LED index to string
                 std::string text = std::to_string(ledIdx);
-
-                // Optional: color based on LED index
-                cv::Scalar color(0, 255, 0); // green
+                cv::Scalar color(255, 0, 0);
 
                 // Draw index text at detection location
                 cv::putText(videoFrame, text, pos, cv::FONT_HERSHEY_SIMPLEX, 0.6, color, 2);
@@ -153,8 +151,8 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
 
             // carry out P3P to get four solutions
             std::vector<cv::Mat> rvecs, tvecs;
-            bool success = cv::solvePnPGeneric(objectPoints, imagePoints, intrinsicMatrixK_, distortionMatrix_, rvecs,
-                                               tvecs, false, cv::SOLVEPNP_P3P);
+            bool success = cv::solveP3P(objectPoints, imagePoints, intrinsicMatrixK_, distortionMatrix_, rvecs, tvecs,
+                                        cv::SOLVEPNP_P3P);
 
             // if P3P was not sucessful move onto the next set of permutations
             if (!success || rvecs.empty())
