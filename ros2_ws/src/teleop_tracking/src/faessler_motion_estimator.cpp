@@ -2,9 +2,11 @@
 #include "teleop_tracking/combinations.hpp"
 #include "teleop_tracking/faessler_led_motion_estimator.hpp"
 #include <array>
+#include <cstddef>
 #include <opencv2/calib3d.hpp>
 #include <opencv2/core/mat.hpp>
 #include <opencv2/core/types.hpp>
+#include <opencv2/highgui.hpp>
 #include <rclcpp/logging.hpp>
 #include <unordered_map>
 
@@ -15,18 +17,6 @@ namespace
 {
 static const unsigned long MAX_TRACKED_POINTS = 5;
 }
-
-struct Point3fHash
-{
-    std::size_t operator()(const cv::Point3f &pt) const
-    {
-        std::size_t h1 = std::hash<float>{}(pt.x);
-        std::size_t h2 = std::hash<float>{}(pt.y);
-        std::size_t h3 = std::hash<float>{}(pt.z);
-        // Combine the hashes
-        return h1 ^ (h2 << 1) ^ (h3 << 2);
-    }
-};
 
 FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound,
                                                        rclcpp::Logger logger)
@@ -60,7 +50,7 @@ void FaesslerLedMotionEstimator::initialize()
     for (const auto &permutation : permutations)
     {
         std::vector<std::size_t> unusedPointsIndices = getMissingIndices(permutation, ledWorldCoords_.size());
-        ledWorldCoordsPermutations_.emplace_back(std::move(permutation), std::move(unusedPointsIndices));
+        ledWorldCoordsPermutations_.emplace_back(Led3dCombo{std::move(permutation), std::move(unusedPointsIndices)});
     }
 
     RCLCPP_INFO(logger_, "FaesslerLedMotionEstimator successfully initialized");
@@ -98,17 +88,40 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
         std::vector<cv::Point2f> centroids = calculateContourCentroids(contours);
 
         // brute force correspondence step
-        CorrespondanceResult correspondence = determineCorrespondences(centroids);
-    }
+        std::vector<LedCorrespondence> correspondence = determineCorrespondences(centroids);
+        // Show the result
+        if (debugVisualizeEnable)
+        {
+            drawDetectedContours(contours, videoFrame);
 
-    // // Show the result
-    // if (debugVisualizeEnable)
-    // {
-    //     drawDetectedContours(contours, videoFrame);
-    //     cv::imshow("Mask", mask);
-    //     cv::imshow("Video feed", videoFrame);
-    //     cv::waitKey(1);
-    // }
+            // Draw LED index at each matched detection point
+            for (const auto &corr : correspondence)
+            {
+                size_t ledIdx = corr.objectPointIndex;
+                size_t detectionIdx = corr.imagePointIndex;
+
+                cv::Point2f pos = centroids[detectionIdx];
+
+                // Convert LED index to string
+                std::string text = std::to_string(ledIdx);
+
+                // Optional: color based on LED index
+                cv::Scalar color(0, 255, 0); // green
+
+                // Draw index text at detection location
+                cv::putText(videoFrame, text, pos, cv::FONT_HERSHEY_SIMPLEX, 0.6, color, 2);
+            }
+
+            cv::imshow("Mask", mask);
+            cv::imshow("Video feed", videoFrame);
+            cv::waitKey(1);
+        }
+
+        if (correspondence.size() == ledWorldCoords_.size())
+        {
+            result.success = true;
+        }
+    }
 
     return result;
 }
@@ -221,7 +234,7 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
 
         if (bestDetection != static_cast<size_t>(-1))
         {
-            correspondences.emplace_back(ledIdx, bestDetection);
+            correspondences.emplace_back(LedCorrespondence{ledIdx, bestDetection});
             detectionUsed[bestDetection] = true;
         }
     }
@@ -377,3 +390,5 @@ const cv::Mat &FaesslerLedMotionEstimator::getRotation() const { return rotation
 const cv::Mat &FaesslerLedMotionEstimator::getTranslationDelta() const { return translationDelta_; }
 
 const cv::Mat &FaesslerLedMotionEstimator::getRotationDelta() const { return rotationDelta_; }
+
+FaesslerLedMotionEstimator::~FaesslerLedMotionEstimator() { cv::destroyAllWindows(); }

@@ -3,7 +3,6 @@
 #include "teleop_tracking/csv_logger.hpp"
 #include "teleop_tracking/faessler_led_motion_estimator.hpp"
 #include "teleop_tracking/led_motion_estimator_interface.hpp"
-#include <algorithm>
 #include <cv_bridge/cv_bridge.hpp>
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <memory>

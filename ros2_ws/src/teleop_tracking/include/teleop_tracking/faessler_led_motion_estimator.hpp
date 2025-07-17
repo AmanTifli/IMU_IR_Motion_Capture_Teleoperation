@@ -16,8 +16,8 @@ struct Led3dCombo
 
 struct LedCorrespondence
 {
-    cv::Point3f objectPoint;
-    cv::Point2f imagePoint;
+    size_t objectPointIndex;
+    size_t imagePointIndex;
 };
 
 namespace teleop_tracking
