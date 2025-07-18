@@ -4,7 +4,7 @@ import glob
 
 # Checkerboard dimensions (number of inner corners)
 CHECKERBOARD = (9, 6)
-square_size = 18  # mm
+square_size = 16  # mm
 
 # 3D points in real world space
 objp = np.zeros((CHECKERBOARD[0]*CHECKERBOARD[1], 3), np.float32)
@@ -13,6 +13,7 @@ objp *= square_size
 
 objpoints = []  # 3D points
 imgpoints = []  # 2D points
+img_shape = None
 
 images = glob.glob('calib_images/*.jpg')
 
@@ -20,7 +21,8 @@ print("Processing images...")
 for fname in images:
     print(f"Reading frame of {fname}..")
     img = cv2.imread(fname)
-    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    # gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    gray = img[:, :, 2]
     print("Looking for chessboard corners")
     ret, corners = cv2.findChessboardCorners(gray, CHECKERBOARD, None)
     print(f"Ret: {ret}")
@@ -28,11 +30,16 @@ for fname in images:
     if ret:
         objpoints.append(objp)
         imgpoints.append(corners)
+        img_shape = gray.shape[::-1]
         cv2.drawChessboardCorners(img, CHECKERBOARD, corners, ret)
         cv2.imshow('img', img)
         cv2.waitKey(100)
 
 cv2.destroyAllWindows()
+
+if len(objpoints) == 0:
+    print("No valid chessboard detections. Exiting.")
+    exit(1)
 
 # Calibrate
 print("Running calibration...")
