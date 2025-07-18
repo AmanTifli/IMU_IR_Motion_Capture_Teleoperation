@@ -225,7 +225,7 @@ class TeleopTrackingNode : public rclcpp::Node
             }
             else if (!trackingResult.success)
             {
-                RCLCPP_WARN(this->get_logger(), "solvePnP for frame unsuccessful skipping");
+                // RCLCPP_WARN(this->get_logger(), "solvePnP for frame unsuccessful skipping");
             }
         }
         catch (cv_bridge::Exception &e)

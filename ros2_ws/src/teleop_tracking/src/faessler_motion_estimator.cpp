@@ -89,6 +89,12 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
 
         // brute force correspondence step
         std::vector<LedCorrespondence> correspondence = determineCorrespondences(centroids);
+
+        // RCLCPP_INFO(logger_, "Number of centroids: %zu", centroids.size());
+        // RCLCPP_INFO(logger_, "Number of determined correspondences: %zu", correspondence.size());
+        // RCLCPP_INFO(logger_, "Number of LED corods: %zu", ledWorldCoords_.size());
+        // RCLCPP_INFO(logger_, "====================================================================");
+
         // Show the result
         if (debugVisualizeEnable)
         {
@@ -104,21 +110,25 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
 
                 // Convert LED index to string
                 std::string text = std::to_string(ledIdx);
-                cv::Scalar color(255, 0, 0);
+                cv::Scalar color(0, 0, 255);
 
                 // Draw index text at detection location
                 cv::putText(videoFrame, text, pos, cv::FONT_HERSHEY_SIMPLEX, 0.6, color, 2);
             }
-
-            cv::imshow("Mask", mask);
-            cv::imshow("Video feed", videoFrame);
-            cv::waitKey(1);
         }
 
         if (correspondence.size() == ledWorldCoords_.size())
         {
             result.success = true;
         }
+    }
+
+    // always show even when not all contours are detected
+    if (debugVisualizeEnable)
+    {
+        cv::imshow("Mask", mask);
+        cv::imshow("Video feed", videoFrame);
+        cv::waitKey(1);
     }
 
     return result;
@@ -132,9 +142,17 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
     size_t numDetections = detections.size();
     std::vector<std::vector<size_t>> histogram(numLEDs, std::vector<size_t>(numDetections, 0));
 
+    RCLCPP_INFO(logger_, "Starting correspondence algorithm with %zu detections and %zu LEDs.", numDetections, numLEDs);
+
     // compute all combinations of detections
     std::vector<std::array<std::size_t, 3>> detectionCombosIndices =
         retrieveCombinationsOfThreeIndices(detections.size());
+
+    RCLCPP_INFO(logger_, "Generated %zu detection combinations of 3.", detectionCombosIndices.size());
+
+    size_t totalP3PCalls = 0;
+    size_t successfulP3P = 0;
+    size_t totalVotes = 0;
 
     // correspondence algorithm
     for (const std::array<std::size_t, 3> &detectionComboIndices : detectionCombosIndices)
@@ -147,7 +165,8 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
             // get points from indices
             const auto imagePoints = extractVecByIndices<cv::Point2f>(detections, detectionComboIndices);
             const auto objectPoints = extractVecByIndices<cv::Point3f>(ledWorldCoords_, ledCoordsIndices);
-            // const auto unusedLeds = extractVecByIndices<cv::Point3f>(ledWorldCoords_, unusedLedsIndices);
+
+            ++totalP3PCalls;
 
             // carry out P3P to get four solutions
             std::vector<cv::Mat> rvecs, tvecs;
@@ -157,8 +176,11 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
             // if P3P was not sucessful move onto the next set of permutations
             if (!success || rvecs.empty())
             {
+                RCLCPP_INFO(logger_, "P3P failed for combination.");
                 continue;
             }
+            ++successfulP3P;
+            RCLCPP_INFO(logger_, "P3P success: %zu pose(s) returned.", rvecs.size());
 
             // each solution of P3P
             for (size_t i = 0; i < rvecs.size(); i++)
@@ -189,8 +211,9 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
                         if (dist2 < SQUARED_CORRESPONDANCE_THRESHOLD)
                         {
                             ++histogram[unusedLedIndex][detectionIdx];
-
+                            ++totalVotes;
                             found = true;
+                            RCLCPP_INFO(logger_, "Vote added: LED %zu <-> Detection %zu", unusedLedIndex, detectionIdx);
                         }
                     }
                 }
@@ -200,10 +223,33 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
                     ++histogram[ledCoordsIndices[0]][detectionComboIndices[0]];
                     ++histogram[ledCoordsIndices[1]][detectionComboIndices[1]];
                     ++histogram[ledCoordsIndices[2]][detectionComboIndices[2]];
+                    totalVotes += 3;
+
+                    RCLCPP_INFO(logger_,
+                                "Votes added for matched triplet LED indices (%zu, %zu, %zu) with detection indices "
+                                "(%zu, %zu, %zu)",
+                                ledCoordsIndices[0], ledCoordsIndices[1], ledCoordsIndices[2], detectionComboIndices[0],
+                                detectionComboIndices[1], detectionComboIndices[2]);
                 }
             }
         }
     } // end for loop
+
+    RCLCPP_INFO(logger_, "FOR LOOP OVER");
+    RCLCPP_INFO(logger_, "Total P3P calls: %zu, successful: %zu, total votes: %zu", totalP3PCalls, successfulP3P,
+                totalVotes);
+
+    // You can also print the histogram here if needed
+    for (size_t i = 0; i < numLEDs; ++i)
+    {
+        for (size_t j = 0; j < numDetections; ++j)
+        {
+            RCLCPP_INFO(logger_, "histogram[%zu][%zu] = %zu", i, j, histogram[i][j]);
+        }
+    }
+    RCLCPP_INFO(
+        logger_,
+        "======================================================================================================");
 
     // Stores final correspondences: {ledIndex, detectionIndex}
     std::vector<LedCorrespondence> correspondences;
