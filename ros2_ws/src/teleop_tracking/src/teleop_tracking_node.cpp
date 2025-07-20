@@ -188,40 +188,40 @@ class TeleopTrackingNode : public rclcpp::Node
             if (trackingResult.success)
             {
                 // process translation deltas
-                const cv::Mat &translationDelta = ledMotionEstimator_->getTranslationDelta();
-                auto twistMsg = geometry_msgs::msg::TwistStamped();
-                twistMsg.header.stamp = this->get_clock()->now();
-                twistMsg.header.frame_id = "iiwa_base";
-
-                double deltaX = translationDelta.at<double>(0) * MOVEMENT_SCALE_FACTOR;
-                double deltaY = translationDelta.at<double>(1) * MOVEMENT_SCALE_FACTOR;
-                double deltaZ = translationDelta.at<double>(2) * MOVEMENT_SCALE_FACTOR;
-
-                double moveX = deltaX * MOVEMENT_SCALE_FACTOR;
-                double moveY = deltaY * MOVEMENT_SCALE_FACTOR;
-                double moveZ = deltaZ * MOVEMENT_SCALE_FACTOR;
-
-                twistMsg.twist.linear.x = moveZ;
-                twistMsg.twist.linear.y = 0;
-                twistMsg.twist.linear.z = 0;
-
-                // process absolute translation predictions
-                const cv::Mat &estTranslation = ledMotionEstimator_->getTranslation();
-                double estX = estTranslation.at<double>(0);
-                double estY = estTranslation.at<double>(1);
-                double estZ = estTranslation.at<double>(2);
-
-                // data logging
-                rclcpp::Duration timestamp = this->now() - NODE_START_TIME;
-                CsvDataLogger::getInstance().addDataPoint(
-                    {timestamp.seconds(), estX, estY, estZ, deltaX, deltaY, deltaZ, trackingResult.reprojectionErr});
-
-                // send move message
-                if (moveTriggerPressed_)
-                {
-                    RCLCPP_INFO(get_logger(), "Sending twist: x = %.2f, y = %.2f, z = %.2f", moveX, moveY, moveZ);
-                    twistPublisher_->publish(twistMsg);
-                }
+                // const cv::Mat &translationDelta = ledMotionEstimator_->getTranslationDelta();
+                // auto twistMsg = geometry_msgs::msg::TwistStamped();
+                // twistMsg.header.stamp = this->get_clock()->now();
+                // twistMsg.header.frame_id = "iiwa_base";
+                //
+                // double deltaX = translationDelta.at<double>(0) * MOVEMENT_SCALE_FACTOR;
+                // double deltaY = translationDelta.at<double>(1) * MOVEMENT_SCALE_FACTOR;
+                // double deltaZ = translationDelta.at<double>(2) * MOVEMENT_SCALE_FACTOR;
+                //
+                // double moveX = deltaX * MOVEMENT_SCALE_FACTOR;
+                // double moveY = deltaY * MOVEMENT_SCALE_FACTOR;
+                // double moveZ = deltaZ * MOVEMENT_SCALE_FACTOR;
+                //
+                // twistMsg.twist.linear.x = moveZ;
+                // twistMsg.twist.linear.y = 0;
+                // twistMsg.twist.linear.z = 0;
+                //
+                // // process absolute translation predictions
+                // const cv::Mat &estTranslation = ledMotionEstimator_->getTranslation();
+                // double estX = estTranslation.at<double>(0);
+                // double estY = estTranslation.at<double>(1);
+                // double estZ = estTranslation.at<double>(2);
+                //
+                // // data logging
+                // rclcpp::Duration timestamp = this->now() - NODE_START_TIME;
+                // CsvDataLogger::getInstance().addDataPoint(
+                //     {timestamp.seconds(), estX, estY, estZ, deltaX, deltaY, deltaZ, trackingResult.reprojectionErr});
+                //
+                // // send move message
+                // if (moveTriggerPressed_)
+                // {
+                //     RCLCPP_INFO(get_logger(), "Sending twist: x = %.2f, y = %.2f, z = %.2f", moveX, moveY, moveZ);
+                //     twistPublisher_->publish(twistMsg);
+                // }
             }
             else if (!trackingResult.success)
             {
