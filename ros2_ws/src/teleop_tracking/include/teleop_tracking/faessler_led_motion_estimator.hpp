@@ -31,7 +31,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     float minimumContourArea_;
     cv::Mat intrinsicMatrixK_;
     cv::Mat distortionMatrix_;
-    std::vector<cv::Point3f> ledWorldCoords_ = {
+    const std::vector<cv::Point3f> ledWorldCoords_ = {
         {0.0f, 0.0f, -5.0f},   // top LED
         {-20.0f, 20.0f, 0.0f}, // middle row left LED
         {20.0f, 20.0f, 0.0f},  // middle row right LED
@@ -41,7 +41,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     std::vector<Led3dCombo> ledWorldCoordsPermutations_;
 
     // faessler paper
-    const float CORRESPONDANCE_THRESHOLD = 10.0f;
+    const float CORRESPONDANCE_THRESHOLD = 5.0f;
     const float SQUARED_CORRESPONDANCE_THRESHOLD = CORRESPONDANCE_THRESHOLD * CORRESPONDANCE_THRESHOLD;
 
     // Lucas Kanade variables
