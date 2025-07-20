@@ -21,8 +21,8 @@ print("Processing images...")
 for fname in images:
     print(f"Reading frame of {fname}..")
     img = cv2.imread(fname)
-    # gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    gray = img[:, :, 2]
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    # gray = img[:, :, 2]
     print("Looking for chessboard corners")
     ret, corners = cv2.findChessboardCorners(gray, CHECKERBOARD, None)
     print(f"Ret: {ret}")
