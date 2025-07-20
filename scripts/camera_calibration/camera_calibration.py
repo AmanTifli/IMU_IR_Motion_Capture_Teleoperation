@@ -48,6 +48,24 @@ ret, K, dist, rvecs, tvecs = cv2.calibrateCamera(objpoints, imgpoints, gray.shap
 print("Camera matrix:\n", K)
 print("Distortion coefficients:\n", dist)
 
+# === Calculate total reprojection error ===
+total_error = 0
+total_points = 0
+
+for i in range(len(objpoints)):
+    imgpoints2, _ = cv2.projectPoints(objpoints[i], rvecs[i], tvecs[i], K, dist)
+    error = cv2.norm(imgpoints[i], imgpoints2, cv2.NORM_L2)
+    total_error += error**2
+    total_points += len(objpoints[i])
+
+mean_error = np.sqrt(total_error / total_points)
+print(f"Mean reprojection error: {mean_error:.4f} pixels")
+
 # Save to file
-np.savez("camera_calibration.npz", K=K, dist=dist)
+save_choice = input("Save calibration to file? [y/n]: ").strip().lower()
+if save_choice == "y":
+    np.savez("camera_calibration.npz", K=K, dist=dist)
+    print("Calibration saved to 'camera_calibration.npz'")
+else:
+    print("Calibration not saved.")
 
