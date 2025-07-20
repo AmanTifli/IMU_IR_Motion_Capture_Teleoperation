@@ -191,7 +191,7 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
                 bool found = false;
                 for (const size_t &unusedLedIndex : unusedLedsIndices)
                 {
-                    // actually just one 3D point to on 2D point but opencv wants a vector
+                    // actually just one 3D point to one 2D point but opencv wants a vector
                     std::vector<cv::Point3f> inputPoint = {ledWorldCoords_[unusedLedIndex]};
                     std::vector<cv::Point2f> projectedPoints;
                     cv::projectPoints(inputPoint, rvec, tvec, intrinsicMatrixK_, distortionMatrix_, projectedPoints);
@@ -213,7 +213,13 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
                             ++histogram[unusedLedIndex][detectionIdx];
                             ++totalVotes;
                             found = true;
-                            RCLCPP_INFO(logger_, "Vote added: LED %zu <-> Detection %zu", unusedLedIndex, detectionIdx);
+                            RCLCPP_INFO(logger_, "Vote added: LED %zu <-> Detection %zu. Sqrd Dist %f", unusedLedIndex,
+                                        detectionIdx, dist2);
+                        }
+                        else
+                        {
+                            RCLCPP_INFO(logger_, "Rejected correspondence LED: %zu <-> Detection: %zu. Sqrd Dist: %f",
+                                        unusedLedIndex, detectionIdx, dist2);
                         }
                     }
                 }
