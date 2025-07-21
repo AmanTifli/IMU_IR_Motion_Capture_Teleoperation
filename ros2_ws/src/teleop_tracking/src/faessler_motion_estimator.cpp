@@ -12,12 +12,15 @@
 using namespace teleop_tracking;
 using namespace faessler_utils;
 
+#define DEBUG_SHOW_RVEC_TVEC 0
+
 namespace
 {
 static const unsigned long MAX_TRACKED_POINTS = 5;
 
 static std::vector<cv::Mat> DEBUG_TVECS;
 static std::vector<cv::Mat> DEBUG_RVECS;
+static std::vector<size_t> DEBUG_PROJECTED_LED_INDEX;
 static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
 } // namespace
@@ -132,37 +135,46 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
         // brute force correspondence step
         std::vector<LedCorrespondence> correspondences = determineCorrespondences(centroids);
 
-        // // DRAW CORRESPONDENCE RVEC AND TVEC PROJECTIONS =============================================
-        // for (size_t i = 0; i < DEBUG_RVECS.size(); ++i)
-        // {
-        //     cv::Mat imageCopy = videoFrame.clone(); // use the image you used to get detections
-        //
-        //     std::vector<cv::Point2f> projected;
-        //     cv::projectPoints(ledWorldCoords_, DEBUG_RVECS[i], DEBUG_TVECS[i], intrinsicMatrixK_, distortionMatrix_,
-        //                       projected);
-        //
-        //     // Draw projected LED positions in green
-        //     for (const auto &pt : projected)
-        //     {
-        //         cv::circle(imageCopy, pt, 4, cv::Scalar(0, 255, 0), -1);
-        //     }
-        //
-        //     // Draw actual detections in red
-        //     for (const auto &pt : centroids)
-        //     {
-        //         cv::circle(imageCopy, pt, 4, cv::Scalar(0, 0, 255), 1);
-        //     }
-        //
-        //     // Optional: label index
-        //     cv::putText(imageCopy, "Pose idx: " + std::to_string(i), cv::Point(10, 30), cv::FONT_HERSHEY_SIMPLEX,
-        //     0.8,
-        //                 cv::Scalar(255, 255, 255), 2);
-        //
-        //     cv::imshow("P3P Pose Check" + std::to_string(i), imageCopy);
-        //     cv::waitKey(0); // pauses until you press a key
-        // }
-        // // DRAW CORRESPONDENCE RVEC AND TVEC PROJECTIONS =============================================
+#if DEBUG_SHOW_RVEC_TVEC == 1
+        // DRAW CORRESPONDENCE RVEC AND TVEC PROJECTIONS =============================================
+        for (size_t i = 0; i < DEBUG_RVECS.size(); ++i)
+        {
+            cv::Mat imageCopy = videoFrame.clone(); // use the image you used to get detections
 
+            std::vector<cv::Point2f> projected;
+            cv::projectPoints(ledWorldCoords_, DEBUG_RVECS[i], DEBUG_TVECS[i], intrinsicMatrixK_, distortionMatrix_,
+                              projected);
+
+            // Draw projected LED positions in green
+            for (size_t j = 0; j < projected.size(); ++j)
+            {
+                cv::Point2f pt = projected[j];
+
+                if (j == DEBUG_PROJECTED_LED_INDEX[i])
+                    // if this point is the one used to check projection
+                    // // colour it blue
+                    cv::circle(imageCopy, pt, 4, cv::Scalar(255, 0, 0), -1);
+                else
+                    // otherwise, green
+                    cv::circle(imageCopy, pt, 4, cv::Scalar(0, 255, 0), -1);
+            }
+
+            // Draw actual detections in red
+            for (const auto &pt : centroids)
+            {
+                cv::circle(imageCopy, pt, 4, cv::Scalar(0, 0, 255), 1);
+            }
+
+            // Optional: label index
+            cv::putText(imageCopy, "Pose idx: " + std::to_string(i), cv::Point(10, 30), cv::FONT_HERSHEY_SIMPLEX, 0.8,
+                        cv::Scalar(255, 255, 255), 2);
+
+            cv::imshow("P3P Pose Check" + std::to_string(i), imageCopy);
+            cv::waitKey(0); // pauses until you press a key
+            cv::destroyAllWindows();
+        }
+        // // DRAW CORRESPONDENCE RVEC AND TVEC PROJECTIONS =============================================
+#endif
         RCLCPP_INFO(logger_, "Correspondences:");
         for (const auto &correspondence : correspondences)
         {
@@ -314,6 +326,7 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
 
                             DEBUG_RVECS.push_back(rvec.clone());
                             DEBUG_TVECS.push_back(tvec.clone());
+                            DEBUG_PROJECTED_LED_INDEX.push_back(unusedLedIndex);
                             DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL += dist2;
                             ++DEBUG_SUCCESSFUL_PROJECTION_COUNT;
 
