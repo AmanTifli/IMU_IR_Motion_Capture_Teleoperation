@@ -15,7 +15,12 @@ using namespace faessler_utils;
 namespace
 {
 static const unsigned long MAX_TRACKED_POINTS = 5;
-}
+
+static std::vector<cv::Mat> DEBUG_TVECS;
+static std::vector<cv::Mat> DEBUG_RVECS;
+static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
+static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
+} // namespace
 
 // DELETE LATER
 void sortCentroids(std::vector<cv::Point2f> &centroids)
@@ -56,12 +61,12 @@ void FaesslerLedMotionEstimator::initialize()
 
     // calculate all possible permutations of LED coordinates
     std::vector<std::array<std::size_t, 3>> permutations = retrievePermutationsOfThreeIndices(ledWorldCoords_.size());
-    size_t expectedPermutations = calculatePermutations(ledWorldCoords_.size(), 3);
-    if (permutations.size() != expectedPermutations)
-    {
-        RCLCPP_WARN(logger_, "Not enough permutations! Expected: %zu Actual: %zu", expectedPermutations,
-                    permutations.size());
-    }
+    // size_t expectedPermutations = calculatePermutations(ledWorldCoords_.size(), 3);
+    // if (permutations.size() != expectedPermutations)
+    // {
+    //     RCLCPP_WARN(logger_, "Not enough permutations! Expected: %zu Actual: %zu", expectedPermutations,
+    //                 permutations.size());
+    // }
 
     // find the unused LEDs in each combination
     for (const auto &permutation : permutations)
@@ -69,6 +74,16 @@ void FaesslerLedMotionEstimator::initialize()
         std::vector<std::size_t> unusedPointsIndices = getMissingIndices(permutation, ledWorldCoords_.size());
         ledWorldCoordsPermutations_.emplace_back(Led3dCombo{std::move(permutation), std::move(unusedPointsIndices)});
     }
+
+    RCLCPP_INFO(logger_, "Generated %zu LED permutations:", ledWorldCoordsPermutations_.size());
+
+    // for (size_t i = 0; i < ledWorldCoordsPermutations_.size(); ++i)
+    // {
+    //     const auto &perm = ledWorldCoordsPermutations_[i];
+    //     RCLCPP_INFO(logger_, "Permutation %zu: [%zu, %zu, %zu] Unused: [%zu, %zu]", i, perm.combinationIndices[0],
+    //                 perm.combinationIndices[1], perm.combinationIndices[2], perm.unusedIndices[0],
+    //                 perm.unusedIndices[1]);
+    // }
 
     RCLCPP_INFO(logger_, "FaesslerLedMotionEstimator successfully initialized");
 }
@@ -116,6 +131,37 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
 
         // brute force correspondence step
         std::vector<LedCorrespondence> correspondences = determineCorrespondences(centroids);
+
+        // // DRAW CORRESPONDENCE RVEC AND TVEC PROJECTIONS =============================================
+        // for (size_t i = 0; i < DEBUG_RVECS.size(); ++i)
+        // {
+        //     cv::Mat imageCopy = videoFrame.clone(); // use the image you used to get detections
+        //
+        //     std::vector<cv::Point2f> projected;
+        //     cv::projectPoints(ledWorldCoords_, DEBUG_RVECS[i], DEBUG_TVECS[i], intrinsicMatrixK_, distortionMatrix_,
+        //                       projected);
+        //
+        //     // Draw projected LED positions in green
+        //     for (const auto &pt : projected)
+        //     {
+        //         cv::circle(imageCopy, pt, 4, cv::Scalar(0, 255, 0), -1);
+        //     }
+        //
+        //     // Draw actual detections in red
+        //     for (const auto &pt : centroids)
+        //     {
+        //         cv::circle(imageCopy, pt, 4, cv::Scalar(0, 0, 255), 1);
+        //     }
+        //
+        //     // Optional: label index
+        //     cv::putText(imageCopy, "Pose idx: " + std::to_string(i), cv::Point(10, 30), cv::FONT_HERSHEY_SIMPLEX,
+        //     0.8,
+        //                 cv::Scalar(255, 255, 255), 2);
+        //
+        //     cv::imshow("P3P Pose Check" + std::to_string(i), imageCopy);
+        //     cv::waitKey(0); // pauses until you press a key
+        // }
+        // // DRAW CORRESPONDENCE RVEC AND TVEC PROJECTIONS =============================================
 
         RCLCPP_INFO(logger_, "Correspondences:");
         for (const auto &correspondence : correspondences)
@@ -170,6 +216,11 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
 std::vector<LedCorrespondence>
 FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point2f> &detections) const
 {
+    DEBUG_TVECS.clear();
+    DEBUG_RVECS.clear();
+    DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
+    DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
+
     RCLCPP_INFO(
         logger_,
         "======================================================================================================");
@@ -184,6 +235,14 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
     // compute all combinations of detections
     std::vector<std::array<std::size_t, 3>> detectionCombosIndices =
         retrieveCombinationsOfThreeIndices(detections.size());
+
+    RCLCPP_INFO(logger_, "Generated %zu detection combinations:", detectionCombosIndices.size());
+
+    // for (size_t i = 0; i < detectionCombosIndices.size(); ++i)
+    // {
+    //     const auto &combo = detectionCombosIndices[i];
+    //     RCLCPP_INFO(logger_, "Combo %zu: [%zu, %zu, %zu]", i, combo[0], combo[1], combo[2]);
+    // }
 
     // RCLCPP_INFO(logger_, "Generated %zu detection combinations of 3.", detectionCombosIndices.size());
 
@@ -252,6 +311,12 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
                         {
                             ++histogram[unusedLedIndex][detectionIdx];
                             ++debug_totalVotes;
+
+                            DEBUG_RVECS.push_back(rvec.clone());
+                            DEBUG_TVECS.push_back(tvec.clone());
+                            DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL += dist2;
+                            ++DEBUG_SUCCESSFUL_PROJECTION_COUNT;
+
                             found = true;
                         }
                     }
@@ -267,6 +332,9 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
             }
         }
     } // end for loop
+
+    RCLCPP_INFO(logger_, "Average reprojection error on success %f",
+                DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL / DEBUG_SUCCESSFUL_PROJECTION_COUNT);
 
     RCLCPP_INFO(logger_, "Total P3P calls: %zu, successful: %zu, total votes: %zu", debug_totalP3PCalls,
                 debug_successfulP3P, debug_totalVotes);

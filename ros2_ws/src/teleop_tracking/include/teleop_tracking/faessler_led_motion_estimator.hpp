@@ -41,7 +41,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     std::vector<Led3dCombo> ledWorldCoordsPermutations_;
 
     // faessler paper
-    const float CORRESPONDANCE_THRESHOLD = 5.0f;
+    const float CORRESPONDANCE_THRESHOLD = 4.0f;
     const float SQUARED_CORRESPONDANCE_THRESHOLD = CORRESPONDANCE_THRESHOLD * CORRESPONDANCE_THRESHOLD;
 
     // Lucas Kanade variables
