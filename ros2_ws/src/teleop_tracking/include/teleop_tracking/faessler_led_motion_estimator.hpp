@@ -32,11 +32,11 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     cv::Mat intrinsicMatrixK_;
     cv::Mat distortionMatrix_;
     const std::vector<cv::Point3f> ledWorldCoords_ = {
-        {0.0f, 0.0f, -5.0f},   // top LED
-        {-20.0f, 20.0f, 0.0f}, // middle row left LED
-        {20.0f, 20.0f, 0.0f},  // middle row right LED
-        {-30.0f, 40.0f, 0.0f}, // bottom row left LED
-        {30.0f, 40.0f, 0.0f},  // bottom row right LED
+        {0.0f, 0.0f, 0.0f},      // top LED
+        {-20.0f, 15.0f, -5.0f},  // middle row left LED
+        {20.0f, -20.0f, -12.0f}, // middle row right LED
+        {-35.0f, 37.0f, -17.0f}, // bottom row left LED
+        {40.0f, 40.0f, -20.0f},  // bottom row right LED
     }; // coordinates in mm
     std::vector<Led3dCombo> ledWorldCoordsPermutations_;
 
