@@ -62,16 +62,14 @@ void FaesslerLedMotionEstimator::initialize()
 {
     loadCalibrationMatrices();
 
+    // determine the minimum number of votes for histogram voting
+    minimumHistogramVoteLimit_ = static_cast<size_t>(
+        MIN_VOTE_LIMIT_FACTOR * static_cast<float>(calculateCombinations(ledWorldCoords_.size(), 3)));
+
     // calculate all possible permutations of LED coordinates
     std::vector<std::array<std::size_t, 3>> permutations = retrievePermutationsOfThreeIndices(ledWorldCoords_.size());
-    // size_t expectedPermutations = calculatePermutations(ledWorldCoords_.size(), 3);
-    // if (permutations.size() != expectedPermutations)
-    // {
-    //     RCLCPP_WARN(logger_, "Not enough permutations! Expected: %zu Actual: %zu", expectedPermutations,
-    //                 permutations.size());
-    // }
 
-    // find the unused LEDs in each combination
+    // find the unused LEDs in each permutation
     for (const auto &permutation : permutations)
     {
         std::vector<std::size_t> unusedPointsIndices = getMissingIndices(permutation, ledWorldCoords_.size());
@@ -129,11 +127,11 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
     // carry out algorithm from the Faessler paper
     if (contours.size() == 5)
     {
-        std::vector<cv::Point2f> centroids = calculateContourCentroids(contours);
-        sortCentroids(centroids);
+        std::vector<cv::Point2f> detections = calculateContourCentroids(contours);
+        // sortCentroids(detections);
 
         // brute force correspondence step
-        std::vector<LedCorrespondence> correspondences = determineCorrespondences(centroids);
+        std::vector<LedCorrespondence> correspondences = determineCorrespondences(detections);
 
 #if DEBUG_SHOW_RVEC_TVEC == 1
         // DRAW CORRESPONDENCE RVEC AND TVEC PROJECTIONS =============================================
@@ -175,15 +173,61 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
         }
         // // DRAW CORRESPONDENCE RVEC AND TVEC PROJECTIONS =============================================
 #endif
+
+        std::vector<cv::Point3f> objectPoints;
+        std::vector<cv::Point2f> imagePoints;
         RCLCPP_INFO(logger_, "Correspondences:");
         for (const auto &correspondence : correspondences)
         {
             cv::Point3f worldCoord = ledWorldCoords_[correspondence.objectPointIndex];
-            cv::Point2f centroidCoord = centroids[correspondence.imagePointIndex];
+            cv::Point2f centroidCoord = detections[correspondence.imagePointIndex];
 
             RCLCPP_INFO(logger_, "LED[%zu]: {%f, %f, %f} <----> Detection[%zu]: {%f, %f}",
                         correspondence.objectPointIndex, worldCoord.x, worldCoord.y, worldCoord.z,
                         correspondence.imagePointIndex, centroidCoord.x, centroidCoord.y);
+
+            objectPoints.push_back(worldCoord);
+            imagePoints.push_back(centroidCoord);
+        }
+
+        // carry out pose estimation from correspondences
+        cv::Mat rvec, tvec;
+        bool pnpSuccess = false;
+        if (objectPoints.size() >= 4)
+        {
+            pnpSuccess = cv::solvePnPRansac(objectPoints, imagePoints, intrinsicMatrixK_, distortionMatrix_, rvec, tvec,
+                                            false, cv::SOLVEPNP_EPNP);
+        }
+
+        if (pnpSuccess)
+        {
+            double reprojectionErr = calculateReprojectionError(rvec, tvec, detections);
+            RCLCPP_INFO(logger_, "Reprojection error: %f", reprojectionErr);
+
+            translationDelta_ = translation_ - tvec;
+            rotationDelta_ = rotation_ - rvec;
+
+            translation_ = tvec.clone();
+            rotation_ = rvec.clone();
+
+            result.success = true;
+            result.reprojectionErr = reprojectionErr;
+
+            if (debugVisualizeEnable)
+            {
+                std::vector<cv::Point3f> axes = {
+                    {20, 0, 0}, // X axis (red)
+                    {0, 20, 0}, // Y axis (green)
+                    {0, 0, 20}  // Z axis (blue)
+                };
+
+                std::vector<cv::Point2f> imagePoints;
+                cv::projectPoints(axes, rvec, tvec, intrinsicMatrixK_, distortionMatrix_, imagePoints);
+
+                cv::line(videoFrame, detections[0], imagePoints[0], cv::Scalar(0, 0, 255), 2); // X
+                cv::line(videoFrame, detections[0], imagePoints[1], cv::Scalar(0, 255, 0), 2); // Y
+                cv::line(videoFrame, detections[0], imagePoints[2], cv::Scalar(255, 0, 0), 2); // Z
+            }
         }
 
         // Show the result
@@ -197,7 +241,7 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
                 size_t ledIdx = correspondence.objectPointIndex;
                 size_t detectionIdx = correspondence.imagePointIndex;
 
-                cv::Point2f pos = centroids[detectionIdx];
+                cv::Point2f pos = detections[detectionIdx];
 
                 // Convert LED index to string
                 std::string text = std::to_string(ledIdx);
@@ -206,11 +250,6 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
                 // Draw index text at detection location
                 cv::putText(videoFrame, text, pos, cv::FONT_HERSHEY_SIMPLEX, 0.6, color, 2);
             }
-        }
-
-        if (correspondences.size() == ledWorldCoords_.size())
-        {
-            result.success = true;
         }
     }
 
@@ -250,7 +289,7 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
 
     RCLCPP_INFO(logger_, "Generated %zu detection combinations:", detectionCombosIndices.size());
 
-    // for (size_t i = 0; i < detectionCombosIndices.size(); ++i)
+    // for (size_t i = 0; i < detectioncombosIndices.size(); ++i)
     // {
     //     const auto &combo = detectionCombosIndices[i];
     //     RCLCPP_INFO(logger_, "Combo %zu: [%zu, %zu, %zu]", i, combo[0], combo[1], combo[2]);
@@ -357,39 +396,56 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
     {
         for (size_t j = 0; j < numDetections; ++j)
         {
-            RCLCPP_INFO(logger_, "histogram[%zu][%zu] = %zu", i, j, histogram[i][j]);
+            RCLCPP_DEBUG(logger_, "histogram[%zu][%zu] = %zu", i, j, histogram[i][j]);
         }
     }
 
-    // // Stores final correspondences: {ledIndex, detectionIndex}
-    std::vector<LedCorrespondence> correspondences;
+    return selectBestHistogramMatches(histogram, numLEDs, numDetections);
+}
 
-    // Track which detections have already been assigned
-    std::vector<bool> detectionUsed(numDetections, false);
+std::vector<LedCorrespondence>
+FaesslerLedMotionEstimator::selectBestHistogramMatches(const std::vector<std::vector<size_t>> &histogram,
+                                                       const size_t numLEDs, const size_t numDetections) const
+{
+    // flattened histogram
+    std::vector<MatchVote> allVotes;
 
-    // For each LED, find the detection with the highest vote that hasn't already been assigned
+    // Flatten the histogram
     for (size_t ledIdx = 0; ledIdx < numLEDs; ++ledIdx)
     {
-        size_t bestDetection = -1;
-        size_t bestVotes = 0;
-
         for (size_t detectionIdx = 0; detectionIdx < numDetections; ++detectionIdx)
         {
-            if (detectionUsed[detectionIdx])
-                continue;
-
             size_t votes = histogram[ledIdx][detectionIdx];
-            if (votes > bestVotes)
+            if (votes >= minimumHistogramVoteLimit_) // only choose with enough confidence
             {
-                bestVotes = votes;
-                bestDetection = detectionIdx;
+                allVotes.push_back({ledIdx, detectionIdx, votes});
+            }
+            else
+            {
+                RCLCPP_DEBUG(logger_, "Rejected match: LED[%zu] <--> Detection[%zu] with %zu votes (min = %zu)", ledIdx,
+                             detectionIdx, votes, minimumHistogramVoteLimit_);
             }
         }
+    }
 
-        if (bestDetection != static_cast<size_t>(-1))
+    // Sort by vote count (highest first)
+    std::sort(allVotes.begin(), allVotes.end(),
+              [](const MatchVote &a, const MatchVote &b) { return a.votes > b.votes; });
+
+    // tracks assignments
+    std::vector<bool> ledAssigned(numLEDs, false);
+    std::vector<bool> detectionAssigned(numDetections, false);
+
+    // return vector for final correspondences
+    std::vector<LedCorrespondence> correspondences;
+
+    for (const MatchVote &vote : allVotes)
+    {
+        if (!ledAssigned[vote.ledIdx] && !detectionAssigned[vote.detectionIdx])
         {
-            correspondences.emplace_back(LedCorrespondence{ledIdx, bestDetection});
-            detectionUsed[bestDetection] = true;
+            correspondences.emplace_back(LedCorrespondence{vote.ledIdx, vote.detectionIdx});
+            ledAssigned[vote.ledIdx] = true;
+            detectionAssigned[vote.detectionIdx] = true;
         }
     }
 

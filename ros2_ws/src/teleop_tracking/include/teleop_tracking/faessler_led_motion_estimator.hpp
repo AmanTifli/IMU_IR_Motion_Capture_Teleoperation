@@ -20,6 +20,13 @@ struct LedCorrespondence
     size_t imagePointIndex;
 };
 
+struct MatchVote
+{
+    size_t ledIdx;
+    size_t detectionIdx;
+    size_t votes;
+};
+
 namespace teleop_tracking
 {
 class FaesslerLedMotionEstimator : public ILedMotionEstimator
@@ -39,9 +46,11 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
         {40.0f, 40.0f, -20.0f},  // bottom row right LED
     }; // coordinates in mm
     std::vector<Led3dCombo> ledWorldCoordsPermutations_;
+    const float MIN_VOTE_LIMIT_FACTOR = 0.5f;
+    size_t minimumHistogramVoteLimit_;
 
     // faessler paper
-    const float CORRESPONDANCE_THRESHOLD = 4.0f;
+    const float CORRESPONDANCE_THRESHOLD = 8.0f;
     const float SQUARED_CORRESPONDANCE_THRESHOLD = CORRESPONDANCE_THRESHOLD * CORRESPONDANCE_THRESHOLD;
 
     // Lucas Kanade variables
@@ -82,6 +91,8 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
                          const std::vector<cv::Point2f> &nextPoints, const std::vector<uchar> &status);
 
     std::vector<LedCorrespondence> determineCorrespondences(const std::vector<cv::Point2f> &detections) const;
+    std::vector<LedCorrespondence> selectBestHistogramMatches(const std::vector<std::vector<size_t>> &histogram,
+                                                              const size_t numLEDs, const size_t numDetections) const;
 
     std::vector<std::size_t> getMissingIndices(std::array<std::size_t, 3> usedIndices, size_t N) const;
 
