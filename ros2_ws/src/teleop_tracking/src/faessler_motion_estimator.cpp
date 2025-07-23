@@ -13,7 +13,7 @@
 using namespace teleop_tracking;
 using namespace faessler_utils;
 
-#define DEBUG_SHOW_RVEC_TVEC 0
+#define DEBUG_SHOW_RVEC_TVEC 1
 
 namespace
 {
@@ -82,15 +82,6 @@ void FaesslerLedMotionEstimator::initialize()
     }
 
     RCLCPP_INFO(logger_, "Generated %zu LED permutations:", ledWorldCoordsPermutations_.size());
-
-    // for (size_t i = 0; i < ledWorldCoordsPermutations_.size(); ++i)
-    // {
-    //     const auto &perm = ledWorldCoordsPermutations_[i];
-    //     RCLCPP_INFO(logger_, "Permutation %zu: [%zu, %zu, %zu] Unused: [%zu, %zu]", i, perm.combinationIndices[0],
-    //                 perm.combinationIndices[1], perm.combinationIndices[2], perm.unusedIndices[0],
-    //                 perm.unusedIndices[1]);
-    // }
-
     RCLCPP_INFO(logger_, "FaesslerLedMotionEstimator successfully initialized");
 }
 
@@ -139,7 +130,7 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
         std::vector<LedCorrespondence> correspondences = determineCorrespondences(detections);
 
 #if DEBUG_SHOW_RVEC_TVEC == 1
-        // DRAW CORRESPONDENCE RVEC AND TVEC PROJECTIONS =============================================
+        // DRAW CORRESPONDENCE RVEC AND TVEC PROJECTIONS BEGIN =============================================
         for (size_t i = 0; i < DEBUG_RVECS.size(); ++i)
         {
             cv::Mat imageCopy = videoFrame.clone(); // use the image you used to get detections
@@ -176,7 +167,7 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
             cv::waitKey(0); // pauses until you press a key
             cv::destroyAllWindows();
         }
-        // // DRAW CORRESPONDENCE RVEC AND TVEC PROJECTIONS =============================================
+        // // DRAW CORRESPONDENCE RVEC AND TVEC PROJECTIONS END =============================================
 #endif
 
         std::vector<cv::Point3f> objectPoints;
