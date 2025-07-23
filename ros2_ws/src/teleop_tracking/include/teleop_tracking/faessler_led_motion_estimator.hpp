@@ -89,6 +89,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     void drawDetectedContours(std::vector<Contour> &contours, cv::Mat videoFrame);
     void drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<cv::Point2f> &centroids,
                          const std::vector<cv::Point2f> &nextPoints, const std::vector<uchar> &status);
+    std::vector<cv::Point2f> predictLucasKanade(const cv::Mat &grayFrame, const std::vector<cv::Point2f> &detections);
 
     std::vector<LedCorrespondence> determineCorrespondences(const std::vector<cv::Point2f> &detections) const;
     std::vector<LedCorrespondence> selectBestHistogramMatches(const std::vector<std::vector<size_t>> &histogram,

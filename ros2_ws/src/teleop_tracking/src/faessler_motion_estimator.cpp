@@ -61,6 +61,10 @@ FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(cv::Scalar hsvLowerBound,
 
 void FaesslerLedMotionEstimator::initialize()
 {
+    // initialize Lucas Kanade variables
+    previousLKPoints_.resize(ledWorldCoords_.size());
+
+    // camera calibration
     loadCalibrationMatrices();
 
     // determine the minimum number of votes for histogram voting
@@ -474,6 +478,34 @@ FaesslerLedMotionEstimator::selectBestHistogramMatches(const std::vector<std::ve
     }
 
     return correspondences;
+}
+
+std::vector<cv::Point2f> FaesslerLedMotionEstimator::predictLucasKanade(const cv::Mat &grayFrame,
+                                                                        const std::vector<cv::Point2f> &detections)
+{
+    std::vector<cv::Point2f> nextPoints;
+
+    if (detections.size() != previousLKPoints_.size())
+    {
+        RCLCPP_WARN(logger_, "Lucas Kanade prediction assumes all LEDs are detected!");
+        return nextPoints; // return empty vector
+    }
+
+    // Lucas-Kanade optical flow
+    if (!previousLKPoints_.empty())
+    {
+        std::vector<uchar> status;
+        std::vector<float> err;
+
+        cv::calcOpticalFlowPyrLK(prevGrayFrame_, grayFrame, previousLKPoints_, nextPoints, status, err);
+        // calculateEstimatedTranslation(nextPoints, status);
+    }
+    prevGrayFrame_ = grayFrame.clone();
+
+    // save the current points to the field
+    previousLKPoints_.assign(detections.begin(), detections.end());
+
+    return nextPoints;
 }
 
 double FaesslerLedMotionEstimator::calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec,
