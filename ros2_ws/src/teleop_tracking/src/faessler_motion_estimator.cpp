@@ -13,7 +13,7 @@
 using namespace teleop_tracking;
 using namespace faessler_utils;
 
-#define DEBUG_SHOW_RVEC_TVEC 1
+#define DEBUG_SHOW_RVEC_TVEC 0
 
 namespace
 {
