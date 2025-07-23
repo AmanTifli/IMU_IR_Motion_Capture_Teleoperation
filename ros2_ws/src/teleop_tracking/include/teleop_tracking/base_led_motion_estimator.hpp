@@ -23,11 +23,11 @@ class BaseLedMotionEstimator : public ILedMotionEstimator
     cv::Mat intrinsicMatrixK_;
     cv::Mat distortionMatrix_;
     std::vector<cv::Point3f> objectPoints_ = {
-        {0.0f, 0.0f, -5.0f},   // top LED
-        {-20.0f, 20.0f, 0.0f}, // middle row left LED
-        {20.0f, 20.0f, 0.0f},  // middle row right LED
-        {-30.0f, 40.0f, 0.0f}, // bottom row left LED
-        {30.0f, 40.0f, 0.0f},  // bottom row right LED
+        {0.0f, 0.0f, 0.0f},      // top LED
+        {-20.0f, 15.0f, -5.0f},  // middle row
+        {20.0f, -22.0f, -12.0f}, // middle row
+        {-35.0f, 37.0f, -17.0f}, // bottom row
+        {40.0f, 40.0f, -20.0f},  // bottom row
     }; // coordinates in mm
 
     // pose estimation
