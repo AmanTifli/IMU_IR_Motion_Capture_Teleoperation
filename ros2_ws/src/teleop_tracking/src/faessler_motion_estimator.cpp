@@ -7,6 +7,7 @@
 #include <opencv2/core/mat.hpp>
 #include <opencv2/core/types.hpp>
 #include <opencv2/highgui.hpp>
+#include <opencv2/opencv.hpp>
 #include <rclcpp/logging.hpp>
 
 using namespace teleop_tracking;
@@ -128,7 +129,7 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
     if (contours.size() == 5)
     {
         std::vector<cv::Point2f> detections = calculateContourCentroids(contours);
-        // sortCentroids(detections);
+        sortCentroids(detections);
 
         // brute force correspondence step
         std::vector<LedCorrespondence> correspondences = determineCorrespondences(detections);
@@ -158,7 +159,7 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
             }
 
             // Draw actual detections in red
-            for (const auto &pt : centroids)
+            for (const auto &pt : detections)
             {
                 cv::circle(imageCopy, pt, 4, cv::Scalar(0, 0, 255), 1);
             }
@@ -180,14 +181,14 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
         for (const auto &correspondence : correspondences)
         {
             cv::Point3f worldCoord = ledWorldCoords_[correspondence.objectPointIndex];
-            cv::Point2f centroidCoord = detections[correspondence.imagePointIndex];
+            cv::Point2f detectionCoord = detections[correspondence.imagePointIndex];
 
             RCLCPP_INFO(logger_, "LED[%zu]: {%f, %f, %f} <----> Detection[%zu]: {%f, %f}",
                         correspondence.objectPointIndex, worldCoord.x, worldCoord.y, worldCoord.z,
-                        correspondence.imagePointIndex, centroidCoord.x, centroidCoord.y);
+                        correspondence.imagePointIndex, detectionCoord.x, detectionCoord.y);
 
             objectPoints.push_back(worldCoord);
-            imagePoints.push_back(centroidCoord);
+            imagePoints.push_back(detectionCoord);
         }
 
         // carry out pose estimation from correspondences
@@ -221,12 +222,26 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
                     {0, 0, 20}  // Z axis (blue)
                 };
 
-                std::vector<cv::Point2f> imagePoints;
-                cv::projectPoints(axes, rvec, tvec, intrinsicMatrixK_, distortionMatrix_, imagePoints);
+                std::vector<cv::Point2f> axesProjection;
+                cv::projectPoints(axes, rvec, tvec, intrinsicMatrixK_, distortionMatrix_, axesProjection);
 
-                cv::line(videoFrame, detections[0], imagePoints[0], cv::Scalar(0, 0, 255), 2); // X
-                cv::line(videoFrame, detections[0], imagePoints[1], cv::Scalar(0, 255, 0), 2); // Y
-                cv::line(videoFrame, detections[0], imagePoints[2], cv::Scalar(255, 0, 0), 2); // Z
+                // find which detection corresponds to LED0
+                size_t detectionForLed0Idx = static_cast<size_t>(-1);
+                for (const auto &correspondence : correspondences)
+                {
+                    if (correspondence.objectPointIndex == 0)
+                    {
+                        detectionForLed0Idx = correspondence.imagePointIndex;
+                        break;
+                    }
+                }
+
+                if (detectionForLed0Idx != static_cast<size_t>(-1))
+                {
+                    cv::line(videoFrame, detections[0], axesProjection[0], cv::Scalar(0, 0, 255), 2); // X
+                    cv::line(videoFrame, detections[0], axesProjection[1], cv::Scalar(0, 255, 0), 2); // Y
+                    cv::line(videoFrame, detections[0], axesProjection[2], cv::Scalar(255, 0, 0), 2); // Z
+                }
             }
         }
 
@@ -234,6 +249,15 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
         if (debugVisualizeEnable)
         {
             drawDetectedContours(contours, videoFrame);
+
+            // draw the index of each detection on the mask
+            for (size_t i = 0; i < detections.size(); ++i)
+            {
+                std::string text = std::to_string(i);
+                cv::Point2f point = detections[i];
+                cv::Scalar color(0, 0, 255);
+                cv::putText(mask, text, point, cv::FONT_HERSHEY_SIMPLEX, 0.4, color, 2);
+            }
 
             // Draw LED index at each matched detection point
             for (const auto &correspondence : correspondences)
