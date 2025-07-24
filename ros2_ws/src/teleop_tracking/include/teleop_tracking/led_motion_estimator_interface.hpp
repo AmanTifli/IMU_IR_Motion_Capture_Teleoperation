@@ -18,7 +18,7 @@ class ILedMotionEstimator
   public:
     virtual ~ILedMotionEstimator() = default;
 
-    virtual TrackingResult updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable) = 0;
+    virtual TrackingResult update(const cv::Mat &videoFrame, bool debugVisualizeEnable) = 0;
 
     virtual const cv::Mat &getTranslation() const = 0;
     virtual const cv::Mat &getRotation() const = 0;

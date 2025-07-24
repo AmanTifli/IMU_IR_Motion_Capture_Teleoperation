@@ -184,7 +184,7 @@ class TeleopTrackingNode : public rclcpp::Node
 
         try
         {
-            TrackingResult trackingResult = ledMotionEstimator_->updateVideoTracking(frame, true);
+            TrackingResult trackingResult = ledMotionEstimator_->update(frame, true);
             if (trackingResult.success)
             {
                 // process translation deltas

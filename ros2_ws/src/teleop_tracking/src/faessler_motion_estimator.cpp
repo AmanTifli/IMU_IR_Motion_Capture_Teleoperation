@@ -8,14 +8,11 @@
 #include <opencv2/core/types.hpp>
 #include <opencv2/highgui.hpp>
 #include <opencv2/opencv.hpp>
+#include <optional>
 #include <rclcpp/logging.hpp>
 
 using namespace teleop_tracking;
 using namespace faessler_utils;
-
-using Correspondences = Correspondences;
-
-#define DEBUG_SHOW_RVEC_TVEC 0
 
 namespace
 {
@@ -109,8 +106,7 @@ void FaesslerLedMotionEstimator::loadCalibrationMatrices()
     RCLCPP_INFO(logger_, "Loaded Distortion Coefficients:\n%s", dist_stream.str().c_str());
 }
 
-TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &videoFrame,
-                                                               bool debugVisualizeEnable = false)
+TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, bool debugVisualizeEnable = false)
 {
     // return value struct
     TrackingResult result;
@@ -131,6 +127,7 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
 
         if (lastDetections_.size() == 5)
         {
+            RCLCPP_INFO(logger_, "Using Lucas-Kanade for correspondence prediction");
             // First step: carry out Lucas-Kanade if possible
             auto result = getCorrespondencesLucasKanade(videoFrame, detections);
             correspondences = std::move(*result);
@@ -144,46 +141,6 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
             correspondences = getCorrespondencesBruteForce(detections);
         }
 
-#if DEBUG_SHOW_RVEC_TVEC == 1
-        // DRAW CORRESPONDENCE RVEC AND TVEC PROJECTIONS BEGIN =============================================
-        for (size_t i = 0; i < DEBUG_RVECS.size(); ++i)
-        {
-            cv::Mat imageCopy = videoFrame.clone(); // use the image you used to get detections
-
-            std::vector<Point2f> projected;
-            cv::projectPoints(ledWorldCoords_, DEBUG_RVECS[i], DEBUG_TVECS[i], intrinsicMatrixK_, distortionMatrix_,
-                              projected);
-
-            // Draw projected LED positions in green
-            for (size_t j = 0; j < projected.size(); ++j)
-            {
-                Point2f pt = projected[j];
-
-                if (j == DEBUG_PROJECTED_LED_INDEX[i])
-                    // if this point is the one used to check projection
-                    // // colour it blue
-                    cv::circle(imageCopy, pt, 4, cv::Scalar(255, 0, 0), -1);
-                else
-                    // otherwise, green
-                    cv::circle(imageCopy, pt, 4, cv::Scalar(0, 255, 0), -1);
-            }
-
-            // Draw actual detections in red
-            for (const auto &pt : detections)
-            {
-                cv::circle(imageCopy, pt, 4, cv::Scalar(0, 0, 255), 1);
-            }
-
-            // Optional: label index
-            cv::putText(imageCopy, "Pose idx: " + std::to_string(i), cv::Point(10, 30), cv::FONT_HERSHEY_SIMPLEX, 0.8,
-                        cv::Scalar(255, 255, 255), 2);
-
-            cv::imshow("P3P Pose Check" + std::to_string(i), imageCopy);
-            cv::waitKey(0); // pauses until you press a key
-            cv::destroyAllWindows();
-        }
-        // // DRAW CORRESPONDENCE RVEC AND TVEC PROJECTIONS END =============================================
-#endif
         // save correspondences for the next step
         if (!correspondences.empty())
         {
@@ -191,33 +148,13 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
             lastDetections_ = detections;
         }
 
-        std::vector<Point3f> objectPoints;
-        std::vector<Point2f> imagePoints;
-        RCLCPP_INFO(logger_, "Correspondences:");
-        for (const auto &correspondence : correspondences)
+        const auto &pnpResult = solvePnPFromCorrespondences(correspondences, detections);
+
+        if (pnpResult)
         {
-            Point3f worldCoord = ledWorldCoords_[correspondence.objectPointIndex];
-            Point2f detectionCoord = detections[correspondence.imagePointIndex];
+            const cv::Mat rvec = pnpResult->rvec;
+            const cv::Mat tvec = pnpResult->tvec;
 
-            RCLCPP_INFO(logger_, "LED[%zu]: {%f, %f, %f} <----> Detection[%zu]: {%f, %f}",
-                        correspondence.objectPointIndex, worldCoord.x, worldCoord.y, worldCoord.z,
-                        correspondence.imagePointIndex, detectionCoord.x, detectionCoord.y);
-
-            objectPoints.push_back(worldCoord);
-            imagePoints.push_back(detectionCoord);
-        }
-
-        // carry out pose estimation from correspondences
-        cv::Mat rvec, tvec;
-        bool pnpSuccess = false;
-        if (objectPoints.size() >= 4)
-        {
-            pnpSuccess = cv::solvePnPRansac(objectPoints, imagePoints, intrinsicMatrixK_, distortionMatrix_, rvec, tvec,
-                                            false, cv::SOLVEPNP_EPNP);
-        }
-
-        if (pnpSuccess)
-        {
             double reprojectionErr = calculateReprojectionError(rvec, tvec, detections);
             RCLCPP_INFO(logger_, "Reprojection error: %f", reprojectionErr);
 
@@ -519,6 +456,43 @@ FaesslerLedMotionEstimator::selectBestHistogramMatches(const std::vector<std::ve
     }
 
     return correspondences;
+}
+
+std::optional<PnpPose>
+FaesslerLedMotionEstimator::solvePnPFromCorrespondences(const Correspondences &correspondences,
+                                                        const std::vector<Point2f> &detections) const
+{
+    std::vector<Point3f> objectPoints;
+    std::vector<Point2f> imagePoints;
+    RCLCPP_INFO(logger_, "Correspondences:");
+    for (const auto &correspondence : correspondences)
+    {
+        Point3f worldCoord = ledWorldCoords_[correspondence.objectPointIndex];
+        Point2f detectionCoord = detections[correspondence.imagePointIndex];
+
+        RCLCPP_INFO(logger_, "LED[%zu]: {%f, %f, %f} <----> Detection[%zu]: {%f, %f}", correspondence.objectPointIndex,
+                    worldCoord.x, worldCoord.y, worldCoord.z, correspondence.imagePointIndex, detectionCoord.x,
+                    detectionCoord.y);
+
+        objectPoints.push_back(worldCoord);
+        imagePoints.push_back(detectionCoord);
+    }
+
+    // carry out pose estimation from correspondences
+    cv::Mat rvec, tvec;
+    std::optional<PnpPose> result = std::nullopt;
+    if (objectPoints.size() >= 4)
+    {
+        bool pnpSuccess = cv::solvePnPRansac(objectPoints, imagePoints, intrinsicMatrixK_, distortionMatrix_, rvec,
+                                             tvec, false, cv::SOLVEPNP_EPNP);
+
+        if (pnpSuccess)
+        {
+            result = PnpPose{rvec, tvec};
+        }
+    }
+
+    return result;
 }
 
 std::vector<Point2f> FaesslerLedMotionEstimator::predictLucasKanade(const cv::Mat &videoFrame,

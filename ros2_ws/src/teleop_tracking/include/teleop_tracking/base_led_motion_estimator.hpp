@@ -44,7 +44,7 @@ class BaseLedMotionEstimator : public ILedMotionEstimator
     BaseLedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, float minimumContourArea,
                            rclcpp::Logger logger);
     ~BaseLedMotionEstimator();
-    TrackingResult updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable) override;
+    TrackingResult update(const cv::Mat &videoFrame, bool debugVisualizeEnable) override;
     const cv::Mat &getTranslation() const override;
     const cv::Mat &getRotation() const override;
     const cv::Mat &getTranslationDelta() const override;

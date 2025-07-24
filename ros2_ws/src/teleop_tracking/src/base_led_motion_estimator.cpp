@@ -43,7 +43,7 @@ void BaseLedMotionEstimator::loadCalibrationMatrices()
 
 BaseLedMotionEstimator::~BaseLedMotionEstimator() { cv::destroyAllWindows(); }
 
-TrackingResult BaseLedMotionEstimator::updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable = false)
+TrackingResult BaseLedMotionEstimator::update(const cv::Mat &videoFrame, bool debugVisualizeEnable = false)
 {
     // return value struct
     TrackingResult result;

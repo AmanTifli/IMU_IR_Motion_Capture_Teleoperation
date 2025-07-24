@@ -27,6 +27,12 @@ struct MatchVote
     size_t votes;
 };
 
+struct PnpPose
+{
+    cv::Mat rvec;
+    cv::Mat tvec;
+};
+
 // aliases
 using Contour = std::vector<cv::Point>;
 using Contours = std::vector<Contour>;
@@ -78,7 +84,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     FaesslerLedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, float minimumContourArea,
                                rclcpp::Logger logger);
     ~FaesslerLedMotionEstimator();
-    TrackingResult updateVideoTracking(const cv::Mat &videoFrame, bool debugVisualizeEnable) override;
+    TrackingResult update(const cv::Mat &videoFrame, bool debugVisualizeEnable) override;
     const cv::Mat &getTranslation() const override;
     const cv::Mat &getRotation() const override;
     const cv::Mat &getTranslationDelta() const override;
@@ -103,6 +109,8 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     Correspondences getCorrespondencesBruteForce(const std::vector<Point2f> &detections) const;
     Correspondences selectBestHistogramMatches(const std::vector<std::vector<size_t>> &histogram, const size_t numLEDs,
                                                const size_t numDetections) const;
+    std::optional<PnpPose> solvePnPFromCorrespondences(const Correspondences &correspondences,
+                                                       const std::vector<Point2f> &detections) const;
 
     std::vector<std::size_t> getMissingIndices(std::array<std::size_t, 3> usedIndices, size_t N) const;
 
