@@ -6,8 +6,8 @@
 #include <optional>
 #include <rclcpp/logger.hpp>
 
-using Contour = std::vector<cv::Point>;
-
+namespace teleop_tracking
+{
 struct Led3dCombo
 {
     std::array<std::size_t, 3> combinationIndices;
@@ -27,8 +27,13 @@ struct MatchVote
     size_t votes;
 };
 
-namespace teleop_tracking
-{
+// aliases
+using Contour = std::vector<cv::Point>;
+using Contours = std::vector<Contour>;
+using Point2f = cv::Point2f;
+using Point3f = cv::Point3f;
+using Correspondences = std::vector<LedCorrespondence>;
+
 class FaesslerLedMotionEstimator : public ILedMotionEstimator
 {
   private:
@@ -38,7 +43,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     float minimumContourArea_;
     cv::Mat intrinsicMatrixK_;
     cv::Mat distortionMatrix_;
-    const std::vector<cv::Point3f> ledWorldCoords_ = {
+    const std::vector<Point3f> ledWorldCoords_ = {
         {0.0f, 0.0f, 0.0f},      // top LED
         {-35.0f, 6.0f, -5.0f},   // middle row
         {17.0f, 19.0f, -12.0f},  // middle row
@@ -55,7 +60,9 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
 
     // Lucas Kanade variables
     cv::Mat prevGrayFrame_;
-    std::vector<cv::Point2f> previousLKPoints_;
+    std::vector<Point2f> lastDetections_;
+    std::vector<LedCorrespondence> lastCorrespondences_;
+    const float LK_EUCLIDEAN_DISTANCE_LIMIT = 10.0f;
 
     // pose estimation
     cv::Mat translation_ = cv::Mat::zeros(3, 1, CV_64F);
@@ -82,18 +89,20 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     void initialize();
     cv::Mat getBoundsMask(const cv::Mat &hsvFrame);
     std::vector<Contour> getContours(const cv::Mat &mask, const unsigned long maximumContourCount);
-    std::vector<cv::Point2f> calculateContourCentroids(std::vector<Contour> contours);
+    std::vector<Point2f> calculateContourCentroids(std::vector<Contour> contours);
     double calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec,
-                                      const std::vector<cv::Point2f> &centroids) const;
+                                      const std::vector<Point2f> &centroids) const;
 
     void drawDetectedContours(std::vector<Contour> &contours, cv::Mat videoFrame);
-    void drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<cv::Point2f> &centroids,
-                         const std::vector<cv::Point2f> &nextPoints, const std::vector<uchar> &status);
-    std::vector<cv::Point2f> predictLucasKanade(const cv::Mat &grayFrame, const std::vector<cv::Point2f> &detections);
+    void drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<Point2f> &centroids,
+                         const std::vector<Point2f> &nextPoints, const std::vector<uchar> &status);
+    std::vector<Point2f> predictLucasKanade(const cv::Mat &videoFrame, const std::vector<Point2f> &detections);
 
-    std::vector<LedCorrespondence> determineCorrespondences(const std::vector<cv::Point2f> &detections) const;
-    std::vector<LedCorrespondence> selectBestHistogramMatches(const std::vector<std::vector<size_t>> &histogram,
-                                                              const size_t numLEDs, const size_t numDetections) const;
+    std::optional<Correspondences> getCorrespondencesLucasKanade(const cv::Mat &videoFrame,
+                                                                 const std::vector<Point2f> &detections);
+    Correspondences getCorrespondencesBruteForce(const std::vector<Point2f> &detections) const;
+    Correspondences selectBestHistogramMatches(const std::vector<std::vector<size_t>> &histogram, const size_t numLEDs,
+                                               const size_t numDetections) const;
 
     std::vector<std::size_t> getMissingIndices(std::array<std::size_t, 3> usedIndices, size_t N) const;
 

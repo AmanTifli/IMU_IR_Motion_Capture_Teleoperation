@@ -13,6 +13,8 @@
 using namespace teleop_tracking;
 using namespace faessler_utils;
 
+using Correspondences = Correspondences;
+
 #define DEBUG_SHOW_RVEC_TVEC 0
 
 namespace
@@ -27,21 +29,21 @@ static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
 } // namespace
 
 // DELETE LATER
-void sortCentroids(std::vector<cv::Point2f> &centroids)
+void sortCentroids(std::vector<Point2f> &centroids)
 {
     if (centroids.size() != 5)
         throw std::runtime_error("Expected exactly 5 centroids");
 
     // Sort by y-coordinate (top to bottom)
-    std::sort(centroids.begin(), centroids.end(), [](const cv::Point2f &a, const cv::Point2f &b) { return a.y < b.y; });
+    std::sort(centroids.begin(), centroids.end(), [](const Point2f &a, const Point2f &b) { return a.y < b.y; });
 
     // Extract middle and bottom slices
     auto middleBegin = centroids.begin() + 1;
     auto bottomBegin = centroids.begin() + 3;
 
     // Sort middle and bottom rows by x-coordinate (left to right)
-    std::sort(middleBegin, middleBegin + 2, [](const cv::Point2f &a, const cv::Point2f &b) { return a.x < b.x; });
-    std::sort(bottomBegin, bottomBegin + 2, [](const cv::Point2f &a, const cv::Point2f &b) { return a.x < b.x; });
+    std::sort(middleBegin, middleBegin + 2, [](const Point2f &a, const Point2f &b) { return a.x < b.x; });
+    std::sort(bottomBegin, bottomBegin + 2, [](const Point2f &a, const Point2f &b) { return a.x < b.x; });
 }
 
 FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(cv::Scalar hsvLowerBound, cv::Scalar hsvUpperBound,
@@ -62,7 +64,7 @@ FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(cv::Scalar hsvLowerBound,
 void FaesslerLedMotionEstimator::initialize()
 {
     // initialize Lucas Kanade variables
-    previousLKPoints_.resize(ledWorldCoords_.size());
+    lastDetections_.resize(ledWorldCoords_.size());
 
     // camera calibration
     loadCalibrationMatrices();
@@ -123,11 +125,24 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
     // carry out algorithm from the Faessler paper
     if (contours.size() == 5)
     {
-        std::vector<cv::Point2f> detections = calculateContourCentroids(contours);
+        std::vector<Point2f> detections = calculateContourCentroids(contours);
         sortCentroids(detections);
+        Correspondences correspondences;
 
-        // brute force correspondence step
-        std::vector<LedCorrespondence> correspondences = determineCorrespondences(detections);
+        if (lastDetections_.size() == 5)
+        {
+            // First step: carry out Lucas-Kanade if possible
+            auto result = getCorrespondencesLucasKanade(videoFrame, detections);
+            correspondences = std::move(*result);
+        }
+
+        // Second step: if Lucas-Kanade fails or this is the first time
+        // we are running this algorithm then carry out brute force tracking
+        if (correspondences.size() > 0)
+        {
+            // brute force correspondence step
+            correspondences = getCorrespondencesBruteForce(detections);
+        }
 
 #if DEBUG_SHOW_RVEC_TVEC == 1
         // DRAW CORRESPONDENCE RVEC AND TVEC PROJECTIONS BEGIN =============================================
@@ -135,14 +150,14 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
         {
             cv::Mat imageCopy = videoFrame.clone(); // use the image you used to get detections
 
-            std::vector<cv::Point2f> projected;
+            std::vector<Point2f> projected;
             cv::projectPoints(ledWorldCoords_, DEBUG_RVECS[i], DEBUG_TVECS[i], intrinsicMatrixK_, distortionMatrix_,
                               projected);
 
             // Draw projected LED positions in green
             for (size_t j = 0; j < projected.size(); ++j)
             {
-                cv::Point2f pt = projected[j];
+                Point2f pt = projected[j];
 
                 if (j == DEBUG_PROJECTED_LED_INDEX[i])
                     // if this point is the one used to check projection
@@ -169,14 +184,20 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
         }
         // // DRAW CORRESPONDENCE RVEC AND TVEC PROJECTIONS END =============================================
 #endif
+        // save correspondences for the next step
+        if (!correspondences.empty())
+        {
+            lastCorrespondences_ = correspondences;
+            lastDetections_ = detections;
+        }
 
-        std::vector<cv::Point3f> objectPoints;
-        std::vector<cv::Point2f> imagePoints;
+        std::vector<Point3f> objectPoints;
+        std::vector<Point2f> imagePoints;
         RCLCPP_INFO(logger_, "Correspondences:");
         for (const auto &correspondence : correspondences)
         {
-            cv::Point3f worldCoord = ledWorldCoords_[correspondence.objectPointIndex];
-            cv::Point2f detectionCoord = detections[correspondence.imagePointIndex];
+            Point3f worldCoord = ledWorldCoords_[correspondence.objectPointIndex];
+            Point2f detectionCoord = detections[correspondence.imagePointIndex];
 
             RCLCPP_INFO(logger_, "LED[%zu]: {%f, %f, %f} <----> Detection[%zu]: {%f, %f}",
                         correspondence.objectPointIndex, worldCoord.x, worldCoord.y, worldCoord.z,
@@ -209,15 +230,16 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
             result.success = true;
             result.reprojectionErr = reprojectionErr;
 
+            // visualization code
             if (debugVisualizeEnable)
             {
-                std::vector<cv::Point3f> axes = {
+                std::vector<Point3f> axes = {
                     {20, 0, 0}, // X axis (red)
                     {0, 20, 0}, // Y axis (green)
                     {0, 0, 20}  // Z axis (blue)
                 };
 
-                std::vector<cv::Point2f> axesProjection;
+                std::vector<Point2f> axesProjection;
                 cv::projectPoints(axes, rvec, tvec, intrinsicMatrixK_, distortionMatrix_, axesProjection);
 
                 // find which detection corresponds to LED0
@@ -249,7 +271,7 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
             for (size_t i = 0; i < detections.size(); ++i)
             {
                 std::string text = std::to_string(i);
-                cv::Point2f point = detections[i];
+                Point2f point = detections[i];
                 cv::Scalar color(0, 0, 255);
                 cv::putText(mask, text, point, cv::FONT_HERSHEY_SIMPLEX, 0.4, color, 2);
             }
@@ -260,7 +282,7 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
                 size_t ledIdx = correspondence.objectPointIndex;
                 size_t detectionIdx = correspondence.imagePointIndex;
 
-                cv::Point2f pos = detections[detectionIdx];
+                Point2f pos = detections[detectionIdx];
 
                 // Convert LED index to string
                 std::string text = std::to_string(ledIdx);
@@ -283,8 +305,36 @@ TrackingResult FaesslerLedMotionEstimator::updateVideoTracking(const cv::Mat &vi
     return result;
 }
 
-std::vector<LedCorrespondence>
-FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point2f> &detections) const
+std::optional<Correspondences>
+FaesslerLedMotionEstimator::getCorrespondencesLucasKanade(const cv::Mat &videoFrame,
+                                                          const std::vector<Point2f> &detections)
+{
+    bool lucasKanadeOk = false;
+    if (lastDetections_.size() == 5)
+    {
+        std::vector<Point2f> predictedDetections = predictLucasKanade(videoFrame, detections);
+        lucasKanadeOk = (predictedDetections.size() > 0);
+        for (size_t i = 0; i < predictedDetections.size(); ++i)
+        {
+            float distance = cv::norm(detections[i] - predictedDetections[i]);
+            if (distance > LK_EUCLIDEAN_DISTANCE_LIMIT)
+            {
+                lucasKanadeOk = false;
+                break;
+            }
+        }
+
+        if (lucasKanadeOk)
+        {
+            // reuse the same correspondences
+            return lastCorrespondences_;
+        }
+    }
+
+    return std::nullopt;
+}
+
+Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const std::vector<Point2f> &detections) const
 {
     DEBUG_TVECS.clear();
     DEBUG_RVECS.clear();
@@ -329,8 +379,8 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
             const std::vector<size_t> &unusedLedsIndices = ledCoordsPermutation.unusedIndices;
 
             // get points from indices
-            const auto imagePoints = extractVecByIndices<cv::Point2f>(detections, detectionComboIndices);
-            const auto objectPoints = extractVecByIndices<cv::Point3f>(ledWorldCoords_, ledCoordsIndices);
+            const auto imagePoints = extractVecByIndices<Point2f>(detections, detectionComboIndices);
+            const auto objectPoints = extractVecByIndices<Point3f>(ledWorldCoords_, ledCoordsIndices);
 
             ++debug_totalP3PCalls;
 
@@ -359,17 +409,17 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
                 for (const size_t &unusedLedIndex : unusedLedsIndices)
                 {
                     // actually just one 3D point to one 2D point but opencv wants a vector
-                    std::vector<cv::Point3f> inputPoint = {ledWorldCoords_[unusedLedIndex]};
-                    std::vector<cv::Point2f> projectedPoints;
+                    std::vector<Point3f> inputPoint = {ledWorldCoords_[unusedLedIndex]};
+                    std::vector<Point2f> projectedPoints;
 
                     cv::projectPoints(inputPoint, rvec, tvec, intrinsicMatrixK_, distortionMatrix_, projectedPoints);
-                    cv::Point2f projectedPoint = projectedPoints[0];
+                    Point2f projectedPoint = projectedPoints[0];
 
                     // compare each projection with all detections
                     for (size_t detectionIdx = 0; detectionIdx < detections.size(); ++detectionIdx)
                     {
 
-                        cv::Point2f detection = detections[detectionIdx];
+                        Point2f detection = detections[detectionIdx];
                         float dx = detection.x - projectedPoint.x;
                         float dy = detection.y - projectedPoint.y;
 
@@ -422,7 +472,7 @@ FaesslerLedMotionEstimator::determineCorrespondences(const std::vector<cv::Point
     return selectBestHistogramMatches(histogram, numLEDs, numDetections);
 }
 
-std::vector<LedCorrespondence>
+Correspondences
 FaesslerLedMotionEstimator::selectBestHistogramMatches(const std::vector<std::vector<size_t>> &histogram,
                                                        const size_t numLEDs, const size_t numDetections) const
 {
@@ -456,7 +506,7 @@ FaesslerLedMotionEstimator::selectBestHistogramMatches(const std::vector<std::ve
     std::vector<bool> detectionAssigned(numDetections, false);
 
     // return vector for final correspondences
-    std::vector<LedCorrespondence> correspondences;
+    Correspondences correspondences;
 
     for (const MatchVote &vote : allVotes)
     {
@@ -471,38 +521,38 @@ FaesslerLedMotionEstimator::selectBestHistogramMatches(const std::vector<std::ve
     return correspondences;
 }
 
-std::vector<cv::Point2f> FaesslerLedMotionEstimator::predictLucasKanade(const cv::Mat &grayFrame,
-                                                                        const std::vector<cv::Point2f> &detections)
+std::vector<Point2f> FaesslerLedMotionEstimator::predictLucasKanade(const cv::Mat &videoFrame,
+                                                                    const std::vector<Point2f> &detections)
 {
-    std::vector<cv::Point2f> nextPoints;
+    std::vector<Point2f> nextPoints;
 
-    if (detections.size() != previousLKPoints_.size())
+    // convert video frame to grayscale
+    cv::Mat grayFrame;
+    cv::cvtColor(videoFrame, grayFrame, cv::COLOR_BGR2GRAY);
+
+    if (detections.size() != lastDetections_.size())
     {
         RCLCPP_WARN(logger_, "Lucas Kanade prediction assumes all LEDs are detected!");
         return nextPoints; // return empty vector
     }
 
     // Lucas-Kanade optical flow
-    if (!previousLKPoints_.empty())
+    if (!lastDetections_.empty())
     {
         std::vector<uchar> status;
         std::vector<float> err;
 
-        cv::calcOpticalFlowPyrLK(prevGrayFrame_, grayFrame, previousLKPoints_, nextPoints, status, err);
-        // calculateEstimatedTranslation(nextPoints, status);
+        cv::calcOpticalFlowPyrLK(prevGrayFrame_, grayFrame, lastDetections_, nextPoints, status, err);
     }
     prevGrayFrame_ = grayFrame.clone();
-
-    // save the current points to the field
-    previousLKPoints_.assign(detections.begin(), detections.end());
 
     return nextPoints;
 }
 
 double FaesslerLedMotionEstimator::calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec,
-                                                              const std::vector<cv::Point2f> &centroids) const
+                                                              const std::vector<Point2f> &centroids) const
 {
-    std::vector<cv::Point2f> projectedPoints;
+    std::vector<Point2f> projectedPoints;
     cv::projectPoints(ledWorldCoords_, rvec, tvec, intrinsicMatrixK_, distortionMatrix_, projectedPoints);
 
     double totalError = 0.0;
@@ -536,8 +586,7 @@ cv::Mat FaesslerLedMotionEstimator::getBoundsMask(const cv::Mat &hsvFrame)
     return mask;
 }
 
-std::vector<Contour> FaesslerLedMotionEstimator::getContours(const cv::Mat &mask,
-                                                             const unsigned long maximumContourCount)
+Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &mask, const unsigned long maximumContourCount)
 {
     std::vector<Contour> contours;
     cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
@@ -555,9 +604,9 @@ std::vector<Contour> FaesslerLedMotionEstimator::getContours(const cv::Mat &mask
     return contours;
 }
 
-std::vector<cv::Point2f> FaesslerLedMotionEstimator::calculateContourCentroids(std::vector<Contour> contours)
+std::vector<Point2f> FaesslerLedMotionEstimator::calculateContourCentroids(std::vector<Contour> contours)
 {
-    std::vector<cv::Point2f> currentPoints;
+    std::vector<Point2f> currentPoints;
     for (const auto &contour : contours)
     {
         double area = cv::contourArea(contour);
@@ -571,7 +620,7 @@ std::vector<cv::Point2f> FaesslerLedMotionEstimator::calculateContourCentroids(s
                 // m.m01 = sum of y-coordinates weighted by pixel intensity
                 // Centroid (x, y) = (m10 / m00, m01 / m00)
                 // Seen in the Faessler paper
-                cv::Point2f centroid(m.m10 / m.m00, m.m01 / m.m00);
+                Point2f centroid(m.m10 / m.m00, m.m01 / m.m00);
                 currentPoints.push_back(centroid);
             }
         }
@@ -587,7 +636,7 @@ void FaesslerLedMotionEstimator::drawDetectedContours(std::vector<Contour> &cont
         double area = cv::contourArea(contours[i]);
         if (area > minimumContourArea_)
         {
-            cv::Point2f center;
+            Point2f center;
             float radius;
             cv::minEnclosingCircle(contours[i], center, radius);
             cv::circle(videoFrame, center, static_cast<int>(radius), cv::Scalar(0, 255, 0), 2);
@@ -595,8 +644,8 @@ void FaesslerLedMotionEstimator::drawDetectedContours(std::vector<Contour> &cont
     }
 }
 
-void FaesslerLedMotionEstimator::drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<cv::Point2f> &centroids,
-                                                 const std::vector<cv::Point2f> &nextPoints,
+void FaesslerLedMotionEstimator::drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<Point2f> &centroids,
+                                                 const std::vector<Point2f> &nextPoints,
                                                  const std::vector<uchar> &status)
 {
     // draw centroids of contours
@@ -610,7 +659,7 @@ void FaesslerLedMotionEstimator::drawOpticalFlow(const cv::Mat &videoFrame, cons
     {
         if (status[i])
         {
-            cv::arrowedLine(videoFrame, previousLKPoints_[i], nextPoints[i], cv::Scalar(0, 0, 255), 2);
+            cv::arrowedLine(videoFrame, lastDetections_[i], nextPoints[i], cv::Scalar(0, 0, 255), 2);
         }
     }
 }
