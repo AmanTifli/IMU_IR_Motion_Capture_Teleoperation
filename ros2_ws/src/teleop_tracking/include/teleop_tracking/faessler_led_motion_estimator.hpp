@@ -39,6 +39,8 @@ using Contours = std::vector<Contour>;
 using Point2f = cv::Point2f;
 using Point3f = cv::Point3f;
 using Correspondences = std::vector<LedCorrespondence>;
+using Indices = std::vector<size_t>;
+using Histogram = std::vector<Indices>;
 
 class FaesslerLedMotionEstimator : public ILedMotionEstimator
 {
@@ -107,7 +109,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     std::optional<Correspondences> getCorrespondencesLucasKanade(const cv::Mat &videoFrame,
                                                                  const std::vector<Point2f> &detections);
     Correspondences getCorrespondencesBruteForce(const std::vector<Point2f> &detections) const;
-    Correspondences selectBestHistogramMatches(const std::vector<std::vector<size_t>> &histogram, const size_t numLEDs,
+    Correspondences selectBestHistogramMatches(const Histogram &histogram, const size_t numLEDs,
                                                const size_t numDetections) const;
     std::optional<PnpPose> solvePnPFromCorrespondences(const Correspondences &correspondences,
                                                        const std::vector<Point2f> &detections) const;

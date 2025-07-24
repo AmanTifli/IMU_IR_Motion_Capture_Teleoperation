@@ -20,7 +20,7 @@ static const unsigned long MAX_TRACKED_POINTS = 5;
 
 static std::vector<cv::Mat> DEBUG_TVECS;
 static std::vector<cv::Mat> DEBUG_RVECS;
-static std::vector<size_t> DEBUG_PROJECTED_LED_INDEX;
+static Indices DEBUG_PROJECTED_LED_INDEX;
 static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
 } // namespace
@@ -284,7 +284,7 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
     // init histogram
     size_t numLEDs = ledWorldCoords_.size();
     size_t numDetections = detections.size();
-    std::vector<std::vector<size_t>> histogram(numLEDs, std::vector<size_t>(numDetections, 0));
+    Histogram histogram(numLEDs, Indices(numDetections, 0));
 
     // RCLCPP_INFO(logger_, "Starting correspondence algorithm with %zu detections and %zu LEDs.", numDetections,
     // numLEDs);
@@ -313,7 +313,7 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
         for (const Led3dCombo &ledCoordsPermutation : ledWorldCoordsPermutations_)
         {
             const std::array<size_t, 3> &ledCoordsIndices = ledCoordsPermutation.combinationIndices;
-            const std::vector<size_t> &unusedLedsIndices = ledCoordsPermutation.unusedIndices;
+            const Indices &unusedLedsIndices = ledCoordsPermutation.unusedIndices;
 
             // get points from indices
             const auto imagePoints = extractVecByIndices<Point2f>(detections, detectionComboIndices);
@@ -409,9 +409,8 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
     return selectBestHistogramMatches(histogram, numLEDs, numDetections);
 }
 
-Correspondences
-FaesslerLedMotionEstimator::selectBestHistogramMatches(const std::vector<std::vector<size_t>> &histogram,
-                                                       const size_t numLEDs, const size_t numDetections) const
+Correspondences FaesslerLedMotionEstimator::selectBestHistogramMatches(const Histogram &histogram, const size_t numLEDs,
+                                                                       const size_t numDetections) const
 {
     // flattened histogram
     std::vector<MatchVote> allVotes;
