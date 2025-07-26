@@ -529,7 +529,6 @@ FaesslerLedMotionEstimator::solvePnPFromCorrespondences(const Correspondences &c
         {
             // refine pose as suggested in the paper
             cv::solvePnPRefineLM(objectPoints, imagePoints, intrinsicMatrixK_, distortionMatrix_, rvec, tvec);
-
             result = PnpPose{rvec, tvec};
         }
     }
