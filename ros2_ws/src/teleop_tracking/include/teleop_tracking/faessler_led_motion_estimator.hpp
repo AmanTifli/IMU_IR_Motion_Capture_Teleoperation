@@ -67,10 +67,14 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     const float SQUARED_CORRESPONDANCE_THRESHOLD = CORRESPONDANCE_THRESHOLD * CORRESPONDANCE_THRESHOLD;
 
     // Lucas Kanade variables
-    cv::Mat prevGrayFrame_;
-    std::vector<Point2f> lastDetections_;
-    std::vector<LedCorrespondence> lastCorrespondences_;
-    const float LK_EUCLIDEAN_DISTANCE_LIMIT = 10.0f;
+    cv::Mat prevVideoFrame_;
+    std::vector<Point2f> prevDetections;
+    std::vector<LedCorrespondence> prevCorrespondences_;
+    float lastReprojectionError_ = std::numeric_limits<float>::infinity();
+    const float LK_EUCLIDEAN_DISTANCE_LIMIT =
+        10.0f; //< if LK results are above limit, correspondence is calculated again
+    const float LK_MAXIMUM_PROJECTION_ERROR =
+        4.0f; //< if reprojection error last time was too high recalculate correspondences
 
     // pose estimation
     cv::Mat translation_ = cv::Mat::zeros(3, 1, CV_64F);
