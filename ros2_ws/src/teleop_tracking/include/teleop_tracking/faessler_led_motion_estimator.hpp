@@ -45,6 +45,9 @@ using Histogram = std::vector<Indices>;
 class FaesslerLedMotionEstimator : public ILedMotionEstimator
 {
   private:
+    // constants
+    const size_t NUMBER_OF_LEDs = 5;
+
     // detection variables
     cv::Scalar hsvLowerBound_;
     cv::Scalar hsvUpperBound_;
@@ -74,7 +77,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     const float LK_EUCLIDEAN_DISTANCE_LIMIT =
         10.0f; //< if LK results are above limit, correspondence is calculated again
     const float LK_MAXIMUM_PROJECTION_ERROR =
-        4.0f; //< if reprojection error last time was too high recalculate correspondences
+        8.0f; //< if reprojection error last time was too high recalculate correspondences
 
     // pose estimation
     cv::Mat translation_ = cv::Mat::zeros(3, 1, CV_64F);

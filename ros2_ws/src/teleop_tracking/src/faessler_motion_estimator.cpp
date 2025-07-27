@@ -118,14 +118,16 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     cv::Mat mask = getBoundsMask(hsvFrame);
     std::vector<Contour> contours = getContours(mask, MAX_TRACKED_POINTS);
 
+    // RCLCPP_INFO(logger_, "No. contours: %zu", contours.size());
+
     // carry out algorithm from the Faessler paper
-    if (contours.size() == 5)
+    if (contours.size() == NUMBER_OF_LEDs)
     {
         std::vector<Point2f> detections = calculateContourCentroids(contours);
-        sortCentroids(detections);
+        // sortCentroids(detections);
         std::optional<Correspondences> correspondences = std::nullopt;
 
-        if (prevDetections.size() == 5 && lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR)
+        if (prevDetections.size() == NUMBER_OF_LEDs && lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR)
         {
             RCLCPP_INFO(logger_, "Using Lucas-Kanade for correspondence prediction");
             // First step: carry out Lucas-Kanade if possible
@@ -216,7 +218,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
                 std::string text = std::to_string(i);
                 Point2f point = detections[i];
                 cv::Scalar color(0, 0, 255);
-                cv::putText(mask, text, point, cv::FONT_HERSHEY_SIMPLEX, 0.4, color, 2);
+                cv::putText(mask, text, point, cv::FONT_HERSHEY_SIMPLEX, 0.3, color, 2);
             }
 
             // Draw LED index at each matched detection point
@@ -381,6 +383,14 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
                 const cv::Mat &rvec = rvecs[i];
                 const cv::Mat &tvec = tvecs[i];
                 bool found = false;
+
+                cv::Mat R;
+                cv::Rodrigues(rvec, R);
+                if (cv::determinant(R) < 0)
+                {
+                    RCLCPP_INFO(logger_, "Mirrored pose rejected");
+                    continue; // reject mirrored pose
+                }
 
                 // project the unused LEDs to see if they "fit" the expected pattern
                 for (const size_t &unusedLedIndex : unusedLedsIndices)
