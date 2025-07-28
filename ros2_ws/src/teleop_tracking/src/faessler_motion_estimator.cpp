@@ -396,35 +396,6 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
                 const cv::Mat &tvec = tvecs[i];
                 bool found = false;
 
-                // attempting to bring more stability ===========================
-                // cv::Mat R;
-                // cv::Rodrigues(rvec, R);
-                // if (cv::determinant(R) < 0)
-                // {
-                //     RCLCPP_INFO(logger_, "Mirrored pose rejected");
-                //     continue; // reject mirrored pose
-                // }
-                //
-                // // Calculate total reprojection error of the initial 3-point match
-                // std::vector<Point2f> projectedPoints;
-                // cv::projectPoints(objectPoints, rvec, tvec, intrinsicMatrixK_, distortionMatrix_, projectedPoints);
-                //
-                // float reprojectionErrorTotal = 0.0f;
-                // for (size_t k = 0; k < 3; ++k)
-                // {
-                //     Point2f errorVec = projectedPoints[k] - imagePoints[k];
-                //     reprojectionErrorTotal += errorVec.dot(errorVec); // squared distance
-                // }
-                //
-                // float meanReprojError = std::sqrt(reprojectionErrorTotal / 3.0f); // convert to pixel units
-                //
-                // if (meanReprojError > 8.0f)
-                // {
-                //     RCLCPP_INFO(logger_, "Pose rejected due to high initial reprojection error: %.2f",
-                //     meanReprojError); continue; // bad pose despite passing P3P
-                // }
-                // attempting to bring more stability ===========================
-
                 // project the unused LEDs to see if they "fit" the expected pattern
                 for (const size_t &unusedLedIndex : unusedLedsIndices)
                 {
@@ -450,7 +421,6 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
                         if (dist2 < SQUARED_CORRESPONDANCE_THRESHOLD)
                         {
                             ++histogram[unusedLedIndex][detectionIdx];
-                            // RCLCPP_INFO(logger_, "Voted for LED: %zu with Det: %zu", unusedLedIndex, detectionIdx);
                             ++debug_totalVotes;
 
                             DEBUG_RVECS.push_back(rvec.clone());
@@ -471,12 +441,6 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
                     ++histogram[ledCoordsIndices[1]][detectionComboIndices[1]];
                     ++histogram[ledCoordsIndices[2]][detectionComboIndices[2]];
 
-                    // RCLCPP_INFO(logger_, "(Triplet) Voted for LED: %zu with Det: %zu", ledCoordsIndices[0],
-                    //             detectionComboIndices[0]);
-                    // RCLCPP_INFO(logger_, "(Triplet) Voted for LED: %zu with Det: %zu", ledCoordsIndices[1],
-                    //             detectionComboIndices[1]);
-                    // RCLCPP_INFO(logger_, "(Triplet) Voted for LED: %zu with Det: %zu", ledCoordsIndices[2],
-                    //             detectionComboIndices[2]);
                     debug_totalVotes += 3;
                 }
             }
