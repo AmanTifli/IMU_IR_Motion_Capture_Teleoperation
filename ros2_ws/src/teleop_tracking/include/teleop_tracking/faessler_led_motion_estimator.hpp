@@ -49,6 +49,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     const size_t NUMBER_OF_LEDs = 5;
 
     // detection variables
+    float lowestReprojectionError_ = std::numeric_limits<float>::infinity();
     cv::Scalar hsvLowerBound_;
     cv::Scalar hsvUpperBound_;
     float minimumContourArea_;
@@ -105,8 +106,8 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     cv::Mat getBoundsMask(const cv::Mat &hsvFrame);
     std::vector<Contour> getContours(const cv::Mat &mask, const unsigned long maximumContourCount);
     std::vector<Point2f> calculateContourCentroids(std::vector<Contour> contours);
-    double calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec,
-                                      const std::vector<Point2f> &centroids) const;
+    double calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec, const Correspondences &correspondences,
+                                      const std::vector<Point2f> &detections) const;
 
     void drawDetectedContours(std::vector<Contour> &contours, cv::Mat videoFrame);
     void drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<Point2f> &centroids,
@@ -120,6 +121,8 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
                                                const size_t numDetections) const;
     std::optional<PnpPose> solvePnPFromCorrespondences(const Correspondences &correspondences,
                                                        const std::vector<Point2f> &detections) const;
+    void getPointsFromCorrespondences(const Correspondences &correspondences, const std::vector<Point2f> detections,
+                                      std::vector<Point3f> &objectPoints, std::vector<Point2f> &imagePoints) const;
 
     std::vector<std::size_t> getMissingIndices(std::array<std::size_t, 3> usedIndices, size_t N) const;
 
