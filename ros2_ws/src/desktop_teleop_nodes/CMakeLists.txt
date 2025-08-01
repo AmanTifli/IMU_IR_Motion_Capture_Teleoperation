@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(teleop_tracking)
+project(desktop_teleop_nodes)
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
@@ -16,15 +16,16 @@ find_package(cv_bridge REQUIRED)
 find_package(motion_estimation REQUIRED)
 
 # teleop tracking node
-add_executable(teleop_tracking src/teleop_tracking_node.cpp)
+add_executable(desktop_teleop_nodes src/teleop_tracking_node.cpp)
 target_include_directories(
-  teleop_tracking PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-                         $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
+  desktop_teleop_nodes
+  PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+         $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
 
-target_link_libraries(teleop_tracking)
+target_link_libraries(desktop_teleop_nodes)
 
 ament_target_dependencies(
-  teleop_tracking
+  desktop_teleop_nodes
   rclcpp
   std_msgs
   image_transport
@@ -45,7 +46,7 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 endif()
 
-install(TARGETS teleop_tracking DESTINATION lib/${PROJECT_NAME})
+install(TARGETS desktop_teleop_nodes DESTINATION lib/${PROJECT_NAME})
 install(FILES camera_calibration.yaml DESTINATION share/${PROJECT_NAME})
 
 ament_package()
