@@ -11,13 +11,14 @@ find_package(ament_index_cpp REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(OpenCV REQUIRED)
 
+# Library
 add_library(motion_estimation src/base_led_motion_estimator.cpp
                               src/faessler_motion_estimator.cpp)
 
 target_include_directories(
   motion_estimation
   PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-         $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
+         $<INSTALL_INTERFACE:include>)
 
 ament_target_dependencies(motion_estimation rclcpp OpenCV ament_index_cpp)
 
@@ -33,12 +34,6 @@ install(
 
 install(DIRECTORY include/ DESTINATION include)
 
-# Export for other packages
-ament_export_targets(export_motion_estimation HAS_LIBRARY_TARGET)
-ament_export_dependencies(rclcpp std_msgs OpenCV ament_index_cpp)
-ament_export_include_directories(include)
-ament_export_libraries(motion_estimation)
-
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights comment the
@@ -50,8 +45,9 @@ if(BUILD_TESTING)
   set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
 endif()
-
+# Export for other packages
+ament_export_targets(export_motion_estimation HAS_LIBRARY_TARGET)
+ament_export_dependencies(rclcpp OpenCV ament_index_cpp)
 ament_export_include_directories(include)
 ament_export_libraries(motion_estimation)
-ament_export_targets(export_motion_estimation HAS_LIBRARY_TARGET)
 ament_package()
