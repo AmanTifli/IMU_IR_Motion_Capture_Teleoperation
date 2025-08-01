@@ -15,7 +15,7 @@ static const std::string VIDEO_DEVICE = "/dev/video0";
 
 namespace teleop_tracking
 {
-class RpiTeleopTrackingNode : rclcpp::Node
+class RpiLedTrackingNode : public rclcpp::Node
 {
   private:
     rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr twistPublisher_;
@@ -25,7 +25,7 @@ class RpiTeleopTrackingNode : rclcpp::Node
     cv::VideoCapture video_;
 
   public:
-    RpiTeleopTrackingNode() : Node(NODE_NAME)
+    RpiLedTrackingNode() : Node(NODE_NAME)
     {
         // params
         this->declare_parameter<std::string>("led_tracker", "base"); // default is "base"
@@ -67,7 +67,7 @@ class RpiTeleopTrackingNode : rclcpp::Node
 
         // Timer for updating video stream at ~15 Hz
         timer_ = this->create_wall_timer(std::chrono::milliseconds(66), // ~15 FPS
-                                         std::bind(&RpiTeleopTrackingNode::onVideoUpdate, this));
+                                         std::bind(&RpiLedTrackingNode::onVideoUpdate, this));
 
         RCLCPP_INFO(this->get_logger(), "Waiting for first video frame...");
     }
@@ -96,9 +96,8 @@ class RpiTeleopTrackingNode : rclcpp::Node
 
 int main(int argc, char **argv)
 {
-    (void)argc;
-    (void)argv;
-
-    printf("hello world rpi_teleop_nodes package\n");
+    rclcpp::init(argc, argv);
+    rclcpp::spin(std::make_shared<teleop_tracking::RpiLedTrackingNode>());
+    rclcpp::shutdown();
     return 0;
 }
