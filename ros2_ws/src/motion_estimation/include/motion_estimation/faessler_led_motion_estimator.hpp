@@ -50,21 +50,22 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
 
     // detection variables
     float lowestReprojectionError_ = std::numeric_limits<float>::infinity();
-    cv::Scalar hsvLowerBound_;
-    cv::Scalar hsvUpperBound_;
+    // cv::Scalar hsvLowerBound_;
+    // cv::Scalar hsvUpperBound_;
     float minimumContourArea_;
     cv::Mat intrinsicMatrixK_;
     cv::Mat distortionMatrix_;
-    const std::vector<Point3f> ledWorldCoords_ = {
-        {0.0f, 0.0f, 0.0f},      // top LED
-        {-35.0f, 6.0f, -5.0f},   // middle row
-        {17.0f, 19.0f, -12.0f},  // middle row
-        {-28.0f, 30.0f, -17.0f}, // bottom row
-        {40.0f, 40.0f, -22.0f},  // bottom row
-    }; // coordinates in mm
+    // const std::vector<Point3f> ledWorldCoords_ = {
+    //     {0.0f, 0.0f, 0.0f},      // top LED
+    //     {-35.0f, 6.0f, -5.0f},   // middle row
+    //     {17.0f, 19.0f, -12.0f},  // middle row
+    //     {-28.0f, 30.0f, -17.0f}, // bottom row
+    //     {40.0f, 40.0f, -22.0f},  // bottom row
+    // }; // coordinates in mm
     std::vector<Led3dCombo> ledWorldCoordsPermutations_;
     const float MIN_VOTE_LIMIT_FACTOR = 0.5f;
     size_t minimumHistogramVoteLimit_;
+    const LedMotionEstimatorConfig config_;
 
     // faessler paper
     const float CORRESPONDANCE_THRESHOLD = 7.0f;
@@ -75,10 +76,10 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     std::vector<Point2f> prevDetections;
     std::vector<LedCorrespondence> prevCorrespondences_;
     float lastReprojectionError_ = std::numeric_limits<float>::infinity();
-    const float LK_EUCLIDEAN_DISTANCE_LIMIT =
-        10.0f; //< if LK results are above limit, correspondence is calculated again
-    const float LK_MAXIMUM_PROJECTION_ERROR =
-        8.0f; //< if reprojection error last time was too high recalculate correspondences
+    const float LK_EUCLIDEAN_DISTANCE_LIMIT = 10.0f; //< if LK results are above limit, correspondence is calculated
+                                                     // again
+    const float LK_MAXIMUM_PROJECTION_ERROR = 8.0f;  //< if reprojection error last time was too high recalculate
+                                                     // correspondences
 
     // pose estimation
     cv::Mat translation_ = cv::Mat::zeros(3, 1, CV_64F);
@@ -90,9 +91,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     const rclcpp::Logger logger_;
 
   public:
-    FaesslerLedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, rclcpp::Logger logger);
-    FaesslerLedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, float minimumContourArea,
-                               rclcpp::Logger logger);
+    FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger);
     ~FaesslerLedMotionEstimator();
     TrackingResult update(const cv::Mat &videoFrame, bool debugVisualizeEnable) override;
     const cv::Mat &getTranslation() const override;

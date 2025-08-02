@@ -1,7 +1,6 @@
 #pragma once
 
 #include <opencv2/core/mat.hpp>
-#include <optional>
 #include <rclcpp/logger.hpp>
 
 namespace teleop_tracking
@@ -11,6 +10,15 @@ struct TrackingResult
 {
     bool success = false;
     double reprojectionErr = 0;
+};
+
+struct LedMotionEstimatorConfig
+{
+    cv::Scalar hsvLowerBound{};
+    cv::Scalar hsvUpperBound{};
+    float minimumContourArea = 0.0f;
+    std::vector<cv::Point3f> ledCoords{};
+    std::string calibrationParametersPath{};
 };
 
 class ILedMotionEstimator

@@ -2,7 +2,6 @@
 #include "led_motion_estimator_interface.hpp"
 #include <opencv2/core/types.hpp>
 #include <opencv2/opencv.hpp>
-#include <optional>
 #include <rclcpp/logger.hpp>
 
 using Contour = std::vector<cv::Point>;
@@ -17,18 +16,19 @@ class BaseLedMotionEstimator : public ILedMotionEstimator
     std::vector<cv::Point2f> previousLKPoints_;
 
     // detection variables
-    cv::Scalar hsvLowerBound_;
-    cv::Scalar hsvUpperBound_;
-    float minimumContourArea_;
+    // cv::Scalar hsvLowerBound_;
+    // cv::Scalar hsvUpperBound_;
+    // float minimumContourArea_;
     cv::Mat intrinsicMatrixK_;
     cv::Mat distortionMatrix_;
-    std::vector<cv::Point3f> objectPoints_ = {
-        {0.0f, 0.0f, 0.0f},      // top LED
-        {-20.0f, 15.0f, -5.0f},  // middle row
-        {20.0f, -22.0f, -12.0f}, // middle row
-        {-35.0f, 37.0f, -17.0f}, // bottom row
-        {40.0f, 40.0f, -20.0f},  // bottom row
-    }; // coordinates in mm
+    // std::vector<cv::Point3f> objectPoints_ = {
+    //     {0.0f, 0.0f, 0.0f},      // top LED
+    //     {-20.0f, 15.0f, -5.0f},  // middle row
+    //     {20.0f, -22.0f, -12.0f}, // middle row
+    //     {-35.0f, 37.0f, -17.0f}, // bottom row
+    //     {40.0f, 40.0f, -20.0f},  // bottom row
+    // }; // coordinates in mm
+    const LedMotionEstimatorConfig config_;
 
     // pose estimation
     cv::Mat translation_ = cv::Mat::zeros(3, 1, CV_64F);
@@ -40,9 +40,7 @@ class BaseLedMotionEstimator : public ILedMotionEstimator
     const rclcpp::Logger logger_;
 
   public:
-    BaseLedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, rclcpp::Logger logger);
-    BaseLedMotionEstimator(cv::Scalar hsvUpperBound, cv::Scalar hsvLowerBound, float minimumContourArea,
-                           rclcpp::Logger logger);
+    BaseLedMotionEstimator(LedMotionEstimatorConfig config, rclcpp::Logger logger);
     ~BaseLedMotionEstimator();
     TrackingResult update(const cv::Mat &videoFrame, bool debugVisualizeEnable) override;
     const cv::Mat &getTranslation() const override;
@@ -59,15 +57,18 @@ class BaseLedMotionEstimator : public ILedMotionEstimator
                                       const std::vector<cv::Point2f> &centroids) const;
 
     /**
-     * @brief Sorts the given vector of 2D centroids in-place to match the order of known 3D objectPoints
-     *        for use with cv::solvePnP. The assumed layout is a wedge-shaped LED pattern:
+     * @brief Sorts the given vector of 2D centroids in-place to match the order
+     * of known 3D objectPoints for use with cv::solvePnP. The assumed layout is a
+     * wedge-shaped LED pattern:
      *        - One top LED (highest point, smallest y)
      *        - Two middle LEDs (next lowest y values, sorted left to right by x)
      *        - Two bottom LEDs (largest y values, also sorted left to right by x)
      *
-     * This ordering ensures correct 2D-3D point correspondences for pose estimation.
+     * This ordering ensures correct 2D-3D point correspondences for pose
+     * estimation.
      *
-     * @param centroids A vector of exactly 5 detected 2D points (e.g., from blob centroids).
+     * @param centroids A vector of exactly 5 detected 2D points (e.g., from blob
+     * centroids).
      */
     void sortCentroids(std::vector<cv::Point2f> &centroids);
 

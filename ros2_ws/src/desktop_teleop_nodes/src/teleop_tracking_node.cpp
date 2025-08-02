@@ -1,3 +1,4 @@
+#include "ament_index_cpp/get_package_share_directory.hpp"
 #include "desktop_teleop_nodes/csv_logger.hpp"
 #include "std_msgs/msg/float32.hpp"
 #include <cv_bridge/cv_bridge.hpp>
@@ -115,16 +116,29 @@ class TeleopTrackingNode : public rclcpp::Node
         this->declare_parameter<std::string>("led_tracker", "base"); // default is "base"
         std::string ledTrackerAlgo = this->get_parameter("led_tracker").as_string();
 
+        LedMotionEstimatorConfig config;
+        config.hsvUpperBound = cv::Scalar(0, 0, 200);
+        config.hsvLowerBound = cv::Scalar(180, 48, 255);
+        config.ledCoords = {
+            {0.0f, 0.0f, 0.0f},      // top LED
+            {-35.0f, 6.0f, -5.0f},   // middle row
+            {17.0f, 19.0f, -12.0f},  // middle row
+            {-28.0f, 30.0f, -17.0f}, // bottom row
+            {40.0f, 40.0f, -22.0f},  // bottom row
+        }; // coordinates in mm
+
+        std::string packagePath = ament_index_cpp::get_package_share_directory("rpi_teleop_nodes");
+        std::string calibFilePath = packagePath + "/camera_calibration.yaml";
+        config.calibrationParametersPath = calibFilePath;
+
         // initialize selected LED tracker
         if (ledTrackerAlgo == "base")
         {
-            ledMotionEstimator_ = std::make_unique<BaseLedMotionEstimator>(
-                cv::Scalar(0, 0, 200), cv::Scalar(180, 40, 255), this->get_logger());
+            ledMotionEstimator_ = std::make_unique<BaseLedMotionEstimator>(config, this->get_logger());
         }
         else if (ledTrackerAlgo == "faessler")
         {
-            ledMotionEstimator_ = std::make_unique<FaesslerLedMotionEstimator>(
-                cv::Scalar(0, 0, 200), cv::Scalar(180, 40, 255), this->get_logger());
+            ledMotionEstimator_ = std::make_unique<FaesslerLedMotionEstimator>(config, this->get_logger());
         }
         else
         {

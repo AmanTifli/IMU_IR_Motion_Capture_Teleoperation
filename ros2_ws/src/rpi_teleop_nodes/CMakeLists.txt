@@ -49,4 +49,6 @@ if(BUILD_TESTING)
 endif()
 
 install(TARGETS rpi_led_tracking_node DESTINATION lib/${PROJECT_NAME})
+install(FILES camera_calibration.yaml DESTINATION share/${PROJECT_NAME})
+
 ament_package()
