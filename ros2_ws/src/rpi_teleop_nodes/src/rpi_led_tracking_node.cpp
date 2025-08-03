@@ -11,7 +11,6 @@
 namespace
 {
 static const std::string NODE_NAME = "rpi_teleop_tracking_node";
-static const std::string VIDEO_DEVICE = "/dev/video0";
 static const std::string VIDEO_PIPELINE = "libcamerasrc ! video/x-raw,framerate=15/1,format=RGB,width=640,height=480 ! "
                                           "videoconvert ! video/x-raw,format=BGR ! appsink";
 
