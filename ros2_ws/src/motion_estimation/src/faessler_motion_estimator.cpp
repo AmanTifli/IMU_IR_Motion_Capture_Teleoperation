@@ -117,7 +117,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
 
         if (prevDetections.size() == NUMBER_OF_LEDs && lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR)
         {
-            RCLCPP_INFO(logger_, "Using Lucas-Kanade for correspondence prediction");
+            RCLCPP_DEBUG(logger_, "Using Lucas-Kanade for correspondence prediction");
             // First step: carry out Lucas-Kanade if possible
             correspondences = getCorrespondencesLucasKanade(videoFrame, detections);
         }
@@ -126,7 +126,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         // we are running this algorithm then carry out brute force tracking
         if (!correspondences)
         {
-            RCLCPP_INFO(logger_, "Using brute force correspondence");
+            RCLCPP_DEBUG(logger_, "Using brute force correspondence");
 
             // brute force correspondence step
             correspondences = getCorrespondencesBruteForce(detections);
@@ -152,13 +152,13 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
 
             double reprojectionErr = calculateReprojectionError(rvec, tvec, *correspondences, detections);
 
-            RCLCPP_INFO(logger_, "Reprojection error: %f", reprojectionErr);
+            RCLCPP_DEBUG(logger_, "Reprojection error: %f", reprojectionErr);
 
             if (reprojectionErr < lowestReprojectionError_)
             {
                 lowestReprojectionError_ = reprojectionErr;
             }
-            RCLCPP_INFO(logger_, "Lowest reprojection error: %f", lowestReprojectionError_);
+            RCLCPP_DEBUG(logger_, "Lowest reprojection error: %f", lowestReprojectionError_);
 
             lastReprojectionError_ = reprojectionErr;
 
@@ -282,14 +282,14 @@ FaesslerLedMotionEstimator::getCorrespondencesLucasKanade(const cv::Mat &videoFr
         }
     }
 
-    RCLCPP_INFO(logger_, "Lucas-Kanade OK: %d", lucasKanadeOk);
+    RCLCPP_DEBUG(logger_, "Lucas-Kanade OK: %d", lucasKanadeOk);
     return std::nullopt;
 }
 
 std::vector<Point2f> FaesslerLedMotionEstimator::predictLucasKanade(const cv::Mat &videoFrame,
                                                                     const std::vector<Point2f> &detections)
 {
-    RCLCPP_INFO(logger_, "Predicting contours using Lucas-Kanade");
+    RCLCPP_DEBUG(logger_, "Predicting contours using Lucas-Kanade");
     std::vector<Point2f> nextPoints;
 
     // convert video frame to grayscale
@@ -326,8 +326,8 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
     DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
     DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 
-    RCLCPP_INFO(logger_, "======================================================="
-                         "===============================================");
+    RCLCPP_DEBUG(logger_, "======================================================="
+                          "===============================================");
     // init histogram
     size_t numLEDs = config_.ledCoords.size();
     size_t numDetections = detections.size();
@@ -337,7 +337,7 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
     std::vector<std::array<std::size_t, 3>> detectionCombosIndices =
         retrieveCombinationsOfThreeIndices(detections.size());
 
-    RCLCPP_INFO(logger_, "Generated %zu detection combinations:", detectionCombosIndices.size());
+    RCLCPP_DEBUG(logger_, "Generated %zu detection combinations:", detectionCombosIndices.size());
 
     size_t debug_totalP3PCalls = 0;
     size_t debug_successfulP3P = 0;
@@ -348,16 +348,6 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
     {
         for (const Led3dCombo &ledCoordsPermutation : ledWorldCoordsPermutations_)
         {
-            // RCLCPP_INFO(logger_, "Trying: LED[%zu, %zu, %zu] with DET[%zu, %zu,
-            // %zu] unused LED[%zu, %zu]",
-            //             ledCoordsPermutation.combinationIndices[0],
-            //             ledCoordsPermutation.combinationIndices[1],
-            //             ledCoordsPermutation.combinationIndices[2],
-            //             detectionComboIndices[0], detectionComboIndices[1],
-            //             detectionComboIndices[2],
-            //             ledCoordsPermutation.unusedIndices[0],
-            //             ledCoordsPermutation.unusedIndices[1]);
-
             const std::array<size_t, 3> &ledCoordsIndices = ledCoordsPermutation.combinationIndices;
             const Indices &unusedLedsIndices = ledCoordsPermutation.unusedIndices;
 
@@ -441,24 +431,11 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
         }
     } // end for loop
 
-    RCLCPP_INFO(logger_, "Average reprojection error on success %f",
-                DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL / DEBUG_SUCCESSFUL_PROJECTION_COUNT);
+    RCLCPP_DEBUG(logger_, "Average reprojection error on success %f",
+                 DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL / DEBUG_SUCCESSFUL_PROJECTION_COUNT);
 
-    RCLCPP_INFO(logger_, "Total P3P calls: %zu, successful: %zu, total votes: %zu", debug_totalP3PCalls,
-                debug_successfulP3P, debug_totalVotes);
-
-    // RCLCPP_INFO(logger_, "Histogram:");
-    // for (size_t i = 0; i < numDetections; ++i)
-    // {
-    //     std::ostringstream oss;
-    //     oss << "(Det: " << i << ")";
-    //     for (size_t j = 0; j < numLEDs; ++j)
-    //     {
-    //         oss << "[" << histogram[j][i] << "]";
-    //     }
-    //     std::string text = oss.str();
-    //     RCLCPP_INFO(logger_, "%s", text.c_str());
-    // }
+    RCLCPP_DEBUG(logger_, "Total P3P calls: %zu, successful: %zu, total votes: %zu", debug_totalP3PCalls,
+                 debug_successfulP3P, debug_totalVotes);
 
     return selectBestHistogramMatches(histogram, numLEDs, numDetections);
 }
@@ -529,8 +506,8 @@ FaesslerLedMotionEstimator::solvePnPFromCorrespondences(const Correspondences &c
         const auto &ledCoords = objectPoints[i];
         const auto &imgCoords = imagePoints[i];
 
-        RCLCPP_INFO(logger_, "LED {%.3f, %.3f, %.3f} <---> DET {%.3f, %.3f}", ledCoords.x, ledCoords.y, ledCoords.z,
-                    imgCoords.x, imgCoords.y);
+        RCLCPP_DEBUG(logger_, "LED {%.3f, %.3f, %.3f} <---> DET {%.3f, %.3f}", ledCoords.x, ledCoords.y, ledCoords.z,
+                     imgCoords.x, imgCoords.y);
     }
 
     // carry out pose estimation from correspondences
@@ -710,11 +687,6 @@ void FaesslerLedMotionEstimator::getPointsFromCorrespondences(const Corresponden
         const cv::Point3f &worldCoord = config_.ledCoords[correspondence.objectPointIndex];
         const cv::Point2f &detectionCoord = detections[correspondence.imagePointIndex];
 
-        //     RCLCPP_INFO(logger_, "LED[%zu]: {%f, %f, %f} <----> Detection[%zu]:
-        //     {%f, %f}", correspondence.objectPointIndex,
-        //                 worldCoord.x, worldCoord.y, worldCoord.z,
-        //                 correspondence.imagePointIndex, detectionCoord.x,
-        //                 detectionCoord.y);
         objectPoints.push_back(worldCoord);
         imagePoints.push_back(detectionCoord);
     }
