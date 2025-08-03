@@ -46,7 +46,7 @@ class RpiImuNode : public rclcpp::Node
             topic_mcu1_, 10, std::bind(&RpiImuNode::callback_mcu1, this, _1));
 
         // Publishers
-        pub_imu_mcu1_ = create_publisher<sensor_msgs::msg::Imu>("/rpi_hat_imu", 10);
+        pub_imu_mcu1_ = create_publisher<sensor_msgs::msg::Imu>("/rpi_imu/hat_imu", 10);
         pub_controller_data_ = create_publisher<std_msgs::msg::Float32MultiArray>("/controller_data", 10);
     }
 
