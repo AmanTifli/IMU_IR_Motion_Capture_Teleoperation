@@ -16,13 +16,14 @@ find_package(cv_bridge REQUIRED)
 find_package(motion_estimation REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(Eigen3 REQUIRED)
 
 # LED tracking node
 add_executable(led_tracking_node src/rpi_led_tracking_node.cpp)
 target_include_directories(
   led_tracking_node
   PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-         $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
+         $<INSTALL_INTERFACE:include/${PROJECT_NAME}> ${EIGEN3_INCLUDE_DIRS})
 target_compile_features(
   led_tracking_node PUBLIC c_std_99 cxx_std_17) # Require C99 and C++17
 

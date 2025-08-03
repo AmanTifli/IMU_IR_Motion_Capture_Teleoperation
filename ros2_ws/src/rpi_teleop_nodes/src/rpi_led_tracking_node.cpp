@@ -1,10 +1,15 @@
 #include "ament_index_cpp/get_package_share_directory.hpp"
+#include "geometry_msgs/msg/pose_stamped.hpp"
+#include "geometry_msgs/msg/twist_stamped.hpp"
 #include "std_msgs/msg/float32.hpp"
+#include <Eigen/Dense>
 #include <cstdio>
+#include <geometry_msgs/msg/pose_stamped.hpp>
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <motion_estimation/base_led_motion_estimator.hpp>
 #include <motion_estimation/faessler_led_motion_estimator.hpp>
 #include <motion_estimation/led_motion_estimator_interface.hpp>
+#include <opencv2/core/eigen.hpp>
 #include <opencv2/videoio.hpp>
 #include <rclcpp/rclcpp.hpp>
 
@@ -21,7 +26,8 @@ namespace teleop_tracking
 class RpiLedTrackingNode : public rclcpp::Node
 {
   private:
-    rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr twistPublisher_;
+    rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr deltaPublisher_;
+    rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr posePublisher_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprojectionErrorPublisher_;
     std::unique_ptr<ILedMotionEstimator> ledMotionEstimator_;
     rclcpp::TimerBase::SharedPtr timer_;
@@ -66,8 +72,9 @@ class RpiLedTrackingNode : public rclcpp::Node
         RCLCPP_INFO(this->get_logger(), "Using LED tracking algorithm: %s", ledTrackerAlgo.c_str());
 
         // define publishers
-        twistPublisher_ = this->create_publisher<geometry_msgs::msg::TwistStamped>("/servo_node/delta_twist_cmds", 10);
-        reprojectionErrorPublisher_ = this->create_publisher<std_msgs::msg::Float32>("/reprojection_error", 10);
+        deltaPublisher_ = this->create_publisher<geometry_msgs::msg::TwistStamped>("/rpi_led/delta_twist", 10);
+        posePublisher_ = this->create_publisher<geometry_msgs::msg::PoseStamped>("/rpi_led/pose", 10);
+        reprojectionErrorPublisher_ = this->create_publisher<std_msgs::msg::Float32>("/rpi_led/reprojection_error", 10);
 
         RCLCPP_INFO(this->get_logger(), "TeleopTrackingNode successfully initialized.");
 
@@ -97,12 +104,69 @@ class RpiLedTrackingNode : public rclcpp::Node
         TrackingResult trackingResult = ledMotionEstimator_->update(frame, false);
         if (trackingResult.success)
         {
+            const cv::Mat translation = ledMotionEstimator_->getTranslation();
+            const cv::Mat rotation = ledMotionEstimator_->getRotation();
+            const cv::Mat translationDelta = ledMotionEstimator_->getTranslationDelta();
+            const cv::Mat rotationDelta = ledMotionEstimator_->getRotationDelta();
+
+            // convert rvec to quaternion
+            Eigen::Quaterniond Q = rvecToQuaternion(rotation);
+
+            // header data
+            auto timestamp = this->now();
+            std::string frameId = "camera_frame";
+
+            // construct pose message
+            geometry_msgs::msg::PoseStamped poseMsg;
+            poseMsg.header.stamp = timestamp;
+            poseMsg.header.frame_id = frameId;
+            poseMsg.pose.position.x = translation.at<double>(0);
+            poseMsg.pose.position.y = translation.at<double>(1);
+            poseMsg.pose.position.z = translation.at<double>(2);
+            poseMsg.pose.orientation.x = Q.x();
+            poseMsg.pose.orientation.y = Q.y();
+            poseMsg.pose.orientation.z = Q.z();
+            poseMsg.pose.orientation.w = Q.w();
+
+            // construct delta twist message
+            geometry_msgs::msg::TwistStamped deltaMsg;
+            deltaMsg.header.stamp = timestamp;
+            deltaMsg.header.frame_id = frameId;
+            deltaMsg.twist.linear.x = translationDelta.at<double>(0);
+            deltaMsg.twist.linear.y = translationDelta.at<double>(1);
+            deltaMsg.twist.linear.z = translationDelta.at<double>(2);
+            deltaMsg.twist.angular.x = rotationDelta.at<double>(0);
+            deltaMsg.twist.angular.y = rotationDelta.at<double>(1);
+            deltaMsg.twist.angular.z = rotationDelta.at<double>(2);
+
+            // construct reprojection error message
+            std_msgs::msg::Float32 reprErrMsg;
+            reprErrMsg.data = static_cast<float>(trackingResult.reprojectionErr); // or any float value
+
+            // publish all messages
+            posePublisher_->publish(poseMsg);
+            deltaPublisher_->publish(deltaMsg);
+
+            RCLCPP_INFO(this->get_logger(), "Publishing pose estimate with mean reprojection error: %f px",
+                        trackingResult.reprojectionErr);
         }
         else if (!trackingResult.success)
         {
-            // RCLCPP_WARN(this->get_logger(), "solvePnP for frame unsuccessful skipping");
+            RCLCPP_INFO(this->get_logger(), "LED Pose estimation failed for frame!");
         }
     }
+
+  private:
+    Eigen::Quaterniond rvecToQuaternion(const cv::Mat &rvec)
+    {
+        cv::Mat R;
+        cv::Rodrigues(rvec, R);
+        Eigen::Matrix3d rot;
+        cv::cv2eigen(R, rot);
+        Eigen::Quaterniond q(rot);
+        return q;
+    }
+
 }; // namespace teleop_tracking
 }; // namespace teleop_tracking
 
