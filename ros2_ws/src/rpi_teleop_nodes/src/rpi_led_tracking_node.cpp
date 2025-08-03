@@ -12,10 +12,9 @@ namespace
 {
 static const std::string NODE_NAME = "rpi_teleop_tracking_node";
 static const std::string VIDEO_DEVICE = "/dev/video0";
-static const std::string VIDEO_PIPELINE = "libcamerasrc ! "
-                                          "video/x-raw,width=640,height=480,framerate=30/1 ! "
-                                          "videoconvert ! "
-                                          "appsink";
+static const std::string VIDEO_PIPELINE = "libcamerasrc ! video/x-raw,framerate=15/1,format=RGB,width=640,height=480 ! "
+                                          "videoconvert ! video/x-raw,format=BGR ! appsink";
+
 }; // namespace
 
 namespace teleop_tracking
@@ -76,8 +75,8 @@ class RpiLedTrackingNode : public rclcpp::Node
         video_.open(VIDEO_PIPELINE, cv::CAP_GSTREAMER);
         if (!video_.isOpened())
         {
-            throw std::runtime_error(
-                "Failed to open video stream. Please ensure a TCP server is already transmitting video.");
+            throw std::runtime_error("Failed to open video pipeline!");
+            rclcpp::shutdown();
         }
 
         // Timer for updating video stream at ~15 Hz
