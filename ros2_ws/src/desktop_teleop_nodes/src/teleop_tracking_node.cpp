@@ -117,8 +117,8 @@ class TeleopTrackingNode : public rclcpp::Node
         std::string ledTrackerAlgo = this->get_parameter("led_tracker").as_string();
 
         LedMotionEstimatorConfig config;
-        config.hsvUpperBound = cv::Scalar(0, 0, 200);
-        config.hsvLowerBound = cv::Scalar(180, 48, 255);
+        config.hsvUpperBound = cv::Scalar(180.0, 48.0, 255.0);
+        config.hsvLowerBound = cv::Scalar(0, 0, 200);
         config.ledCoords = {
             {0.0f, 0.0f, 0.0f},      // top LED
             {-35.0f, 6.0f, -5.0f},   // middle row

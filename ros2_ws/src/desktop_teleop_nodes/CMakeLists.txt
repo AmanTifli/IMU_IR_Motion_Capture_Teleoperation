@@ -16,16 +16,16 @@ find_package(cv_bridge REQUIRED)
 find_package(motion_estimation REQUIRED)
 
 # teleop tracking node
-add_executable(desktop_teleop_nodes src/teleop_tracking_node.cpp)
+add_executable(teleop_tracking_node src/teleop_tracking_node.cpp)
 target_include_directories(
-  desktop_teleop_nodes
+  teleop_tracking_node
   PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
          $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
 
-target_link_libraries(desktop_teleop_nodes)
+target_link_libraries(teleop_tracking_node)
 
 ament_target_dependencies(
-  desktop_teleop_nodes
+  teleop_tracking_node
   rclcpp
   std_msgs
   image_transport
@@ -46,7 +46,7 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 endif()
 
-install(TARGETS desktop_teleop_nodes DESTINATION lib/${PROJECT_NAME})
+install(TARGETS teleop_tracking_node DESTINATION lib/${PROJECT_NAME})
 install(FILES camera_calibration.yaml DESTINATION share/${PROJECT_NAME})
 
 ament_package()
