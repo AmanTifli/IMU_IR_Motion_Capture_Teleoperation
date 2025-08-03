@@ -12,6 +12,10 @@ namespace
 {
 static const std::string NODE_NAME = "rpi_teleop_tracking_node";
 static const std::string VIDEO_DEVICE = "/dev/video0";
+static const std::string VIDEO_PIPELINE = "libcamerasrc ! "
+                                          "video/x-raw,width=640,height=480,framerate=30/1 ! "
+                                          "videoconvert ! "
+                                          "appsink";
 }; // namespace
 
 namespace teleop_tracking
@@ -69,10 +73,7 @@ class RpiLedTrackingNode : public rclcpp::Node
 
         RCLCPP_INFO(this->get_logger(), "TeleopTrackingNode successfully initialized.");
 
-        video_.open(VIDEO_DEVICE, cv::CAP_V4L2);
-        video_.set(cv::CAP_PROP_FRAME_WIDTH, 640);
-        video_.set(cv::CAP_PROP_FRAME_HEIGHT, 480);
-        video_.set(cv::CAP_PROP_FPS, 30);
+        video_.open(VIDEO_PIPELINE, cv::CAP_GSTREAMER);
         if (!video_.isOpened())
         {
             throw std::runtime_error(
