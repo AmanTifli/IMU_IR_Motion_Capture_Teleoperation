@@ -95,7 +95,7 @@ class RpiLedTrackingNode : public rclcpp::Node
             return;
         }
 
-        TrackingResult trackingResult = ledMotionEstimator_->update(frame, true);
+        TrackingResult trackingResult = ledMotionEstimator_->update(frame, false);
         if (trackingResult.success)
         {
         }
