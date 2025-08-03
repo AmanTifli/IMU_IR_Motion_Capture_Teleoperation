@@ -109,6 +109,44 @@ class RpiImuNode : public rclcpp::Node
             pub_controller_data_->publish(pin_msg);
             RCLCPP_DEBUG(this->get_logger(), "Published controller data from MCU %d", mcu_number);
         }
+
+        // Quaternion
+        float qx = data[5] / 10000.0f;
+        float qy = data[6] / 10000.0f;
+        float qz = data[7] / 10000.0f;
+        float qw = data[8] / 10000.0f;
+
+        sensor_msgs::msg::Imu imu_msg;
+        imu_msg.header.stamp = now();
+        imu_msg.header.frame_id = mcu_frame_ids_[mcu_number];
+
+        imu_msg.orientation.x = qx;
+        imu_msg.orientation.y = qy;
+        imu_msg.orientation.z = qz;
+        imu_msg.orientation.w = qw;
+
+        imu_msg.orientation_covariance.fill(0.0);
+        imu_msg.angular_velocity_covariance.fill(0.0);
+        imu_msg.linear_acceleration_covariance.fill(0.0);
+
+        switch (mcu_number)
+        {
+        case 1:
+            pub_imu_mcu1_->publish(imu_msg);
+            break;
+        case 2:
+            pub_imu_mcu2_->publish(imu_msg);
+            break;
+        case 3:
+            pub_imu_mcu3_->publish(imu_msg);
+            break;
+        case 4:
+            pub_imu_mcu4_->publish(imu_msg);
+            break;
+        default:
+            RCLCPP_WARN(this->get_logger(), "Unknown MCU number: %d", mcu_number);
+            break;
+        }
     };
 };
 } // namespace teleop_tracking
