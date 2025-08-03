@@ -44,34 +44,34 @@ class RpiImuNode : public rclcpp::Node
     {
         // Topics for the four MCUs
         topic_mcu1_ = "/torso_esp";
-        topic_mcu2_ = "/upper_arm_esp";
-        topic_mcu3_ = "/forearm_esp";
-        topic_mcu4_ = "/hand_esp";
+        // topic_mcu2_ = "/upper_arm_esp";
+        // topic_mcu3_ = "/forearm_esp";
+        // topic_mcu4_ = "/hand_esp";
 
         // MCU that provides pin data
         mcu_with_pins_ = 4;
 
         // Frame IDs
-        mcu_frame_ids_[1] = "torso_link";
-        mcu_frame_ids_[2] = "upper_arm_link";
-        mcu_frame_ids_[3] = "forearm_link";
-        mcu_frame_ids_[4] = "hand_link";
+        mcu_frame_ids_[1] = "rpi_imu_link";
+        // mcu_frame_ids_[2] = "upper_arm_link";
+        // mcu_frame_ids_[3] = "forearm_link";
+        // mcu_frame_ids_[4] = "hand_link";
 
         // Subscribers
         sub_mcu1_ = create_subscription<std_msgs::msg::Int32MultiArray>(
             topic_mcu1_, 10, std::bind(&RpiImuNode::callback_mcu1, this, _1));
-        sub_mcu2_ = create_subscription<std_msgs::msg::Int32MultiArray>(
-            topic_mcu2_, 10, std::bind(&RpiImuNode::callback_mcu2, this, _1));
-        sub_mcu3_ = create_subscription<std_msgs::msg::Int32MultiArray>(
-            topic_mcu3_, 10, std::bind(&RpiImuNode::callback_mcu3, this, _1));
-        sub_mcu4_ = create_subscription<std_msgs::msg::Int32MultiArray>(
-            topic_mcu4_, 10, std::bind(&RpiImuNode::callback_mcu4, this, _1));
+        // sub_mcu2_ = create_subscription<std_msgs::msg::Int32MultiArray>(
+        //     topic_mcu2_, 10, std::bind(&RpiImuNode::callback_mcu2, this, _1));
+        // sub_mcu3_ = create_subscription<std_msgs::msg::Int32MultiArray>(
+        //     topic_mcu3_, 10, std::bind(&RpiImuNode::callback_mcu3, this, _1));
+        // sub_mcu4_ = create_subscription<std_msgs::msg::Int32MultiArray>(
+        //     topic_mcu4_, 10, std::bind(&RpiImuNode::callback_mcu4, this, _1));
 
         // Publishers
-        pub_imu_mcu1_ = create_publisher<sensor_msgs::msg::Imu>("/torso_imu_u", 10);
-        pub_imu_mcu2_ = create_publisher<sensor_msgs::msg::Imu>("/upper_arm_imu_u", 10);
-        pub_imu_mcu3_ = create_publisher<sensor_msgs::msg::Imu>("/forearm_imu_u", 10);
-        pub_imu_mcu4_ = create_publisher<sensor_msgs::msg::Imu>("/hand_imu_u", 10);
+        pub_imu_mcu1_ = create_publisher<sensor_msgs::msg::Imu>("/rpi_imu", 10);
+        // pub_imu_mcu2_ = create_publisher<sensor_msgs::msg::Imu>("/upper_arm_imu_u", 10);
+        // pub_imu_mcu3_ = create_publisher<sensor_msgs::msg::Imu>("/forearm_imu_u", 10);
+        // pub_imu_mcu4_ = create_publisher<sensor_msgs::msg::Imu>rpi_imuhand_imu_u", 10);
 
         pub_controller_data_ = create_publisher<std_msgs::msg::Float32MultiArray>("/controller_data", 10);
     }
@@ -134,15 +134,15 @@ class RpiImuNode : public rclcpp::Node
         case 1:
             pub_imu_mcu1_->publish(imu_msg);
             break;
-        case 2:
-            pub_imu_mcu2_->publish(imu_msg);
-            break;
-        case 3:
-            pub_imu_mcu3_->publish(imu_msg);
-            break;
-        case 4:
-            pub_imu_mcu4_->publish(imu_msg);
-            break;
+        // case 2:
+        //     pub_imu_mcu2_->publish(imu_msg);
+        //     break;
+        // case 3:
+        //     pub_imu_mcu3_->publish(imu_msg);
+        //     break;
+        // case 4:
+        //     pub_imu_mcu4_->publish(imu_msg);
+        //     brrpi_imu;
         default:
             RCLCPP_WARN(this->get_logger(), "Unknown MCU number: %d", mcu_number);
             break;
