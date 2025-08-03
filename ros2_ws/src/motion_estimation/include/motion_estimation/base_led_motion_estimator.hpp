@@ -16,18 +16,8 @@ class BaseLedMotionEstimator : public ILedMotionEstimator
     std::vector<cv::Point2f> previousLKPoints_;
 
     // detection variables
-    // cv::Scalar hsvLowerBound_;
-    // cv::Scalar hsvUpperBound_;
-    // float minimumContourArea_;
     cv::Mat intrinsicMatrixK_;
     cv::Mat distortionMatrix_;
-    // std::vector<cv::Point3f> objectPoints_ = {
-    //     {0.0f, 0.0f, 0.0f},      // top LED
-    //     {-20.0f, 15.0f, -5.0f},  // middle row
-    //     {20.0f, -22.0f, -12.0f}, // middle row
-    //     {-35.0f, 37.0f, -17.0f}, // bottom row
-    //     {40.0f, 40.0f, -20.0f},  // bottom row
-    // }; // coordinates in mm
     const LedMotionEstimatorConfig config_;
 
     // pose estimation

@@ -50,18 +50,9 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
 
     // detection variables
     float lowestReprojectionError_ = std::numeric_limits<float>::infinity();
-    // cv::Scalar hsvLowerBound_;
-    // cv::Scalar hsvUpperBound_;
     float minimumContourArea_;
     cv::Mat intrinsicMatrixK_;
     cv::Mat distortionMatrix_;
-    // const std::vector<Point3f> ledWorldCoords_ = {
-    //     {0.0f, 0.0f, 0.0f},      // top LED
-    //     {-35.0f, 6.0f, -5.0f},   // middle row
-    //     {17.0f, 19.0f, -12.0f},  // middle row
-    //     {-28.0f, 30.0f, -17.0f}, // bottom row
-    //     {40.0f, 40.0f, -22.0f},  // bottom row
-    // }; // coordinates in mm
     std::vector<Led3dCombo> ledWorldCoordsPermutations_;
     const float MIN_VOTE_LIMIT_FACTOR = 0.5f;
     size_t minimumHistogramVoteLimit_;
