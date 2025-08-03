@@ -39,14 +39,14 @@ class RpiImuNode : public rclcpp::Node
         topic_mcu1_ = "/torso_esp";
 
         // Frame IDs
-        mcu_frame_ids_[1] = "rpi_imu_link";
+        mcu_frame_ids_[1] = "rpi_hat_link";
 
         // Subscribers
         sub_mcu1_ = create_subscription<std_msgs::msg::Int32MultiArray>(
             topic_mcu1_, 10, std::bind(&RpiImuNode::callback_mcu1, this, _1));
 
         // Publishers
-        pub_imu_mcu1_ = create_publisher<sensor_msgs::msg::Imu>("/rpi_imu", 10);
+        pub_imu_mcu1_ = create_publisher<sensor_msgs::msg::Imu>("/rpi_hat_imu", 10);
         pub_controller_data_ = create_publisher<std_msgs::msg::Float32MultiArray>("/controller_data", 10);
     }
 
@@ -85,6 +85,7 @@ class RpiImuNode : public rclcpp::Node
         {
         case 1:
             pub_imu_mcu1_->publish(imu_msg);
+            RCLCPP_DEBUG(this->get_logger(), "Publishing rpi_hat_imu");
             break;
         default:
             RCLCPP_WARN(this->get_logger(), "Unknown MCU number: %d", mcu_number);
