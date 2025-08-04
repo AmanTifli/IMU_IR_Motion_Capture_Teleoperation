@@ -25,7 +25,7 @@
 
 namespace
 {
-static const std::string NODE_NAME = "teleop_tracking_node";
+static const std::string NODE_NAME = "led_debug_node";
 static const std::string IMAGE_TOPIC = "camera/image_raw";
 
 // GStreamer pipeline for receiving H.264 video via TCP
@@ -35,7 +35,7 @@ static const std::string GSTREAMER_PIPELINE = "tcpclientsrc host=192.168.178.50 
                                               "videoconvert ! "
                                               "appsink drop=true max-buffers=1 sync=false";
 // data logging constants
-static const std::string CSV_FILE_NAME = "teleop_tracking_node";
+static const std::string CSV_FILE_NAME = "led_debug_node";
 static const std::vector<std::string> DATA_LOGGING_HEADERS = {"timestamp", "X",      "Y",      "Z",
                                                               "deltaX",    "deltaY", "deltaZ", "reprojection_error"};
 }; // namespace
@@ -127,7 +127,7 @@ class TeleopTrackingNode : public rclcpp::Node
             {40.0f, 40.0f, -22.0f},  // bottom row
         }; // coordinates in mm
 
-        std::string packagePath = ament_index_cpp::get_package_share_directory("rpi_teleop_nodes");
+        std::string packagePath = ament_index_cpp::get_package_share_directory("desktop_teleop_nodes");
         std::string calibFilePath = packagePath + "/camera_calibration.yaml";
         config.calibrationParametersPath = calibFilePath;
 
