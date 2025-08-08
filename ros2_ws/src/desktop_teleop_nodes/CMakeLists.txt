@@ -15,7 +15,12 @@ find_package(OpenCV REQUIRED)
 find_package(cv_bridge REQUIRED)
 find_package(motion_estimation REQUIRED)
 
-# teleop tracking node
+# TF deps
+find_package(tf2 REQUIRED)
+find_package(tf2_ros REQUIRED)
+find_package(tf2_geometry_msgs REQUIRED)
+
+# led_debug_node
 add_executable(led_debug_node src/led_debug_node.cpp)
 target_include_directories(
   led_debug_node PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -33,6 +38,26 @@ ament_target_dependencies(
   ament_index_cpp
   motion_estimation)
 
+# tf_sensor_publisher_node
+add_executable(tf_sensor_publisher_node src/tf_sensor_publisher_node.cpp)
+target_include_directories(
+  tf_sensor_publisher_node
+  PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+         $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
+
+target_link_libraries(tf_sensor_publisher_node)
+
+ament_target_dependencies(
+  tf_sensor_publisher_node
+  rclcpp
+  std_msgs
+  geometry_msgs
+  sensor_msgs
+  tf2
+  tf2_ros
+  tf2_geometry_msgs
+  ament_index_cpp)
+
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights comment the
@@ -46,6 +71,7 @@ if(BUILD_TESTING)
 endif()
 
 install(TARGETS led_debug_node DESTINATION lib/${PROJECT_NAME})
+install(TARGETS tf_sensor_publisher_node DESTINATION lib/${PROJECT_NAME})
 install(FILES camera_calibration.yaml DESTINATION share/${PROJECT_NAME})
 
 ament_package()
