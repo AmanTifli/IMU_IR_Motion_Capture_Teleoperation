@@ -55,6 +55,9 @@ class RpiImuNode : public rclcpp::Node
 
     void process_array(const std_msgs::msg::Int32MultiArray::SharedPtr msg, int mcu_number)
     {
+        // immediately get timestamp on receipt
+        auto timestamp = this->now();
+
         const auto &data = msg->data;
         if (data.size() < 9)
         {
@@ -69,7 +72,7 @@ class RpiImuNode : public rclcpp::Node
         float qw = data[8] / 10000.0f;
 
         sensor_msgs::msg::Imu imu_msg;
-        imu_msg.header.stamp = now();
+        imu_msg.header.stamp = timestamp;
         imu_msg.header.frame_id = mcu_frame_ids_[mcu_number];
 
         imu_msg.orientation.x = qx;

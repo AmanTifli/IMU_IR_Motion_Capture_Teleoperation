@@ -101,6 +101,9 @@ class RpiLedTrackingNode : public rclcpp::Node
             return;
         }
 
+        // immediately get timestamp after video read
+        auto timestamp = this->now();
+
         TrackingResult trackingResult = ledMotionEstimator_->update(frame, false);
         if (trackingResult.success)
         {
@@ -113,7 +116,6 @@ class RpiLedTrackingNode : public rclcpp::Node
             Eigen::Quaterniond Q = rvecToQuaternion(rotation);
 
             // header data
-            auto timestamp = this->now();
             std::string frameId = "camera_frame";
 
             // construct pose message
