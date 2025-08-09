@@ -115,6 +115,26 @@ class TfSensorPublisherNode : public rclcpp::Node
         t.transform.rotation = tf2::toMsg(q);
         tf_broadcaster_->sendTransform(t);
     }
+
+    void publishStaticImuramera(double tx, double ty, double tz, double roll_deg, double pitch_deg, double yaw_deg)
+    {
+        const double d2r = M_PI / 180.0;
+        tf2::Quaternion q;
+        q.setRPY(roll_deg * d2r, pitch_deg * d2r, yaw_deg * d2r);
+        q.normalize();
+
+        geometry_msgs::msg::TransformStamped st;
+        st.header.stamp = now();
+        st.header.frame_id = headFrameName_;
+        st.child_frame_id = cameraFrameName_;
+        st.transform.translation.x = tx;
+        st.transform.translation.y = ty;
+        st.transform.translation.z = tz;
+        st.transform.rotation = tf2::toMsg(q);
+        static_broadcaster_->sendTransform(st);
+        RCLCPP_INFO(get_logger(), "Published static TF %s -> %s  t=(%.3f,%.3f,%.3f) rpy=(%.1f,%.1f,%.1f)deg",
+                    headFrameName_.c_str(), cameraFrameName_.c_str(), tx, ty, tz, roll_deg, pitch_deg, yaw_deg);
+    }
 };
 } // namespace teleop_tracking
 
