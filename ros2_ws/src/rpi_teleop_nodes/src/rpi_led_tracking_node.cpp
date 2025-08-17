@@ -135,7 +135,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         // immediately get timestamp after video read
         auto timestamp = this->now();
 
-        TrackingResult trackingResult = ledMotionEstimator_->update(flippedFrame, false);
+        TrackingResult trackingResult = ledMotionEstimator_->update(flippedFrame, imageDebug_);
         if (trackingResult.success)
         {
             const cv::Mat translation = ledMotionEstimator_->getTranslation();
