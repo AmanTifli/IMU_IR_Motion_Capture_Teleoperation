@@ -1,6 +1,7 @@
 #pragma once
 
 #include <opencv2/core/mat.hpp>
+#include <optional>
 #include <rclcpp/logger.hpp>
 
 namespace teleop_tracking
@@ -10,6 +11,8 @@ struct TrackingResult
 {
     bool success = false;
     double reprojectionErr = 0;
+    std::optional<cv::Mat> debugVideoFrame = std::nullopt;
+    std::optional<cv::Mat> debugMaskFrame = std::nullopt;
 };
 
 struct LedMotionEstimatorConfig
