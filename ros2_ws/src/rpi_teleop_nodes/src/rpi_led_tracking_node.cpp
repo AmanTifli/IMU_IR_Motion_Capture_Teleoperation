@@ -1,9 +1,12 @@
 #include "ament_index_cpp/get_package_share_directory.hpp"
 #include "geometry_msgs/msg/pose_stamped.hpp"
 #include "geometry_msgs/msg/twist_stamped.hpp"
+#include "sensor_msgs/msg/image.hpp"
 #include "std_msgs/msg/float32.hpp"
 #include <Eigen/Dense>
+#include <chrono>
 #include <cstdio>
+#include <cv_bridge/cv_bridge.hpp>
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <motion_estimation/base_led_motion_estimator.hpp>
@@ -29,9 +32,12 @@ class RpiLedTrackingNode : public rclcpp::Node
     rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr deltaPublisher_;
     rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr posePublisher_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprojectionErrorPublisher_;
+    rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr debugImagePublisher_;
     std::unique_ptr<ILedMotionEstimator> ledMotionEstimator_;
-    rclcpp::TimerBase::SharedPtr timer_;
+    rclcpp::TimerBase::SharedPtr videoUpdateTimer_;
+    rclcpp::TimerBase::SharedPtr debugImageTimer_;
     cv::VideoCapture video_;
+    cv::Mat lastVideoFrame_;
 
   public:
     RpiLedTrackingNode() : Node(NODE_NAME)
@@ -39,6 +45,8 @@ class RpiLedTrackingNode : public rclcpp::Node
         // params
         this->declare_parameter<std::string>("led_tracker", "base"); // default is "base"
         std::string ledTrackerAlgo = this->get_parameter("led_tracker").as_string();
+        this->declare_parameter<bool>("image_debug", false);
+        bool imageDebug = this->get_parameter("image_debug").as_bool();
 
         LedMotionEstimatorConfig config;
         config.hsvUpperBound = cv::Scalar(180, 48, 255);
@@ -86,12 +94,21 @@ class RpiLedTrackingNode : public rclcpp::Node
         }
 
         // Timer for updating video stream at ~30 Hz
-        timer_ = this->create_wall_timer(std::chrono::milliseconds(33), // ~30 FPS
-                                         std::bind(&RpiLedTrackingNode::onVideoUpdate, this));
+        videoUpdateTimer_ = this->create_wall_timer(std::chrono::milliseconds(33), // ~30 FPS
+                                                    std::bind(&RpiLedTrackingNode::onVideoUpdate, this));
+
+        // Timer for publishing what the camera sees once a second
+        if (imageDebug)
+        {
+            debugImagePublisher_ = this->create_publisher<sensor_msgs::msg::Image>("/rpi_led/image_debug", 10);
+            debugImageTimer_ = this->create_wall_timer(std::chrono::seconds(1),
+                                                       std::bind(&RpiLedTrackingNode::publishDebugImage, this));
+        }
 
         RCLCPP_INFO(this->get_logger(), "Waiting for first video frame...");
     }
 
+  private:
     void onVideoUpdate()
     {
         cv::Mat frame;
@@ -100,6 +117,9 @@ class RpiLedTrackingNode : public rclcpp::Node
             RCLCPP_WARN(this->get_logger(), "Failed to read frame. Skipping frame...");
             return;
         }
+
+        // store image frame for debug publishing
+        lastVideoFrame_ = frame;
 
         // immediately get timestamp after video read
         auto timestamp = this->now();
@@ -158,7 +178,25 @@ class RpiLedTrackingNode : public rclcpp::Node
         }
     }
 
-  private:
+    void publishDebugImage()
+    {
+        cv::Mat frame;
+        if (!video_.read(frame))
+        {
+            RCLCPP_WARN(this->get_logger(), "Failed to capture debug frame.");
+            return;
+        }
+
+        // Convert cv::Mat to ROS image message
+        std_msgs::msg::Header header;
+        header.stamp = this->now();
+        header.frame_id = "camera_frame";
+
+        sensor_msgs::msg::Image::SharedPtr imgMsg = cv_bridge::CvImage(header, "bgr8", frame).toImageMsg();
+
+        debugImagePublisher_->publish(*imgMsg);
+    }
+
     Eigen::Quaterniond rvecToQuaternion(const cv::Mat &rvec)
     {
         cv::Mat R;
