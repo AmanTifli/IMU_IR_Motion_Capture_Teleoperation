@@ -45,7 +45,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         // params
         this->declare_parameter<std::string>("led_tracker", "base"); // default is "base"
         std::string ledTrackerAlgo = this->get_parameter("led_tracker").as_string();
-        this->declare_parameter<bool>("image_debug", false);
+        this->declare_parameter<bool>("image_debug", true);
         bool imageDebug = this->get_parameter("image_debug").as_bool();
 
         LedMotionEstimatorConfig config;
