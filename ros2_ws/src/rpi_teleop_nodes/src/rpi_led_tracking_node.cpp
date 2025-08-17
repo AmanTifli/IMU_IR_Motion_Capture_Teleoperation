@@ -127,13 +127,17 @@ class RpiLedTrackingNode : public rclcpp::Node
             return;
         }
 
+        // flip the frame since camera is mounted upside down
+        cv::Mat flippedFrame;
+        cv::flip(frame, flippedFrame, -1); // Flip both vertically and horizontally (180° rotation)
+
         // store image frame for debug publishing
-        lastVideoFrame_ = frame;
+        lastVideoFrame_ = flippedFrame;
 
         // immediately get timestamp after video read
         auto timestamp = this->now();
 
-        TrackingResult trackingResult = ledMotionEstimator_->update(frame, false);
+        TrackingResult trackingResult = ledMotionEstimator_->update(flippedFrame, false);
         if (trackingResult.success)
         {
             const cv::Mat translation = ledMotionEstimator_->getTranslation();
