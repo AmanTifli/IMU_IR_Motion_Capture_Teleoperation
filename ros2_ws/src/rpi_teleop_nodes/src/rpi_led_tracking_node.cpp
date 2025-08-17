@@ -10,6 +10,7 @@
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <image_transport/image_transport.hpp>
+#include <memory>
 #include <motion_estimation/base_led_motion_estimator.hpp>
 #include <motion_estimation/faessler_led_motion_estimator.hpp>
 #include <motion_estimation/led_motion_estimator_interface.hpp>
@@ -39,6 +40,7 @@ class RpiLedTrackingNode : public rclcpp::Node
     rclcpp::TimerBase::SharedPtr debugImageTimer_;
     cv::VideoCapture video_;
     cv::Mat lastVideoFrame_;
+    bool imageDebug_;
 
   public:
     RpiLedTrackingNode() : Node(NODE_NAME)
@@ -47,7 +49,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         this->declare_parameter<std::string>("led_tracker", "base"); // default is "base"
         std::string ledTrackerAlgo = this->get_parameter("led_tracker").as_string();
         this->declare_parameter<bool>("image_debug", true);
-        bool imageDebug = this->get_parameter("image_debug").as_bool();
+        imageDebug_ = this->get_parameter("image_debug").as_bool();
 
         LedMotionEstimatorConfig config;
         config.hsvUpperBound = cv::Scalar(180, 48, 255);
@@ -98,16 +100,21 @@ class RpiLedTrackingNode : public rclcpp::Node
         videoUpdateTimer_ = this->create_wall_timer(std::chrono::milliseconds(33), // ~30 FPS
                                                     std::bind(&RpiLedTrackingNode::onVideoUpdate, this));
 
+        RCLCPP_INFO(this->get_logger(), "Waiting for first video frame...");
+    }
+
+    void initialize()
+    {
         // Timer for publishing what the camera sees once a second
-        if (imageDebug)
+        if (imageDebug_)
         {
+            // Note: due to use of shared_from_this() this cannot be in the constructor
+            // to avoid bad_weak_ptr error
             image_transport::ImageTransport it(shared_from_this());
             debugImagePublisher_ = it.advertise("/rpi_led/debug_image", 1);
             debugImageTimer_ = this->create_wall_timer(std::chrono::seconds(1),
                                                        std::bind(&RpiLedTrackingNode::publishDebugImage, this));
         }
-
-        RCLCPP_INFO(this->get_logger(), "Waiting for first video frame...");
     }
 
   private:
@@ -213,8 +220,11 @@ class RpiLedTrackingNode : public rclcpp::Node
 
 int main(int argc, char **argv)
 {
+    auto node = std::make_shared<teleop_tracking::RpiLedTrackingNode>();
+    node->initialize();
+
     rclcpp::init(argc, argv);
-    rclcpp::spin(std::make_shared<teleop_tracking::RpiLedTrackingNode>());
+    rclcpp::spin(node);
     rclcpp::shutdown();
     return 0;
 }
