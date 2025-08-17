@@ -9,6 +9,7 @@
 #include <cv_bridge/cv_bridge.hpp>
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include <geometry_msgs/msg/twist_stamped.hpp>
+#include <image_transport/image_transport.hpp>
 #include <motion_estimation/base_led_motion_estimator.hpp>
 #include <motion_estimation/faessler_led_motion_estimator.hpp>
 #include <motion_estimation/led_motion_estimator_interface.hpp>
@@ -32,7 +33,7 @@ class RpiLedTrackingNode : public rclcpp::Node
     rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr deltaPublisher_;
     rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr posePublisher_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprojectionErrorPublisher_;
-    rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr debugImagePublisher_;
+    image_transport::Publisher debugImagePublisher_;
     std::unique_ptr<ILedMotionEstimator> ledMotionEstimator_;
     rclcpp::TimerBase::SharedPtr videoUpdateTimer_;
     rclcpp::TimerBase::SharedPtr debugImageTimer_;
@@ -100,7 +101,8 @@ class RpiLedTrackingNode : public rclcpp::Node
         // Timer for publishing what the camera sees once a second
         if (imageDebug)
         {
-            debugImagePublisher_ = this->create_publisher<sensor_msgs::msg::Image>("/rpi_led/image_debug", 10);
+            image_transport::ImageTransport it(shared_from_this());
+            debugImagePublisher_ = it.advertise("/rpi_led/debug_image", 1);
             debugImageTimer_ = this->create_wall_timer(std::chrono::seconds(1),
                                                        std::bind(&RpiLedTrackingNode::publishDebugImage, this));
         }
@@ -193,8 +195,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         header.frame_id = "camera_frame";
 
         sensor_msgs::msg::Image::SharedPtr imgMsg = cv_bridge::CvImage(header, "bgr8", frame).toImageMsg();
-
-        debugImagePublisher_->publish(*imgMsg);
+        debugImagePublisher_.publish(imgMsg);
     }
 
     Eigen::Quaterniond rvecToQuaternion(const cv::Mat &rvec)
