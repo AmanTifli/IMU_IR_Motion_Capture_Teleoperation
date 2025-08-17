@@ -193,19 +193,12 @@ class RpiLedTrackingNode : public rclcpp::Node
 
     void publishDebugImage()
     {
-        cv::Mat frame;
-        if (!video_.read(frame))
-        {
-            RCLCPP_WARN(this->get_logger(), "Failed to capture debug frame.");
-            return;
-        }
-
         // Convert cv::Mat to ROS image message
         std_msgs::msg::Header header;
         header.stamp = this->now();
         header.frame_id = "camera_frame";
 
-        sensor_msgs::msg::Image::SharedPtr imgMsg = cv_bridge::CvImage(header, "bgr8", frame).toImageMsg();
+        sensor_msgs::msg::Image::SharedPtr imgMsg = cv_bridge::CvImage(header, "bgr8", lastVideoFrame_).toImageMsg();
         debugImagePublisher_.publish(imgMsg);
     }
 
