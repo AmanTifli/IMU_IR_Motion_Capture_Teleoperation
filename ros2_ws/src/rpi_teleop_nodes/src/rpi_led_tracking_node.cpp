@@ -16,6 +16,7 @@
 #include <motion_estimation/led_motion_estimator_interface.hpp>
 #include <opencv2/core/eigen.hpp>
 #include <opencv2/videoio.hpp>
+#include <rclcpp/logging.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 namespace
@@ -39,7 +40,7 @@ class RpiLedTrackingNode : public rclcpp::Node
     rclcpp::TimerBase::SharedPtr videoUpdateTimer_;
     rclcpp::TimerBase::SharedPtr debugImageTimer_;
     cv::VideoCapture video_;
-    cv::Mat lastVideoFrame_;
+    cv::Mat debugFrame_;
     bool imageDebug_;
 
   public:
@@ -131,9 +132,6 @@ class RpiLedTrackingNode : public rclcpp::Node
         cv::Mat flippedFrame;
         cv::flip(frame, flippedFrame, -1); // Flip both vertically and horizontally (180° rotation)
 
-        // store image frame for debug publishing
-        lastVideoFrame_ = flippedFrame;
-
         // immediately get timestamp after video read
         auto timestamp = this->now();
 
@@ -189,6 +187,19 @@ class RpiLedTrackingNode : public rclcpp::Node
         {
             RCLCPP_INFO(this->get_logger(), "LED Pose estimation failed for frame!");
         }
+
+        if (imageDebug_)
+        {
+            if (trackingResult.debugVideoFrame)
+            {
+                debugFrame_ = *(trackingResult.debugVideoFrame);
+            }
+            else
+            {
+                RCLCPP_WARN_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
+                                     "Debug is enabled but no debug video frame!");
+            }
+        }
     }
 
     void publishDebugImage()
@@ -198,7 +209,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         header.stamp = this->now();
         header.frame_id = "camera_frame";
 
-        sensor_msgs::msg::Image::SharedPtr imgMsg = cv_bridge::CvImage(header, "bgr8", lastVideoFrame_).toImageMsg();
+        sensor_msgs::msg::Image::SharedPtr imgMsg = cv_bridge::CvImage(header, "bgr8", debugFrame_).toImageMsg();
         debugImagePublisher_.publish(imgMsg);
     }
 

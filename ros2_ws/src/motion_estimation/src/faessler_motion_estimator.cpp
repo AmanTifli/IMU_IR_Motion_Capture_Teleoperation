@@ -245,7 +245,6 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         }
     }
 
-    // always show even when not all contours are detected
     if (debugVisualizeEnable)
     {
         result.debugVideoFrame = videoFrame.clone();
