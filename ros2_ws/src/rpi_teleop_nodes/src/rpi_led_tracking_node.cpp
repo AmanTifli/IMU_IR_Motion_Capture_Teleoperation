@@ -192,7 +192,6 @@ class RpiLedTrackingNode : public rclcpp::Node
         {
             if (trackingResult.debugVideoFrame)
             {
-                RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000, "Sending debug frame...");
                 debugFrame_ = *(trackingResult.debugVideoFrame);
             }
             else
