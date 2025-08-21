@@ -44,10 +44,16 @@ target_include_directories(
                   $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
 target_compile_features(imu_node PUBLIC c_std_99 cxx_std_17)
 
-ament_target_dependencies(
-  imu_node rclcpp std_msgs sensor_msgs geometry_msgs
-  # Add other dependencies if imu_node needs them
-)
+ament_target_dependencies(imu_node rclcpp std_msgs sensor_msgs geometry_msgs)
+
+# Olive IMU node (the more expensive one :o)
+add_executable(olive_imu_node src/rpi_olive_imu_node.cpp)
+target_include_directories(
+  olive_imu_node PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+                        $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
+target_compile_features(olive_imu_node PUBLIC c_std_99 cxx_std_17)
+
+ament_target_dependencies(olive_imu_node rclcpp sensor_msgs)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -63,6 +69,7 @@ endif()
 
 install(TARGETS rpi_led_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS imu_node DESTINATION lib/${PROJECT_NAME})
+install(TARGETS olive_imu_node DESTINATION lib/${PROJECT_NAME})
 install(FILES camera_calibration.yaml DESTINATION share/${PROJECT_NAME})
 
 ament_package()
