@@ -35,6 +35,8 @@ class RpiOliveImuNode : public rclcpp::Node
         oliveImuSubscriber_ = this->create_subscription<sensor_msgs::msg::Imu>(
             oliveImuTopic_, rclcpp::SensorDataQoS(), std::bind(&RpiOliveImuNode::olveImuSubCallback, this, _1));
         imuPublisher_ = this->create_publisher<sensor_msgs::msg::Imu>(publishTopic_, rclcpp::SensorDataQoS());
+
+        RCLCPP_INFO(this->get_logger(), "Node %s initialized", NODE_NAME.c_str());
     }
 
   private:
