@@ -13,9 +13,8 @@ namespace // constants
 {
 static const std::string NODE_NAME = "led_debug_node";
 static const std::string RPI_POSE_TOPIC = "/rpi_led/pose";
-static const std::string RPI_TWIST_TOPIC = "/rpi_led/delta_twist";
 static const std::string RPI_REPROJECTION_ERR_TOPIC = "/rpi_led/reprojection_error";
-static const std::string RPI_HAT_IMU_TOPIC = "/rpi_imu/hat_imu";
+static const std::string RPI_HAT_IMU_TOPIC = "/rpi_imu/hat";
 }; // namespace
 
 namespace teleop_tracking
@@ -26,7 +25,6 @@ class TfSensorPublisherNode : public rclcpp::Node
 {
   private:
     // subscribers for IR-LED messages
-    // rclcpp::Subscription<geometry_msgs::msg::TwistStamped>::SharedPtr ledTwistSubscriber_;
     rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr ledPoseSubscriber_;
     rclcpp::Subscription<std_msgs::msg::Float32>::SharedPtr ledReprojectionErrorSubscriber_;
 
