@@ -29,7 +29,7 @@ class RpiOliveImuNode : public rclcpp::Node
         this->declare_parameter<std::string>("input_topic", "/olive/imu/id001/ahrs");
         this->declare_parameter<std::string>("output_topic", "/rpi_imu/hat");
         oliveImuTopic_ = this->get_parameter("input_topic").as_string();
-        publishTopic_ = this->get_parameter("publishTopic").as_string();
+        publishTopic_ = this->get_parameter("output_topic").as_string();
 
         // init pub and sub
         oliveImuSubscriber_ = this->create_subscription<sensor_msgs::msg::Imu>(
