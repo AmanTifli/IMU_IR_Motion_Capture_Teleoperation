@@ -41,6 +41,9 @@ class RpiOliveImuNode : public rclcpp::Node
     void olveImuSubCallback(const sensor_msgs::msg::Imu::SharedPtr msg)
     {
         sensor_msgs::msg::Imu msgOut = *msg;
+
+        // TODO: use NTP time instead of restamping
+        msgOut.header.stamp = this->now();
         imuPublisher_->publish(msgOut);
     }
 };
