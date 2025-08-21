@@ -50,8 +50,8 @@ class TfSensorPublisherNode : public rclcpp::Node
         // Frames
         worldFrameName_ = this->declare_parameter<std::string>("world_frame", "operator_world");
         headFrameName_ = this->declare_parameter<std::string>("head_frame", "head_imu");
-        cameraFrameName_ = this->declare_parameter<std::string>("camera_frame", "camera_optical");
-        controllerFrameName_ = this->declare_parameter<std::string>("controller_frame", "controller");
+        cameraFrameName_ = this->declare_parameter<std::string>("camera_frame", "camera_frame");
+        controllerFrameName_ = this->declare_parameter<std::string>("controller_frame", "controller_frame");
 
         // IMU->camera extrinsics
         tx_ = this->declare_parameter<double>("imu_to_camera.tx", 0.0);
