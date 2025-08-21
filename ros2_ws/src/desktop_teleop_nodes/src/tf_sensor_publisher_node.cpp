@@ -93,9 +93,12 @@ class TfSensorPublisherNode : public rclcpp::Node
         t.header.stamp = msg->header.stamp;
         t.header.frame_id = cameraFrameName_;
         t.child_frame_id = controllerFrameName_;
-        t.transform.translation.x = msg->pose.position.x;
-        t.transform.translation.y = msg->pose.position.y;
-        t.transform.translation.z = msg->pose.position.z;
+
+        // poses are in mm and must be scaled to m
+        const double scale = 0.001;
+        t.transform.translation.x = msg->pose.position.x * scale;
+        t.transform.translation.y = msg->pose.position.y * scale;
+        t.transform.translation.z = msg->pose.position.z * scale;
         t.transform.rotation = msg->pose.orientation;
         tfBroadcaster_->sendTransform(t);
 
