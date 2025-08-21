@@ -3,6 +3,7 @@
 #include "sensor_msgs/msg/imu.hpp"
 #include "std_msgs/msg/float32.hpp"
 #include <rclcpp/logging.hpp>
+#include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <tf2/LinearMath/Quaternion.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
@@ -11,7 +12,7 @@
 
 namespace // constants
 {
-static const std::string NODE_NAME = "led_debug_node";
+static const std::string NODE_NAME = "tf_sensor_publisher";
 static const std::string RPI_POSE_TOPIC = "/rpi_led/pose";
 static const std::string RPI_REPROJECTION_ERR_TOPIC = "/rpi_led/reprojection_error";
 static const std::string RPI_HAT_IMU_TOPIC = "/rpi_imu/hat";
@@ -63,12 +64,12 @@ class TfSensorPublisherNode : public rclcpp::Node
 
         // initialize subscribers
         ledPoseSubscriber_ = create_subscription<geometry_msgs::msg::PoseStamped>(
-            RPI_POSE_TOPIC, 10, std::bind(&TfSensorPublisherNode::ledPoseMsgCallback, this, _1));
+            RPI_POSE_TOPIC, rclcpp::SensorDataQoS(), std::bind(&TfSensorPublisherNode::ledPoseMsgCallback, this, _1));
         ledReprojectionErrorSubscriber_ = create_subscription<std_msgs::msg::Float32>(
             RPI_REPROJECTION_ERR_TOPIC, 10,
             std::bind(&TfSensorPublisherNode::ledReprojectionErrorMsgCallback, this, _1));
         imuMessageSubscriber_ = create_subscription<sensor_msgs::msg::Imu>(
-            RPI_HAT_IMU_TOPIC, 10, std::bind(&TfSensorPublisherNode::imuHatMSgCallback, this, _1));
+            RPI_HAT_IMU_TOPIC, rclcpp::SensorDataQoS(), std::bind(&TfSensorPublisherNode::imuHatMSgCallback, this, _1));
 
         // init tf broadcasters
         tfStaticBroadcaster_ = std::make_shared<tf2_ros::StaticTransformBroadcaster>(this);
@@ -97,6 +98,9 @@ class TfSensorPublisherNode : public rclcpp::Node
         t.transform.translation.z = msg->pose.position.z;
         t.transform.rotation = msg->pose.orientation;
         tfBroadcaster_->sendTransform(t);
+
+        RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 1000, "Published frame %s with child %s",
+                             cameraFrameName_.c_str(), controllerFrameName_.c_str());
     }
 
     void ledReprojectionErrorMsgCallback(const std_msgs::msg::Float32::SharedPtr msg)
@@ -120,6 +124,9 @@ class TfSensorPublisherNode : public rclcpp::Node
         t.transform.translation.z = 0.0;
         t.transform.rotation = tf2::toMsg(q);
         tfBroadcaster_->sendTransform(t);
+
+        RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 1000, "Published frame %s with child %s",
+                             worldFrameName_.c_str(), headFrameName_.c_str());
     }
 
     void publishStaticImuramera(double tx, double ty, double tz, double roll_deg, double pitch_deg, double yaw_deg)

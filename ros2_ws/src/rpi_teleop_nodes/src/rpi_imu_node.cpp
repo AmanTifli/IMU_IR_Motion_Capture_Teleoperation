@@ -18,7 +18,7 @@ static const std::string NODE_NAME = "rpi_imu_node";
 
 namespace teleop_tracking
 {
-class RpiImuNode : public rclcpp::Node
+class RpiOliveImuNode : public rclcpp::Node
 {
   private:
     // Variables
@@ -33,7 +33,7 @@ class RpiImuNode : public rclcpp::Node
     rclcpp::Publisher<std_msgs::msg::Float32MultiArray>::SharedPtr pub_controller_data_;
 
   public:
-    RpiImuNode() : Node(NODE_NAME)
+    RpiOliveImuNode() : Node(NODE_NAME)
     {
         // Topics for the four MCUs
         topic_mcu1_ = "/torso_esp";
@@ -43,7 +43,7 @@ class RpiImuNode : public rclcpp::Node
 
         // Subscribers
         sub_mcu1_ = create_subscription<std_msgs::msg::Int32MultiArray>(
-            topic_mcu1_, 10, std::bind(&RpiImuNode::callback_mcu1, this, _1));
+            topic_mcu1_, 10, std::bind(&RpiOliveImuNode::callback_mcu1, this, _1));
 
         // Publishers
         pub_imu_mcu1_ = create_publisher<sensor_msgs::msg::Imu>("/rpi_imu/hat_imu", 10);
@@ -101,7 +101,7 @@ class RpiImuNode : public rclcpp::Node
 int main(int argc, char **argv)
 {
     rclcpp::init(argc, argv);
-    rclcpp::spin(std::make_shared<teleop_tracking::RpiImuNode>());
+    rclcpp::spin(std::make_shared<teleop_tracking::RpiOliveImuNode>());
     rclcpp::shutdown();
     return 0;
 }

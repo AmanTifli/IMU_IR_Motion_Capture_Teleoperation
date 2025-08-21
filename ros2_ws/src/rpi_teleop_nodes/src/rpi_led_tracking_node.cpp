@@ -17,6 +17,7 @@
 #include <opencv2/core/eigen.hpp>
 #include <opencv2/videoio.hpp>
 #include <rclcpp/logging.hpp>
+#include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 namespace
@@ -85,7 +86,8 @@ class RpiLedTrackingNode : public rclcpp::Node
 
         // define publishers
         deltaPublisher_ = this->create_publisher<geometry_msgs::msg::TwistStamped>("/rpi_led/delta_twist", 10);
-        posePublisher_ = this->create_publisher<geometry_msgs::msg::PoseStamped>("/rpi_led/pose", 10);
+        posePublisher_ =
+            this->create_publisher<geometry_msgs::msg::PoseStamped>("/rpi_led/pose", rclcpp::SensorDataQoS());
         reprojectionErrorPublisher_ = this->create_publisher<std_msgs::msg::Float32>("/rpi_led/reprojection_error", 10);
 
         RCLCPP_INFO(this->get_logger(), "TeleopTrackingNode successfully initialized.");
