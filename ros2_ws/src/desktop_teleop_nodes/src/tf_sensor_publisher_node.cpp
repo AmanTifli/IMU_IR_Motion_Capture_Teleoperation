@@ -1,5 +1,5 @@
 #include "geometry_msgs/msg/pose_stamped.hpp"
-#include "geometry_msgs/msg/twist_stamped.hpp"
+#include "rcl_interfaces/msg/set_parameters_result.hpp"
 #include "sensor_msgs/msg/imu.hpp"
 #include "std_msgs/msg/float32.hpp"
 #include <rclcpp/logging.hpp>
@@ -38,29 +38,30 @@ class TfSensorPublisherNode : public rclcpp::Node
 
     // frame names
     std::string worldFrameName_;
-    std::string headFrameName_;
+    std::string headImuFrameName_;
     std::string cameraFrameName_;
     std::string controllerFrameName_;
 
     // extrinsics
-    double tx_, ty_, tz_, rollDeg_, pitchDeg_, yawDeg_;
+    double camImuTx_, camImuTy_, camImuTz_, camImuRollDeg_, camImuPitchDeg_, camImuYawDeg_;
+    OnSetParametersCallbackHandle::SharedPtr callbackHandle_;
 
   public:
     TfSensorPublisherNode() : rclcpp::Node(NODE_NAME)
     {
         // Frames
         worldFrameName_ = this->declare_parameter<std::string>("world_frame", "operator_world");
-        headFrameName_ = this->declare_parameter<std::string>("head_frame", "head_imu");
-        cameraFrameName_ = this->declare_parameter<std::string>("camera_frame", "camera_frame");
+        headImuFrameName_ = this->declare_parameter<std::string>("head_frame", "head_imu");
+        cameraFrameName_ = this->declare_parameter<std::string>("camera_frame", "camera_optical_frame");
         controllerFrameName_ = this->declare_parameter<std::string>("controller_frame", "controller_frame");
 
         // IMU->camera extrinsics
-        tx_ = this->declare_parameter<double>("imu_to_camera.tx", 0.0);
-        ty_ = this->declare_parameter<double>("imu_to_camera.ty", 0.0);
-        tz_ = this->declare_parameter<double>("imu_to_camera.tz", 0.0);
-        rollDeg_ = this->declare_parameter<double>("imu_to_camera.roll_deg", 0.0);
-        pitchDeg_ = this->declare_parameter<double>("imu_to_camera.pitch_deg", 0.0);
-        yawDeg_ = this->declare_parameter<double>("imu_to_camera.yaw_deg", 0.0);
+        camImuTx_ = this->declare_parameter<double>("imu_to_camera.tx", 0.0);
+        camImuTy_ = this->declare_parameter<double>("imu_to_camera.ty", 0.0);
+        camImuTz_ = this->declare_parameter<double>("imu_to_camera.tz", 0.0);
+        camImuRollDeg_ = this->declare_parameter<double>("imu_to_camera.roll_deg", 0.0);
+        camImuPitchDeg_ = this->declare_parameter<double>("imu_to_camera.pitch_deg", 0.0);
+        camImuYawDeg_ = this->declare_parameter<double>("imu_to_camera.yaw_deg", 0.0);
 
         // initialize subscribers
         ledPoseSubscriber_ = create_subscription<geometry_msgs::msg::PoseStamped>(
@@ -76,7 +77,10 @@ class TfSensorPublisherNode : public rclcpp::Node
         tfBroadcaster_ = std::make_shared<tf2_ros::TransformBroadcaster>(this);
 
         // send static frame
-        publishStaticImuramera(tx_, ty_, tz_, rollDeg_, pitchDeg_, yawDeg_);
+        publishStaticImuCamera();
+
+        // callback for changing imu -> camera extrinsics
+        // callbackHandle_ = this->add_on_set_parameters_callback(std::bind());
     }
 
   private:
@@ -121,7 +125,7 @@ class TfSensorPublisherNode : public rclcpp::Node
         geometry_msgs::msg::TransformStamped t;
         t.header.stamp = msg->header.stamp; // use sensor time
         t.header.frame_id = worldFrameName_;
-        t.child_frame_id = headFrameName_;
+        t.child_frame_id = headImuFrameName_;
         t.transform.translation.x = 0.0;
         t.transform.translation.y = 0.0;
         t.transform.translation.z = 0.0;
@@ -129,27 +133,77 @@ class TfSensorPublisherNode : public rclcpp::Node
         tfBroadcaster_->sendTransform(t);
 
         RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 1000, "Published frame %s with child %s",
-                             worldFrameName_.c_str(), headFrameName_.c_str());
+                             worldFrameName_.c_str(), headImuFrameName_.c_str());
     }
 
-    void publishStaticImuramera(double tx, double ty, double tz, double roll_deg, double pitch_deg, double yaw_deg)
+    void publishStaticImuCamera()
     {
         const double d2r = M_PI / 180.0;
         tf2::Quaternion q;
-        q.setRPY(roll_deg * d2r, pitch_deg * d2r, yaw_deg * d2r);
+        q.setRPY(camImuRollDeg_ * d2r, camImuPitchDeg_ * d2r, camImuYawDeg_ * d2r);
         q.normalize();
 
         geometry_msgs::msg::TransformStamped st;
-        st.header.stamp = now();
-        st.header.frame_id = headFrameName_;
+        st.header.stamp = this->now();
+        st.header.frame_id = headImuFrameName_;
         st.child_frame_id = cameraFrameName_;
-        st.transform.translation.x = tx;
-        st.transform.translation.y = ty;
-        st.transform.translation.z = tz;
+        st.transform.translation.x = camImuTx_;
+        st.transform.translation.y = camImuTy_;
+        st.transform.translation.z = camImuTz_;
         st.transform.rotation = tf2::toMsg(q);
         tfStaticBroadcaster_->sendTransform(st);
         RCLCPP_INFO(get_logger(), "Published static TF %s -> %s  t=(%.3f,%.3f,%.3f) rpy=(%.1f,%.1f,%.1f)deg",
-                    headFrameName_.c_str(), cameraFrameName_.c_str(), tx, ty, tz, roll_deg, pitch_deg, yaw_deg);
+                    headImuFrameName_.c_str(), cameraFrameName_.c_str(), camImuTx_, camImuTy_, camImuTz_,
+                    camImuRollDeg_, camImuPitchDeg_, camImuYawDeg_);
+    }
+
+    rcl_interfaces::msg::SetParametersResult setParametersCallback(const std::vector<rclcpp::Parameter> &params)
+    {
+        bool paramsTouched = false;
+        for (const auto &param : params)
+        {
+            if (param.get_name() == "imu_to_camera.tx")
+            {
+                camImuTx_ = param.as_double();
+                paramsTouched = true;
+            }
+            else if (param.get_name() == "imu_to_camera.ty")
+            {
+                camImuTy_ = param.as_double();
+                paramsTouched = true;
+            }
+            else if (param.get_name() == "imu_to_camera.tz")
+            {
+                camImuTz_ = param.as_double();
+                paramsTouched = true;
+            }
+            else if (param.get_name() == "imu_to_camera.roll_deg")
+            {
+                camImuRollDeg_ = param.as_double();
+                paramsTouched = true;
+            }
+            else if (param.get_name() == "imu_to_camera.pitch_deg")
+            {
+                camImuPitchDeg_ = param.as_double();
+                paramsTouched = true;
+            }
+            else if (param.get_name() == "imu_to_camera.yaw_deg")
+            {
+                camImuYawDeg_ = param.as_double();
+                paramsTouched = true;
+            }
+        }
+
+        if (paramsTouched)
+        {
+            publishStaticImuCamera();
+        }
+
+        // return obj
+        rcl_interfaces::msg::SetParametersResult result;
+        result.successful = true;
+        result.reason = "success";
+        return result;
     }
 };
 } // namespace teleop_tracking
