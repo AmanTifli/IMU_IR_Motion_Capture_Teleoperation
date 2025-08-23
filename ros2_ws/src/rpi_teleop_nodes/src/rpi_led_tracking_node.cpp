@@ -149,7 +149,7 @@ class RpiLedTrackingNode : public rclcpp::Node
             Eigen::Quaterniond Q = rvecToQuaternion(rotation);
 
             // header data
-            std::string frameId = "camera_frame";
+            std::string frameId = "camera_optical_frame";
 
             // construct pose message
             geometry_msgs::msg::PoseStamped poseMsg;
