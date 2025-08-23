@@ -106,7 +106,7 @@ class TfSensorPublisherNode : public rclcpp::Node
         t.transform.rotation = msg->pose.orientation;
         tfBroadcaster_->sendTransform(t);
 
-        RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 1000, "Published frame %s with child %s",
+        RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 2000, "Published frame %s with child %s",
                              tfCameraFrameName_.c_str(), tfControllerFrameName_.c_str());
     }
 
@@ -132,7 +132,7 @@ class TfSensorPublisherNode : public rclcpp::Node
         t.transform.rotation = tf2::toMsg(q);
         tfBroadcaster_->sendTransform(t);
 
-        RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 1000, "Published frame %s with child %s",
+        RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 2000, "Published frame %s with child %s",
                              tfWorldFrameName_.c_str(), tfHeadImuFrameName_.c_str());
     }
 
