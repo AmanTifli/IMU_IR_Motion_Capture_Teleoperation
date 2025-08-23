@@ -211,7 +211,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         // Convert cv::Mat to ROS image message
         std_msgs::msg::Header header;
         header.stamp = this->now();
-        header.frame_id = "camera_frame";
+        header.frame_id = "camera_optical_frame";
 
         sensor_msgs::msg::Image::SharedPtr imgMsg = cv_bridge::CvImage(header, "bgr8", debugFrame_).toImageMsg();
         debugImagePublisher_.publish(imgMsg);
