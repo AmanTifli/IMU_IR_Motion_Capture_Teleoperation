@@ -37,10 +37,10 @@ class TfSensorPublisherNode : public rclcpp::Node
     std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tfStaticBroadcaster_;
 
     // frame names
-    std::string worldFrameName_;
-    std::string headImuFrameName_;
-    std::string cameraFrameName_;
-    std::string controllerFrameName_;
+    std::string tfWorldFrameName_;
+    std::string tfHeadImuFrameName_;
+    std::string tfCameraFrameName_;
+    std::string tfControllerFrameName_;
 
     // extrinsics
     double camImuTx_, camImuTy_, camImuTz_, camImuRollDeg_, camImuPitchDeg_, camImuYawDeg_;
@@ -50,10 +50,10 @@ class TfSensorPublisherNode : public rclcpp::Node
     TfSensorPublisherNode() : rclcpp::Node(NODE_NAME)
     {
         // Frames
-        worldFrameName_ = this->declare_parameter<std::string>("world_frame", "operator_world");
-        headImuFrameName_ = this->declare_parameter<std::string>("head_frame", "head_imu");
-        cameraFrameName_ = this->declare_parameter<std::string>("camera_frame", "camera_optical_frame");
-        controllerFrameName_ = this->declare_parameter<std::string>("controller_frame", "controller_frame");
+        tfWorldFrameName_ = this->declare_parameter<std::string>("world_frame", "operator_world");
+        tfHeadImuFrameName_ = this->declare_parameter<std::string>("head_frame", "head_imu");
+        tfCameraFrameName_ = this->declare_parameter<std::string>("camera_frame", "camera_optical_frame");
+        tfControllerFrameName_ = this->declare_parameter<std::string>("controller_frame", "controller_frame");
 
         // IMU->camera extrinsics
         camImuTx_ = this->declare_parameter<double>("imu_to_camera.tx", 0.0);
@@ -86,17 +86,17 @@ class TfSensorPublisherNode : public rclcpp::Node
   private:
     void ledPoseMsgCallback(const geometry_msgs::msg::PoseStamped::SharedPtr msg)
     {
-        if (msg->header.frame_id != cameraFrameName_)
+        if (msg->header.frame_id != tfCameraFrameName_)
         {
             RCLCPP_WARN_THROTTLE(this->get_logger(), *get_clock(), 2000,
                                  "Pose frame_id is '%s' but expected '%s' — fix the publisher!",
-                                 msg->header.frame_id.c_str(), cameraFrameName_.c_str());
+                                 msg->header.frame_id.c_str(), tfCameraFrameName_.c_str());
         }
 
         geometry_msgs::msg::TransformStamped t;
         t.header.stamp = msg->header.stamp;
-        t.header.frame_id = cameraFrameName_;
-        t.child_frame_id = controllerFrameName_;
+        t.header.frame_id = tfCameraFrameName_;
+        t.child_frame_id = tfControllerFrameName_;
 
         // poses are in mm and must be scaled to m
         const double scale = 0.001;
@@ -107,7 +107,7 @@ class TfSensorPublisherNode : public rclcpp::Node
         tfBroadcaster_->sendTransform(t);
 
         RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 1000, "Published frame %s with child %s",
-                             cameraFrameName_.c_str(), controllerFrameName_.c_str());
+                             tfCameraFrameName_.c_str(), tfControllerFrameName_.c_str());
     }
 
     void ledReprojectionErrorMsgCallback(const std_msgs::msg::Float32::SharedPtr msg)
@@ -124,8 +124,8 @@ class TfSensorPublisherNode : public rclcpp::Node
 
         geometry_msgs::msg::TransformStamped t;
         t.header.stamp = msg->header.stamp; // use sensor time
-        t.header.frame_id = worldFrameName_;
-        t.child_frame_id = headImuFrameName_;
+        t.header.frame_id = tfWorldFrameName_;
+        t.child_frame_id = tfHeadImuFrameName_;
         t.transform.translation.x = 0.0;
         t.transform.translation.y = 0.0;
         t.transform.translation.z = 0.0;
@@ -133,7 +133,7 @@ class TfSensorPublisherNode : public rclcpp::Node
         tfBroadcaster_->sendTransform(t);
 
         RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 1000, "Published frame %s with child %s",
-                             worldFrameName_.c_str(), headImuFrameName_.c_str());
+                             tfWorldFrameName_.c_str(), tfHeadImuFrameName_.c_str());
     }
 
     void publishStaticImuCamera()
@@ -145,15 +145,15 @@ class TfSensorPublisherNode : public rclcpp::Node
 
         geometry_msgs::msg::TransformStamped st;
         st.header.stamp = this->now();
-        st.header.frame_id = headImuFrameName_;
-        st.child_frame_id = cameraFrameName_;
+        st.header.frame_id = tfHeadImuFrameName_;
+        st.child_frame_id = tfCameraFrameName_;
         st.transform.translation.x = camImuTx_;
         st.transform.translation.y = camImuTy_;
         st.transform.translation.z = camImuTz_;
         st.transform.rotation = tf2::toMsg(q);
         tfStaticBroadcaster_->sendTransform(st);
         RCLCPP_INFO(get_logger(), "Published static TF %s -> %s  t=(%.3f,%.3f,%.3f) rpy=(%.1f,%.1f,%.1f)deg",
-                    headImuFrameName_.c_str(), cameraFrameName_.c_str(), camImuTx_, camImuTy_, camImuTz_,
+                    tfHeadImuFrameName_.c_str(), tfCameraFrameName_.c_str(), camImuTx_, camImuTy_, camImuTz_,
                     camImuRollDeg_, camImuPitchDeg_, camImuYawDeg_);
     }
 
