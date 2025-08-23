@@ -51,7 +51,7 @@ class TfSensorPublisherNode : public rclcpp::Node
     {
         // Frames
         tfWorldFrameName_ = this->declare_parameter<std::string>("world_frame", "operator_world");
-        tfHeadImuFrameName_ = this->declare_parameter<std::string>("head_frame", "head_imu");
+        tfHeadImuFrameName_ = this->declare_parameter<std::string>("head_frame", "head_base");
         tfCameraFrameName_ = this->declare_parameter<std::string>("camera_frame", "camera_optical_frame");
         tfControllerFrameName_ = this->declare_parameter<std::string>("controller_frame", "controller_frame");
 
@@ -80,7 +80,8 @@ class TfSensorPublisherNode : public rclcpp::Node
         publishStaticImuCamera();
 
         // callback for changing imu -> camera extrinsics
-        // callbackHandle_ = this->add_on_set_parameters_callback(std::bind());
+        callbackHandle_ =
+            this->add_on_set_parameters_callback(std::bind(&TfSensorPublisherNode::setParametersCallback, this, _1));
     }
 
   private:
@@ -106,7 +107,7 @@ class TfSensorPublisherNode : public rclcpp::Node
         t.transform.rotation = msg->pose.orientation;
         tfBroadcaster_->sendTransform(t);
 
-        RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 2000, "Published frame %s with child %s",
+        RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 3000, "Published frame %s with child %s",
                              tfCameraFrameName_.c_str(), tfControllerFrameName_.c_str());
     }
 
@@ -118,21 +119,43 @@ class TfSensorPublisherNode : public rclcpp::Node
 
     void imuHatMSgCallback(const sensor_msgs::msg::Imu::SharedPtr msg)
     {
-        tf2::Quaternion q;
-        tf2::fromMsg(msg->orientation, q);
-        q.normalize();
+        const double d2r = M_PI / 180.0;
+
+        // 1) raw IMU -> sensor quaternion
+        tf2::Quaternion qSensor;
+        tf2::fromMsg(msg->orientation, qSensor);
+        qSensor.normalize();
+
+        // 2) MOUNT: sensor -> head axes (big 90° fixes)
+        const double mountRollDeg = 90.0;
+        tf2::Quaternion qMount;
+        qMount.setRPY(mountRollDeg * d2r, 0, 0);
+        qMount.normalize();
+
+        // 3) TRIM: small neutral offsets so head_base ≈ world at neutral
+        const double trimRollDeg = +0.99;
+        const double trimPitchDeg = -4.84;
+        const double trimYawDeg = -3.28;
+        tf2::Quaternion qTrim;
+        qTrim.setRPY(trimRollDeg * d2r, trimPitchDeg * d2r, trimYawDeg * d2r);
+        qTrim.normalize();
+
+        // 4) Compose: world->head = world->sensor * (sensor->head)
+        // (Apply MOUNT first to fix axes, then TRIM for small zeroing.)
+        tf2::Quaternion qHead = qSensor * qMount * qTrim;
+        qHead.normalize();
 
         geometry_msgs::msg::TransformStamped t;
-        t.header.stamp = msg->header.stamp; // use sensor time
+        t.header.stamp = msg->header.stamp;
         t.header.frame_id = tfWorldFrameName_;
-        t.child_frame_id = tfHeadImuFrameName_;
+        t.child_frame_id = tfHeadImuFrameName_; // set this param to "head_base"
         t.transform.translation.x = 0.0;
         t.transform.translation.y = 0.0;
         t.transform.translation.z = 0.0;
-        t.transform.rotation = tf2::toMsg(q);
+        t.transform.rotation = tf2::toMsg(qHead);
         tfBroadcaster_->sendTransform(t);
 
-        RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 2000, "Published frame %s with child %s",
+        RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 3000, "Published frame %s with child %s",
                              tfWorldFrameName_.c_str(), tfHeadImuFrameName_.c_str());
     }
 
