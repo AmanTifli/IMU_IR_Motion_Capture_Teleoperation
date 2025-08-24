@@ -154,17 +154,17 @@ class RpiLedTrackingNode : public rclcpp::Node
             Eigen::Vector3d t_oc(translation.at<double>(0), translation.at<double>(1),
                                  translation.at<double>(2)); // object -> camera
 
-            // image was flipeed so rotate the camera by +pi about Z
-            Eigen::AngleAxisd camFlip(M_PI, Eigen::Vector3d::UnitZ());
-            Eigen::Matrix3d C = camFlip.toRotationMatrix();
-
-            // Apply flip in the camera frame
-            Eigen::Matrix3d R_oc_corr = C * R_oc;
-            Eigen::Vector3d t_oc_corr = C * t_oc;
+            // // image was flipeed so rotate the camera by +pi about Z
+            // Eigen::AngleAxisd camFlip(M_PI, Eigen::Vector3d::UnitZ());
+            // Eigen::Matrix3d C = camFlip.toRotationMatrix();
+            //
+            // // Apply flip in the camera frame
+            // Eigen::Matrix3d R_oc_corr = C * R_oc;
+            // Eigen::Vector3d t_oc_corr = C * t_oc;
 
             // Invert to get camera -> controller (object) for TF
-            Eigen::Matrix3d R_co = R_oc_corr.transpose();
-            Eigen::Vector3d t_co = -R_co * t_oc_corr;
+            Eigen::Matrix3d R_co = R_oc.transpose();
+            Eigen::Vector3d t_co = -R_co * t_oc;
 
             // Convert to quaternion (now camera -> object)
             Eigen::Quaterniond Q_co(R_co);
