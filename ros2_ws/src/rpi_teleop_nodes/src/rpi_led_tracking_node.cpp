@@ -148,6 +148,10 @@ class RpiLedTrackingNode : public rclcpp::Node
             // convert rvec to quaternion
             Eigen::Quaterniond Q = rvecToQuaternion(rotation);
 
+            // Apply 180° rotation about Z to fix the flipped image
+            Eigen::AngleAxisd flipZ(M_PI, Eigen::Vector3d::UnitZ());
+            Eigen::Quaterniond Qcorrected = flipZ * Q;
+
             // header data
             std::string frameId = "camera_optical_frame";
 
@@ -158,10 +162,10 @@ class RpiLedTrackingNode : public rclcpp::Node
             poseMsg.pose.position.x = translation.at<double>(0);
             poseMsg.pose.position.y = translation.at<double>(1);
             poseMsg.pose.position.z = translation.at<double>(2);
-            poseMsg.pose.orientation.x = Q.x();
-            poseMsg.pose.orientation.y = Q.y();
-            poseMsg.pose.orientation.z = Q.z();
-            poseMsg.pose.orientation.w = Q.w();
+            poseMsg.pose.orientation.x = Qcorrected.x();
+            poseMsg.pose.orientation.y = Qcorrected.y();
+            poseMsg.pose.orientation.z = Qcorrected.z();
+            poseMsg.pose.orientation.w = Qcorrected.w();
 
             // construct delta twist message
             geometry_msgs::msg::TwistStamped deltaMsg;
