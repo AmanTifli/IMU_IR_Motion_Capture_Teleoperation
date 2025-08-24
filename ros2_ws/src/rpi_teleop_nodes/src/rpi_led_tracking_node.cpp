@@ -33,7 +33,6 @@ namespace teleop_tracking
 class RpiLedTrackingNode : public rclcpp::Node
 {
   private:
-    rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr deltaPublisher_;
     rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr posePublisher_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprojectionErrorPublisher_;
     image_transport::Publisher debugImagePublisher_;
@@ -85,7 +84,6 @@ class RpiLedTrackingNode : public rclcpp::Node
         RCLCPP_INFO(this->get_logger(), "Using LED tracking algorithm: %s", ledTrackerAlgo.c_str());
 
         // define publishers
-        deltaPublisher_ = this->create_publisher<geometry_msgs::msg::TwistStamped>("/rpi_led/delta_twist", 10);
         posePublisher_ =
             this->create_publisher<geometry_msgs::msg::PoseStamped>("/rpi_led/pose", rclcpp::SensorDataQoS());
         reprojectionErrorPublisher_ = this->create_publisher<std_msgs::msg::Float32>("/rpi_led/reprojection_error", 10);
@@ -142,15 +140,13 @@ class RpiLedTrackingNode : public rclcpp::Node
         {
             const cv::Mat translation = ledMotionEstimator_->getTranslation();
             const cv::Mat rotation = ledMotionEstimator_->getRotation();
-            const cv::Mat translationDelta = ledMotionEstimator_->getTranslationDelta();
-            const cv::Mat rotationDelta = ledMotionEstimator_->getRotationDelta();
 
             // convert rvec to quaternion
             Eigen::Quaterniond Q = rvecToQuaternion(rotation);
 
-            // Apply 180° rotation about Z to fix the flipped image
-            Eigen::AngleAxisd flipZ(M_PI, Eigen::Vector3d::UnitZ());
-            Eigen::Quaterniond Qcorrected = flipZ * Q;
+            // // Apply 180° rotation about Z to fix the flipped image
+            // Eigen::AngleAxisd flipZ(M_PI, Eigen::Vector3d::UnitZ());
+            // Eigen::Quaterniond Qcorrected = flipZ * Q;
 
             // header data
             std::string frameId = "camera_optical_frame";
@@ -167,24 +163,13 @@ class RpiLedTrackingNode : public rclcpp::Node
             poseMsg.pose.orientation.z = Qcorrected.z();
             poseMsg.pose.orientation.w = Qcorrected.w();
 
-            // construct delta twist message
-            geometry_msgs::msg::TwistStamped deltaMsg;
-            deltaMsg.header.stamp = timestamp;
-            deltaMsg.header.frame_id = frameId;
-            deltaMsg.twist.linear.x = translationDelta.at<double>(0);
-            deltaMsg.twist.linear.y = translationDelta.at<double>(1);
-            deltaMsg.twist.linear.z = translationDelta.at<double>(2);
-            deltaMsg.twist.angular.x = rotationDelta.at<double>(0);
-            deltaMsg.twist.angular.y = rotationDelta.at<double>(1);
-            deltaMsg.twist.angular.z = rotationDelta.at<double>(2);
-
             // construct reprojection error message
             std_msgs::msg::Float32 reprErrMsg;
             reprErrMsg.data = static_cast<float>(trackingResult.reprojectionErr); // or any float value
 
             // publish all messages
             posePublisher_->publish(poseMsg);
-            deltaPublisher_->publish(deltaMsg);
+            reprojectionErrorPublisher_->publish(reprErrMsg);
 
             // RCLCPP_DEBUG(this->get_logger(), "Publishing pose estimate with mean reprojection error: %f px",
             //              trackingResult.reprojectionErr);
