@@ -141,12 +141,33 @@ class RpiLedTrackingNode : public rclcpp::Node
             const cv::Mat translation = ledMotionEstimator_->getTranslation();
             const cv::Mat rotation = ledMotionEstimator_->getRotation();
 
-            // convert rvec to quaternion
-            Eigen::Quaterniond Q = rvecToQuaternion(rotation);
+            // // convert rvec to quaternion
+            // Eigen::Quaterniond Q = rvecToQuaternion(rotation);
 
-            // // Apply 180° rotation about Z to fix the flipped image
-            // Eigen::AngleAxisd flipZ(M_PI, Eigen::Vector3d::UnitZ());
-            // Eigen::Quaterniond Qcorrected = flipZ * Q;
+            // NOTE: rvec, tvec from solvePnP (object->camera)
+            // we want to publish camera -> object for tf frames!
+            // convert matrices to Eigen
+            cv::Mat Rcv;
+            cv::Rodrigues(rotation, Rcv);
+            Eigen::Matrix3d R_oc; // object->camera
+            cv::cv2eigen(Rcv, R_oc);
+            Eigen::Vector3d t_oc(translation.at<double>(0), translation.at<double>(1),
+                                 translation.at<double>(2)); // object -> camera
+
+            // image was flipeed so rotate the camera by +pi about Z
+            Eigen::AngleAxisd camFlip(M_PI, Eigen::Vector3d::UnitZ());
+            Eigen::Matrix3d C = camFlip.toRotationMatrix();
+
+            // Apply flip in the camera frame
+            Eigen::Matrix3d R_oc_corr = C * R_oc;
+            Eigen::Vector3d t_oc_corr = C * t_oc;
+
+            // Invert to get camera -> controller (object) for TF
+            Eigen::Matrix3d R_co = R_oc_corr.transpose();
+            Eigen::Vector3d t_co = -R_co * t_oc_corr;
+
+            // Convert to quaternion (now camera -> object)
+            Eigen::Quaterniond Q_co(R_co);
 
             // header data
             std::string frameId = "camera_optical_frame";
@@ -155,13 +176,13 @@ class RpiLedTrackingNode : public rclcpp::Node
             geometry_msgs::msg::PoseStamped poseMsg;
             poseMsg.header.stamp = timestamp;
             poseMsg.header.frame_id = frameId;
-            poseMsg.pose.position.x = translation.at<double>(0);
-            poseMsg.pose.position.y = translation.at<double>(1);
-            poseMsg.pose.position.z = translation.at<double>(2);
-            poseMsg.pose.orientation.x = Qcorrected.x();
-            poseMsg.pose.orientation.y = Qcorrected.y();
-            poseMsg.pose.orientation.z = Qcorrected.z();
-            poseMsg.pose.orientation.w = Qcorrected.w();
+            poseMsg.pose.position.x = t_co.x();
+            poseMsg.pose.position.y = t_co.y();
+            poseMsg.pose.position.z = t_co.z();
+            poseMsg.pose.orientation.x = Q_co.x();
+            poseMsg.pose.orientation.y = Q_co.y();
+            poseMsg.pose.orientation.z = Q_co.z();
+            poseMsg.pose.orientation.w = Q_co.w();
 
             // construct reprojection error message
             std_msgs::msg::Float32 reprErrMsg;
