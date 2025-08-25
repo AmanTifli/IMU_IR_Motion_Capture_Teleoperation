@@ -7,8 +7,10 @@
 #include <rclcpp/rclcpp.hpp>
 #include <tf2/LinearMath/Quaternion.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+#include <tf2_ros/buffer.h>
 #include <tf2_ros/static_transform_broadcaster.h>
 #include <tf2_ros/transform_broadcaster.h>
+#include <tf2_ros/transform_listener.h>
 
 namespace // constants
 {
@@ -43,6 +45,12 @@ class TfSensorPublisherNode : public rclcpp::Node
     std::string tfCameraOpticalFrameName_;
     std::string tfControllerFrameName_;
 
+    // composed transform
+    tf2_ros::Buffer tfBuffer_{this->get_clock()};
+    tf2_ros::TransformListener tfListener_{tfBuffer_};
+    geometry_msgs::msg::TransformStamped head0_; // neutral head (world->head_base)
+    bool haveHead0_{false};
+
     // extrinsics
     double camImuTx_, camImuTy_, camImuTz_, camImuRollDeg_, camImuPitchDeg_, camImuYawDeg_;
     OnSetParametersCallbackHandle::SharedPtr callbackHandle_;
@@ -59,9 +67,9 @@ class TfSensorPublisherNode : public rclcpp::Node
         tfControllerFrameName_ = this->declare_parameter<std::string>("controller_frame", "controller_frame");
 
         // IMU->camera extrinsics
-        camImuTx_ = this->declare_parameter<double>("imu_to_camera.tx", 0.0);
-        camImuTy_ = this->declare_parameter<double>("imu_to_camera.ty", 0.0);
-        camImuTz_ = this->declare_parameter<double>("imu_to_camera.tz", 0.0);
+        camImuTx_ = this->declare_parameter<double>("imu_to_camera.tx", 0.16);
+        camImuTy_ = this->declare_parameter<double>("imu_to_camera.ty", -0.095);
+        camImuTz_ = this->declare_parameter<double>("imu_to_camera.tz", 0.025);
         camImuRollDeg_ = this->declare_parameter<double>("imu_to_camera.roll_deg", 0.0);
         camImuPitchDeg_ = this->declare_parameter<double>("imu_to_camera.pitch_deg", 0.0);
         camImuYawDeg_ = this->declare_parameter<double>("imu_to_camera.yaw_deg", 0.0);
@@ -103,16 +111,40 @@ class TfSensorPublisherNode : public rclcpp::Node
         t.header.frame_id = tfCameraOpticalFrameName_;
         t.child_frame_id = tfControllerFrameName_;
 
-        // poses are in mm and must be scaled to m
-        const double scale = 0.001;
-        t.transform.translation.x = msg->pose.position.x * scale;
-        t.transform.translation.y = msg->pose.position.y * scale;
-        t.transform.translation.z = msg->pose.position.z * scale;
+        t.transform.translation.x = msg->pose.position.x;
+        t.transform.translation.y = msg->pose.position.y;
+        t.transform.translation.z = msg->pose.position.z;
         t.transform.rotation = msg->pose.orientation;
         tfBroadcaster_->sendTransform(t);
 
-        RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 3000, "Published frame %s with child %s",
-                             tfCameraOpticalFrameName_.c_str(), tfControllerFrameName_.c_str());
+        RCLCPP_INFO_ONCE(this->get_logger(), "Published frame %s with child %s", tfCameraOpticalFrameName_.c_str(),
+                         tfControllerFrameName_.c_str());
+
+        trySetHeadNeutral(msg->header.stamp);
+
+        bool canTf = tfBuffer_.canTransform(tfHeadImuFrameName_, tfCameraOpticalFrameName_, tf2::TimePointZero);
+        if (haveHead0_ && canTf)
+        {
+            // head_base -> camera_optical (static chain)
+            auto Th_co = tfBuffer_.lookupTransform(tfHeadImuFrameName_, tfCameraOpticalFrameName_, tf2::TimePointZero);
+
+            // camera_optical -> controller (from LED PoseStamped)
+            geometry_msgs::msg::TransformStamped Tco_ctl;
+            Tco_ctl.header = msg->header;
+            Tco_ctl.header.frame_id = tfCameraOpticalFrameName_;
+            Tco_ctl.child_frame_id = tfControllerFrameName_;
+            Tco_ctl.transform.translation.x = msg->pose.position.x;
+            Tco_ctl.transform.translation.y = msg->pose.position.y;
+            Tco_ctl.transform.translation.z = msg->pose.position.z;
+            Tco_ctl.transform.rotation = msg->pose.orientation;
+
+            // world -> controller_comp = head0 * (head->cam_opt) * (cam_opt->controller)
+            auto Tw_ctl_comp =
+                multiplyTF(multiplyTF(head0_, Th_co, tfWorldFrameName_, tfCameraOpticalFrameName_, msg->header.stamp),
+                           Tco_ctl, tfWorldFrameName_, "controller_comp_frame", msg->header.stamp);
+
+            tfBroadcaster_->sendTransform(Tw_ctl_comp);
+        }
     }
 
     void ledReprojectionErrorMsgCallback(const std_msgs::msg::Float32::SharedPtr msg)
@@ -159,8 +191,13 @@ class TfSensorPublisherNode : public rclcpp::Node
         t.transform.rotation = tf2::toMsg(qHead);
         tfBroadcaster_->sendTransform(t);
 
-        RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 3000, "Published frame %s with child %s",
-                             tfWorldFrameName_.c_str(), tfHeadImuFrameName_.c_str());
+        RCLCPP_INFO_ONCE(this->get_logger(), "Published frame %s with child %s", tfWorldFrameName_.c_str(),
+                         tfHeadImuFrameName_.c_str());
+
+        // double r, p, y;
+        // tf2::Matrix3x3(qHead).getRPY(r, p, y);
+        // RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), 1000, "head_base RPY [deg]  roll=%.2f  pitch=%.2f yaw=%.2f",
+        //                      r * 180.0 / M_PI, p * 180.0 / M_PI, y * 180.0 / M_PI);
     }
 
     void publishStaticImuCamera()
@@ -187,15 +224,60 @@ class TfSensorPublisherNode : public rclcpp::Node
     void publishStaticCameraToOptical()
     {
         // camera_frame -> camera_optical_frame  (REP-103)
+        double roll = -M_PI / 2.0;
+        double pitch = 0.0;
+        double yaw = -M_PI / 2.0;
         tf2::Quaternion qOpt;
-        qOpt.setRPY(-M_PI / 2, 0.0, -M_PI / 2);
+        qOpt.setRPY(roll, pitch, yaw);
 
         geometry_msgs::msg::TransformStamped st2;
-        st2.header.stamp = now();
+        st2.header.stamp = this->now();
         st2.header.frame_id = tfCameraFrameName_;
         st2.child_frame_id = tfCameraOpticalFrameName_;
         st2.transform.rotation = tf2::toMsg(qOpt);
         tfStaticBroadcaster_->sendTransform(st2);
+
+        RCLCPP_INFO(get_logger(), "Published static TF %s -> %s  t=(%.3f,%.3f,%.3f) rpy=(%.1f,%.1f,%.1f)deg",
+                    tfCameraFrameName_.c_str(), tfCameraOpticalFrameName_.c_str(), 0.0, 0.0, 0.0, roll, pitch, yaw);
+    }
+
+    void trySetHeadNeutral(const rclcpp::Time &t)
+    {
+        if (haveHead0_)
+        {
+            return;
+        }
+
+        if (tfBuffer_.canTransform(tfWorldFrameName_, tfHeadImuFrameName_, tf2::TimePointZero))
+        {
+            head0_ = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, tf2::TimePointZero);
+            head0_.header.stamp = t;
+            haveHead0_ = true;
+            RCLCPP_INFO(get_logger(), "Head neutral captured.");
+        }
+        else
+        {
+            RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000, "Waiting for TF %s->%s ...",
+                                 tfWorldFrameName_.c_str(), tfHeadImuFrameName_.c_str());
+            return;
+        }
+    }
+
+    geometry_msgs::msg::TransformStamped multiplyTF(const geometry_msgs::msg::TransformStamped &ab,
+                                                    const geometry_msgs::msg::TransformStamped &bc,
+                                                    const std::string &a_frame, const std::string &c_frame,
+                                                    const rclcpp::Time &stamp)
+    {
+        tf2::Transform Tab, Tbc;
+        tf2::fromMsg(ab.transform, Tab);
+        tf2::fromMsg(bc.transform, Tbc);
+        tf2::Transform Tac = Tab * Tbc;
+        geometry_msgs::msg::TransformStamped out;
+        out.header.stamp = stamp;
+        out.header.frame_id = a_frame;
+        out.child_frame_id = c_frame;
+        out.transform = tf2::toMsg(Tac);
+        return out;
     }
 
     rcl_interfaces::msg::SetParametersResult setParametersCallback(const std::vector<rclcpp::Parameter> &params)
@@ -232,6 +314,12 @@ class TfSensorPublisherNode : public rclcpp::Node
             {
                 camImuYawDeg_ = param.as_double();
                 paramsTouched = true;
+            }
+
+            if (paramsTouched)
+            {
+                RCLCPP_INFO(this->get_logger(), "Updated parameter: %s to %f", param.get_name().c_str(),
+                            param.as_double());
             }
         }
 
