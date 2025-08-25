@@ -158,12 +158,12 @@ class RpiLedTrackingNode : public rclcpp::Node
             Eigen::Matrix3d R_co = R_oc.transpose();
             Eigen::Vector3d t_co = -R_co * t_oc;
 
-            // *** Fix axes: X&Y flipped -> rotate 180° about Z ***
-            Eigen::AngleAxisd flipZ(M_PI, Eigen::Vector3d::UnitZ());
-            Eigen::Matrix3d C = flipZ.toRotationMatrix();
-
-            R_co = C * R_co;
-            t_co = C * t_co;
+            // // *** Fix axes: X&Y flipped -> rotate 180° about Z ***
+            // Eigen::AngleAxisd flipZ(M_PI, Eigen::Vector3d::UnitZ());
+            // Eigen::Matrix3d C = flipZ.toRotationMatrix();
+            //
+            // R_co = C * R_co;
+            // t_co = C * t_co;
 
             // Convert to quaternion (now camera -> object)
             Eigen::Quaterniond Q_co(R_co);
