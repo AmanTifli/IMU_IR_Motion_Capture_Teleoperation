@@ -1,0 +1,178 @@
+#include "tf2_ros/buffer.h"
+#include "tf2_ros/transform_listener.h"
+#include <memory>
+#include <rclcpp/logging.hpp>
+#include <rclcpp/node.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <tf2/LinearMath/Transform.h>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+
+// keyboard input detection
+#include <atomic>
+#include <chrono>
+#include <fcntl.h>      // For fcntl()
+#include <sys/select.h> // For select()
+#include <termios.h>
+#include <thread>
+#include <unistd.h>
+
+namespace // file constants
+{
+static const std::string NODE_NAME = "teleop_control_node";
+}
+
+namespace teleop_tracking
+{
+using TransformStamped = geometry_msgs::msg::TransformStamped;
+
+class TeleopControlNode : public rclcpp::Node
+{
+  private:
+    std::string tfWorldFrame_;
+    std::string tfControllerFrame_;
+    std::shared_ptr<tf2_ros::TransformListener> tfListener{nullptr};
+    std::unique_ptr<tf2_ros::Buffer> tfBuffer_;
+    rclcpp::TimerBase::SharedPtr controllerReadTimer_;
+    std::optional<TransformStamped> lastControllerFrame_;
+
+    // keyboard input detection
+    std::atomic<bool> moveTriggerPressed_{false};
+    std::thread triggerListenerThread_;
+    const char TRIGGER_CHAR = ' ';
+    const double MOVEMENT_SCALE_FACTOR = 0.1;
+
+  public:
+    TeleopControlNode() : Node(NODE_NAME)
+    {
+        // params
+        tfWorldFrame_ = this->declare_parameter<std::string>("world_frame", "operator_world");
+        tfControllerFrame_ = this->declare_parameter<std::string>("controller_frame", "controller_comp_frame");
+
+        // tf2 initialization
+        tfBuffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
+        tfListener = std::make_shared<tf2_ros::TransformListener>(*tfBuffer_);
+
+        // teleop trigger
+        triggerListenerThread_ = std::thread(&TeleopControlNode::keyListener, this);
+
+        // timers
+        controllerReadTimer_ = this->create_wall_timer(std::chrono::milliseconds(33), // ~30 FPS
+                                                       std::bind(&TeleopControlNode::onReadControllerPose, this));
+    }
+
+  private:
+    void keyListener()
+    {
+        struct termios oldt, newt;
+        tcgetattr(STDIN_FILENO, &oldt);
+        newt = oldt;
+        newt.c_lflag &= ~(ICANON | ECHO); // Non-canonical mode, no echo
+        tcsetattr(STDIN_FILENO, TCSANOW, &newt);
+
+        // Set stdin to non-blocking
+        int flags = fcntl(STDIN_FILENO, F_GETFL, 0);
+        fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK);
+
+        while (rclcpp::ok())
+        {
+            fd_set set;
+            struct timeval timeout;
+            FD_ZERO(&set);
+            FD_SET(STDIN_FILENO, &set);
+
+            timeout.tv_sec = 0;
+            timeout.tv_usec = 0;
+
+            int rv = select(STDIN_FILENO + 1, &set, NULL, NULL, &timeout);
+            if (rv > 0)
+            {
+                char c;
+                if (read(STDIN_FILENO, &c, 1) > 0)
+                {
+                    if (c == TRIGGER_CHAR)
+                    {
+                        moveTriggerPressed_ = true;
+                    }
+                }
+            }
+            else
+            {
+                // Nothing pressed – if previously pressed, reset flag
+                moveTriggerPressed_ = false;
+            }
+
+            std::this_thread::sleep_for(std::chrono::milliseconds(10)); // Prevent CPU hogging
+        }
+
+        // Restore terminal
+        tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
+    }
+
+    void onReadControllerPose()
+    {
+        std::optional<TransformStamped> controllerFrame;
+        bool canTf = tfBuffer_->canTransform(tfWorldFrame_, tfControllerFrame_, tf2::TimePointZero);
+
+        if (canTf)
+        {
+            controllerFrame = tfBuffer_->lookupTransform(tfWorldFrame_, tfControllerFrame_, tf2::TimePointZero);
+        }
+
+        if (moveTriggerPressed_)
+        {
+            // TODO move the damn robot!
+            RCLCPP_INFO(this->get_logger(), "MOVING THE DAMN ROBOT!");
+
+            if (controllerFrame && lastControllerFrame_)
+            {
+                auto deltaTf = computeDeltaFromTfMsg(*lastControllerFrame_, *controllerFrame);
+                double deltaX = deltaTf.transform.translation.x;
+                double deltaY = deltaTf.transform.translation.y;
+                double deltaZ = deltaTf.transform.translation.z;
+
+                RCLCPP_INFO(this->get_logger(), "Moving the controler X: %f Y: %f Z: %f", deltaX, deltaY, deltaZ);
+            }
+            else
+            {
+                if (!controllerFrame)
+                    RCLCPP_INFO(this->get_logger(), "Missing current controller frame!");
+                if (!lastControllerFrame_)
+                    RCLCPP_INFO(this->get_logger(), "Missing last controller frame!");
+            }
+        }
+
+        lastControllerFrame_ = controllerFrame;
+    }
+
+    // Compute delta transform between two TransformStamped
+    geometry_msgs::msg::TransformStamped computeDeltaFromTfMsg(const geometry_msgs::msg::TransformStamped &last,
+                                                               const geometry_msgs::msg::TransformStamped &current)
+    {
+        // Convert ROS message to tf2::Transform
+        tf2::Transform tf_last, tf_current;
+        tf2::fromMsg(last.transform, tf_last);
+        tf2::fromMsg(current.transform, tf_current);
+
+        // Compute relative transform: T_delta = T_last^-1 * T_current
+        tf2::Transform tfDelta = tf_last.inverseTimes(tf_current);
+
+        // Convert back to ROS message
+        geometry_msgs::msg::TransformStamped delta_msg;
+        delta_msg.header.stamp = current.header.stamp;
+        delta_msg.header.frame_id = last.header.frame_id; // or pick what makes sense
+        delta_msg.child_frame_id = "controller_delta";    // name for your delta
+
+        delta_msg.transform = tf2::toMsg(tfDelta);
+
+        return delta_msg;
+    }
+};
+} // namespace teleop_tracking
+
+int main(int argc, char **argv)
+{
+    rclcpp::init(argc, argv);
+    rclcpp::spin(std::make_shared<teleop_tracking::TeleopControlNode>());
+    rclcpp::shutdown();
+    return 0;
+}

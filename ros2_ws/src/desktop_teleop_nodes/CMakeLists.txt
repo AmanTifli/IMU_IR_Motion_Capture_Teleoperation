@@ -58,6 +58,17 @@ ament_target_dependencies(
   tf2_geometry_msgs
   ament_index_cpp)
 
+# teleop control nodes
+add_executable(teleop_control_node src/teleop_control_node.cpp)
+target_include_directories(
+  teleop_control_node
+  PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+         $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
+
+target_link_libraries(teleop_control_node)
+ament_target_dependencies(teleop_control_node rclcpp tf2 tf2_ros
+                          tf2_geometry_msgs)
+
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights comment the
@@ -72,6 +83,7 @@ endif()
 
 install(TARGETS led_debug_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS tf_sensor_publisher_node DESTINATION lib/${PROJECT_NAME})
+install(TARGETS teleop_control_node DESTINATION lib/${PROJECT_NAME})
 install(FILES camera_calibration.yaml DESTINATION share/${PROJECT_NAME})
 
 ament_package()
