@@ -1,5 +1,6 @@
 #include "tf2_ros/buffer.h"
 #include "tf2_ros/transform_listener.h"
+#include <geometry_msgs/msg/twist_stamped.hpp>
 #include <memory>
 #include <rclcpp/logging.hpp>
 #include <rclcpp/node.hpp>
@@ -34,12 +35,13 @@ class TeleopControlNode : public rclcpp::Node
     std::unique_ptr<tf2_ros::Buffer> tfBuffer_;
     rclcpp::TimerBase::SharedPtr controllerReadTimer_;
     std::optional<TransformStamped> lastControllerFrame_;
+    rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr twistPublisher_;
 
     // keyboard input detection
     std::atomic<bool> moveTriggerPressed_{false};
     std::thread triggerListenerThread_;
     const char TRIGGER_CHAR = ' ';
-    const double MOVEMENT_SCALE_FACTOR = 0.1;
+    const double MOVEMENT_SCALE_FACTOR = 100.0;
 
   public:
     TeleopControlNode() : Node(NODE_NAME)
@@ -52,12 +54,17 @@ class TeleopControlNode : public rclcpp::Node
         tfBuffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
         tfListener = std::make_shared<tf2_ros::TransformListener>(*tfBuffer_);
 
+        // publishers
+        twistPublisher_ = this->create_publisher<geometry_msgs::msg::TwistStamped>("/servo_node/delta_twist_cmds", 10);
+
         // teleop trigger
         triggerListenerThread_ = std::thread(&TeleopControlNode::keyListener, this);
 
         // timers
         controllerReadTimer_ = this->create_wall_timer(std::chrono::milliseconds(33), // ~30 FPS
                                                        std::bind(&TeleopControlNode::onReadControllerPose, this));
+
+        RCLCPP_INFO(this->get_logger(), "Teleop Control Node initialzied");
     }
 
   private:
@@ -130,7 +137,25 @@ class TeleopControlNode : public rclcpp::Node
                 double deltaY = deltaTf.transform.translation.y;
                 double deltaZ = deltaTf.transform.translation.z;
 
-                RCLCPP_INFO(this->get_logger(), "Moving the controler X: %f Y: %f Z: %f", deltaX, deltaY, deltaZ);
+                RCLCPP_INFO(this->get_logger(), "Moving the robot X: %f Y: %f Z: %f", deltaX, deltaY, deltaZ);
+
+                auto twistMsg = geometry_msgs::msg::TwistStamped();
+                twistMsg.header.stamp = this->get_clock()->now();
+                twistMsg.header.frame_id = "iiwa_base";
+
+                // double moveX = deltaX * MOVEMENT_SCALE_FACTOR;
+                // double moveY = deltaY * MOVEMENT_SCALE_FACTOR;
+                double moveZ = deltaZ * MOVEMENT_SCALE_FACTOR;
+
+                twistMsg.twist.linear.x = moveZ;
+                twistMsg.twist.linear.y = 0.0;
+                twistMsg.twist.linear.z = 0.0;
+
+                twistMsg.twist.angular.x = 0.0;
+                twistMsg.twist.angular.x = 0.0;
+                twistMsg.twist.angular.x = 0.0;
+
+                twistPublisher_->publish(twistMsg);
             }
             else
             {
