@@ -14,6 +14,7 @@ find_package(image_transport REQUIRED)
 find_package(OpenCV REQUIRED)
 find_package(cv_bridge REQUIRED)
 find_package(motion_estimation REQUIRED)
+find_package(moveit_msgs REQUIRED)
 
 # TF deps
 find_package(tf2 REQUIRED)
@@ -67,7 +68,7 @@ target_include_directories(
 
 target_link_libraries(teleop_control_node)
 ament_target_dependencies(teleop_control_node rclcpp tf2 tf2_ros
-                          tf2_geometry_msgs)
+                          tf2_geometry_msgs moveit_msgs)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

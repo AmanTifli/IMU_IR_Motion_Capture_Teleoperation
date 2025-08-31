@@ -2,6 +2,7 @@
 #include "tf2_ros/transform_listener.h"
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <memory>
+#include <moveit_msgs/srv/servo_command_type.hpp>
 #include <rclcpp/logging.hpp>
 #include <rclcpp/node.hpp>
 #include <rclcpp/rclcpp.hpp>
@@ -36,6 +37,7 @@ class TeleopControlNode : public rclcpp::Node
     rclcpp::TimerBase::SharedPtr controllerReadTimer_;
     std::optional<TransformStamped> lastControllerFrame_;
     rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr twistPublisher_;
+    rclcpp::Client<moveit_msgs::srv::ServoCommandType>::SharedPtr client_;
 
     // keyboard input detection
     std::atomic<bool> moveTriggerPressed_{false};
@@ -113,6 +115,31 @@ class TeleopControlNode : public rclcpp::Node
 
         // Restore terminal
         tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
+    }
+
+    void callServoCommandSwitchService()
+    {
+        client_ = this->create_client<moveit_msgs::srv::ServoCommandType>("/servo_node/switch_command_type");
+
+        // Wait for service
+        if (!client_->wait_for_service(std::chrono::seconds(5)))
+        {
+            RCLCPP_ERROR(this->get_logger(), "Service not available!");
+            return;
+        }
+
+        auto request = std::make_shared<moveit_msgs::srv::ServoCommandType::Request>();
+        request->command_type = 1; // 1 = TWIST, 0 = JOINT_JOG
+
+        auto future = client_->async_send_request(
+            request,
+            [this](rclcpp::Client<moveit_msgs::srv::ServoCommandType>::SharedFuture response)
+            {
+                if (response.get()->success)
+                    RCLCPP_INFO(this->get_logger(), "Switched servo command type successfully.");
+                else
+                    RCLCPP_WARN(this->get_logger(), "Failed to switch servo command type.");
+            });
     }
 
     void onReadControllerPose()
