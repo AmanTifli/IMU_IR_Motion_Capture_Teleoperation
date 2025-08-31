@@ -7,6 +7,8 @@ from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_param_builder import ParameterBuilder
 from moveit_configs_utils import MoveItConfigsBuilder
 from launch_ros.substitutions import FindPackageShare
+from launch.event_handlers import OnProcessExit
+from launch.actions import RegisterEventHandler
 
 def generate_launch_description():
     moveit_config = (
@@ -118,12 +120,20 @@ def generate_launch_description():
         parameters=[moveit_config.robot_description],
     )
 
+    # ensure servo node only starts after joint state broadcaster
+    servo_after_jsb = RegisterEventHandler(
+        event_handler=OnProcessExit(
+            target_action=joint_state_broadcaster_spawner,
+            on_exit=[servo_node],
+        )
+    )
+
     return launch.LaunchDescription([
         rviz_node,
         ros2_control_node,
         joint_state_broadcaster_spawner,
         iiwa_arm_controller_spawner,
         robot_state_publisher_node,
-        servo_node,
+        servo_after_jsb,
     ])
 
