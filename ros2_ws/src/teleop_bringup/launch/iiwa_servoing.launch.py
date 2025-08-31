@@ -2,12 +2,9 @@ import os
 import launch
 import launch_ros
 from ament_index_python.packages import get_package_share_directory
-from launch.conditions import IfCondition, UnlessCondition
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_param_builder import ParameterBuilder
 from moveit_configs_utils import MoveItConfigsBuilder
-from launch_ros.substitutions import FindPackageShare
-from launch.event_handlers import OnProcessExit
+from launch.event_handlers import OnProcessExit, OnProcessStart
 from launch.actions import RegisterEventHandler
 
 def generate_launch_description():
@@ -128,12 +125,31 @@ def generate_launch_description():
         )
     )
 
+    tf_sensor_publisher_node = launch_ros.actions.Node(
+        package="desktop_teleop_nodes",
+        executable="tf_sensor_publisher_node",
+        name="tf_sensor_publisher_node",
+        output="screen",
+        parameters=[{
+            "world_frame": "world"   # set to robot's world
+        }],
+    )
+
+    tf_sensors_after_rsb = RegisterEventHandler(
+        event_handler=OnProcessStart(
+            target_action=robot_state_publisher_node,
+            on_start=[tf_sensor_publisher_node],
+        )
+    )
+
+
     return launch.LaunchDescription([
         rviz_node,
         ros2_control_node,
         joint_state_broadcaster_spawner,
         iiwa_arm_controller_spawner,
         robot_state_publisher_node,
+        tf_sensors_after_rsb,
         servo_after_jsb,
     ])
 
