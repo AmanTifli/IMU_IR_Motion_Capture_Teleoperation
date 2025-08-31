@@ -66,6 +66,12 @@ class TfSensorPublisherNode : public rclcpp::Node
             this->declare_parameter<std::string>("camera_optical_frame", "camera_optical_frame");
         tfControllerFrameName_ = this->declare_parameter<std::string>("controller_frame", "controller_frame");
 
+        RCLCPP_INFO(this->get_logger(),
+                    "Frames:\n  world_frame=%s\n  head_frame=%s\n  camera_frame=%s\n  camera_optical_frame=%s\n  "
+                    "controller_frame=%s",
+                    tfWorldFrameName_.c_str(), tfHeadImuFrameName_.c_str(), tfCameraFrameName_.c_str(),
+                    tfCameraOpticalFrameName_.c_str(), tfControllerFrameName_.c_str());
+
         // IMU->camera extrinsics
         camImuTx_ = this->declare_parameter<double>("imu_to_camera.tx", 0.16);
         camImuTy_ = this->declare_parameter<double>("imu_to_camera.ty", -0.095);
@@ -73,6 +79,12 @@ class TfSensorPublisherNode : public rclcpp::Node
         camImuRollDeg_ = this->declare_parameter<double>("imu_to_camera.roll_deg", 0.0);
         camImuPitchDeg_ = this->declare_parameter<double>("imu_to_camera.pitch_deg", 0.0);
         camImuYawDeg_ = this->declare_parameter<double>("imu_to_camera.yaw_deg", 0.0);
+
+        RCLCPP_INFO(this->get_logger(),
+                    "IMU->Camera extrinsics:\n"
+                    "  tx=%.3f, ty=%.3f, tz=%.3f\n"
+                    "  roll=%.2f deg, pitch=%.2f deg, yaw=%.2f deg",
+                    camImuTx_, camImuTy_, camImuTz_, camImuRollDeg_, camImuPitchDeg_, camImuYawDeg_);
 
         // initialize subscribers
         ledPoseSubscriber_ = create_subscription<geometry_msgs::msg::PoseStamped>(
