@@ -50,7 +50,7 @@ class TeleopControlNode : public rclcpp::Node
     {
         // params
         tfWorldFrame_ = this->declare_parameter<std::string>("world_frame", "operator_world");
-        tfControllerFrame_ = this->declare_parameter<std::string>("controller_frame", "controller_comp_frame");
+        tfControllerFrame_ = this->declare_parameter<std::string>("controller_frame", "controller_tool_aligned");
 
         // tf2 initialization
         tfBuffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
