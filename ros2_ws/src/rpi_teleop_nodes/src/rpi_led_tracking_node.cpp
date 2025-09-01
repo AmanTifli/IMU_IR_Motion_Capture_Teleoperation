@@ -23,9 +23,8 @@
 namespace
 {
 static const std::string NODE_NAME = "rpi_led_node";
-static const std::string VIDEO_PIPELINE =
-    "libcamerasrc ! video/x-raw,framerate=30/1,format=RGB,width=1280,height=960 ! "
-    "videoconvert ! video/x-raw,format=BGR ! appsink";
+static const std::string VIDEO_PIPELINE = "libcamerasrc ! video/x-raw,framerate=30/1,format=RGB,width=800,height=600 ! "
+                                          "videoconvert ! video/x-raw,format=BGR ! appsink";
 
 }; // namespace
 
