@@ -23,8 +23,11 @@
 namespace
 {
 static const std::string NODE_NAME = "rpi_led_node";
+// static const std::string VIDEO_PIPELINE =
+//     "libcamerasrc ! video/x-raw,framerate=5892/100,format=RGB,width=640,height=480 ! "
+//     "videoconvert ! video/x-raw,format=BGR ! appsink";
 static const std::string VIDEO_PIPELINE =
-    "libcamerasrc ! video/x-raw,framerate=5892/100,format=RGB,width=640,height=480 ! "
+    "libcamerasrc ! video/x-raw,framerate=4325/100,format=RGB,width=1296,height=972 ! "
     "videoconvert ! video/x-raw,format=BGR ! appsink";
 
 }; // namespace
@@ -100,8 +103,8 @@ class RpiLedTrackingNode : public rclcpp::Node
         }
         RCLCPP_INFO(this->get_logger(), "Video pipeline: %s", VIDEO_PIPELINE.c_str());
 
-        // Timer for updating video stream at ~59 Hz
-        double targetFps = 59.0;
+        // Timer for updating video stream at given Hz
+        double targetFps = 43.25;
         int periodMs = static_cast<int>(1000.0 / targetFps);
         videoUpdateTimer_ = this->create_wall_timer(std::chrono::milliseconds(periodMs),
                                                     std::bind(&RpiLedTrackingNode::onVideoUpdate, this));
