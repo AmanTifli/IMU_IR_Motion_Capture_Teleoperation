@@ -43,7 +43,7 @@ class TeleopControlNode : public rclcpp::Node
     std::atomic<bool> moveTriggerPressed_{false};
     std::thread triggerListenerThread_;
     const char TRIGGER_CHAR = ' ';
-    const double MOVEMENT_SCALE_FACTOR = 100.0;
+    const double MOVEMENT_SCALE_FACTOR = 1000.0;
 
   public:
     TeleopControlNode() : Node(NODE_NAME)
@@ -65,10 +65,12 @@ class TeleopControlNode : public rclcpp::Node
         // timers
         double cameraFps = 59.0;
         int periodMs = static_cast<int>(1000.0 / cameraFps);
-        controllerReadTimer_ = this->create_wall_timer(std::chrono::milliseconds(periodMs), // ~30 FPS
+        controllerReadTimer_ = this->create_wall_timer(std::chrono::milliseconds(periodMs),
                                                        std::bind(&TeleopControlNode::onReadControllerPose, this));
 
         RCLCPP_INFO(this->get_logger(), "Teleop Control Node initialzied");
+
+        callServoCommandSwitchService();
     }
 
   private:
