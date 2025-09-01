@@ -5,7 +5,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch_param_builder import ParameterBuilder
 from moveit_configs_utils import MoveItConfigsBuilder
 from launch.event_handlers import OnProcessExit, OnProcessStart
-from launch.actions import RegisterEventHandler
+from launch.actions import RegisterEventHandler, ExecuteProcess
 
 def generate_launch_description():
     moveit_config = (
@@ -117,10 +117,15 @@ def generate_launch_description():
         parameters=[moveit_config.robot_description],
     )
 
+    wait_for_joint_states = ExecuteProcess(
+        cmd=['ros2', 'topic', 'wait', '/joint_states'],
+        name='wait_for_joint_states',
+    )
+
     # ensure servo node only starts after joint state broadcaster
-    servo_after_jsb = RegisterEventHandler(
+    servo_after_joint_states = RegisterEventHandler(
         event_handler=OnProcessExit(
-            target_action=joint_state_broadcaster_spawner,
+            target_action=wait_for_joint_states,
             on_exit=[servo_node],
         )
     )
@@ -150,6 +155,6 @@ def generate_launch_description():
         iiwa_arm_controller_spawner,
         robot_state_publisher_node,
         tf_sensors_after_rsb,
-        servo_after_jsb,
+        servo_after_joint_states,
     ])
 
