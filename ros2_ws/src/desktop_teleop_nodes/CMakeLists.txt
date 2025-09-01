@@ -15,6 +15,7 @@ find_package(OpenCV REQUIRED)
 find_package(cv_bridge REQUIRED)
 find_package(motion_estimation REQUIRED)
 find_package(moveit_msgs REQUIRED)
+find_package(Eigen3 REQUIRED)
 
 # TF deps
 find_package(tf2 REQUIRED)
@@ -50,6 +51,7 @@ target_link_libraries(tf_sensor_publisher_node)
 
 ament_target_dependencies(
   tf_sensor_publisher_node
+  Eigen3
   rclcpp
   std_msgs
   geometry_msgs
