@@ -43,6 +43,7 @@ class RpiLedTrackingNode : public rclcpp::Node
     cv::VideoCapture video_;
     cv::Mat debugFrame_;
     bool imageDebug_;
+    double reprojectionErrorMaximum_;
 
   public:
     RpiLedTrackingNode() : Node(NODE_NAME)
@@ -50,8 +51,8 @@ class RpiLedTrackingNode : public rclcpp::Node
         // params
         this->declare_parameter<std::string>("led_tracker", "base"); // default is "base"
         std::string ledTrackerAlgo = this->get_parameter("led_tracker").as_string();
-        this->declare_parameter<bool>("image_debug", true);
-        imageDebug_ = this->get_parameter("image_debug").as_bool();
+        imageDebug_ = this->declare_parameter<bool>("image_debug", true);
+        reprojectionErrorMaximum_ = this->declare_parameter<double>("reproj_err_max", 5.0);
 
         LedMotionEstimatorConfig config;
         config.hsvUpperBound = cv::Scalar(180, 48, 255);
@@ -142,47 +143,54 @@ class RpiLedTrackingNode : public rclcpp::Node
         TrackingResult trackingResult = ledMotionEstimator_->update(flippedFrame, imageDebug_);
         if (trackingResult.success)
         {
-            const cv::Mat translation = ledMotionEstimator_->getTranslation();
-            const cv::Mat rotation = ledMotionEstimator_->getRotation();
 
-            // Rotation: use Q_oc (object->camera) directly
-            Eigen::Quaterniond Q_oc = rvecToQuaternion(rotation);
+            if (trackingResult.reprojectionErr > reprojectionErrorMaximum_)
+            {
+                RCLCPP_INFO(this->get_logger(), "Rejected estimation with reprojection err: %f",
+                            trackingResult.reprojectionErr);
+            }
+            else
+            {
+                const cv::Mat translation = ledMotionEstimator_->getTranslation();
+                const cv::Mat rotation = ledMotionEstimator_->getRotation();
 
-            // Translation: t_oc as position in camera frame (convert to meters)
-            Eigen::Vector3d t_oc(translation.at<double>(0), translation.at<double>(1), translation.at<double>(2));
-            const double mm2m = 0.001;
-            Eigen::Vector3d t_oc_m = t_oc * mm2m;
+                // Rotation: use Q_oc (object->camera) directly
+                Eigen::Quaterniond Q_oc = rvecToQuaternion(rotation);
 
-            // header data
-            std::string frameId = "camera_optical_frame";
+                // Translation: t_oc as position in camera frame (convert to meters)
+                Eigen::Vector3d t_oc(translation.at<double>(0), translation.at<double>(1), translation.at<double>(2));
+                const double mm2m = 0.001;
+                Eigen::Vector3d t_oc_m = t_oc * mm2m;
 
-            // construct pose message
-            geometry_msgs::msg::PoseStamped poseMsg;
-            poseMsg.header.stamp = timestamp;
-            poseMsg.header.frame_id = "camera_optical_frame";
+                // header data
+                std::string frameId = "camera_optical_frame";
 
-            poseMsg.pose.position.x = t_oc_m.x();
-            poseMsg.pose.position.y = t_oc_m.y();
-            poseMsg.pose.position.z = t_oc_m.z();
+                // construct pose message
+                geometry_msgs::msg::PoseStamped poseMsg;
+                poseMsg.header.stamp = timestamp;
+                poseMsg.header.frame_id = "camera_optical_frame";
 
-            poseMsg.pose.orientation.x = Q_oc.x();
-            poseMsg.pose.orientation.y = Q_oc.y();
-            poseMsg.pose.orientation.z = Q_oc.z();
-            poseMsg.pose.orientation.w = Q_oc.w();
+                poseMsg.pose.position.x = t_oc_m.x();
+                poseMsg.pose.position.y = t_oc_m.y();
+                poseMsg.pose.position.z = t_oc_m.z();
 
-            // construct reprojection error message
-            std_msgs::msg::Float32 reprErrMsg;
-            reprErrMsg.data = static_cast<float>(trackingResult.reprojectionErr); // or any float value
+                poseMsg.pose.orientation.x = Q_oc.x();
+                poseMsg.pose.orientation.y = Q_oc.y();
+                poseMsg.pose.orientation.z = Q_oc.z();
+                poseMsg.pose.orientation.w = Q_oc.w();
 
-            // publish all messages
-            posePublisher_->publish(poseMsg);
-            reprojectionErrorPublisher_->publish(reprErrMsg);
+                // construct reprojection error message
+                std_msgs::msg::Float32 reprErrMsg;
+                reprErrMsg.data = static_cast<float>(trackingResult.reprojectionErr); // or any float value
 
-            // RCLCPP_DEBUG(this->get_logger(), "Publishing pose estimate with mean reprojection error: %f px",
-            //              trackingResult.reprojectionErr);
-            RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
-                                 "Publishing pose estimate with mean reprojection error: %f px",
-                                 trackingResult.reprojectionErr);
+                // publish all messages
+                posePublisher_->publish(poseMsg);
+                reprojectionErrorPublisher_->publish(reprErrMsg);
+
+                RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
+                                     "Publishing pose estimate with mean reprojection error: %f px",
+                                     trackingResult.reprojectionErr);
+            }
         }
         else if (!trackingResult.success)
         {
