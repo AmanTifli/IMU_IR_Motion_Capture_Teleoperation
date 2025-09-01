@@ -196,9 +196,12 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
 
                 if (detectionForLed0Idx != static_cast<size_t>(-1))
                 {
-                    cv::line(videoFrame, detections[0], axesProjection[0], cv::Scalar(0, 0, 255), 2); // X
-                    cv::line(videoFrame, detections[0], axesProjection[1], cv::Scalar(0, 255, 0), 2); // Y
-                    cv::line(videoFrame, detections[0], axesProjection[2], cv::Scalar(255, 0, 0), 2); // Z
+                    cv::line(videoFrame, detections[detectionForLed0Idx], axesProjection[0], cv::Scalar(0, 0, 255),
+                             2); // X
+                    cv::line(videoFrame, detections[detectionForLed0Idx], axesProjection[1], cv::Scalar(0, 255, 0),
+                             2); // Y
+                    cv::line(videoFrame, detections[detectionForLed0Idx], axesProjection[2], cv::Scalar(255, 0, 0),
+                             2); // Z
                 }
             }
         }
