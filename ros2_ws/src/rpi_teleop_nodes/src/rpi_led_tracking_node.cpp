@@ -187,9 +187,11 @@ class RpiLedTrackingNode : public rclcpp::Node
                 posePublisher_->publish(poseMsg);
                 reprojectionErrorPublisher_->publish(reprErrMsg);
 
-                RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
-                                     "Publishing pose estimate with mean reprojection error: %f px",
-                                     trackingResult.reprojectionErr);
+                RCLCPP_INFO(this->get_logger(), "Publishing pose estimate with mean reprojection error: %f px",
+                            trackingResult.reprojectionErr);
+                // RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
+                //                      "Publishing pose estimate with mean reprojection error: %f px",
+                //                      trackingResult.reprojectionErr);
             }
         }
         else if (!trackingResult.success)
