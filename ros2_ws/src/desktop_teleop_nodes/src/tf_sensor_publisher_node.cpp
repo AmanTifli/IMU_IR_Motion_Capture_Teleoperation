@@ -169,6 +169,27 @@ class TfSensorPublisherNode : public rclcpp::Node
                            Tco_ctl, tfWorldFrameName_, "controller_comp_frame", msg->header.stamp);
 
             tfBroadcaster_->sendTransform(Tw_ctl_comp);
+
+            // 🔹 Apply fixed +90° rotation about Z to align with tool0 axes
+            tf2::Quaternion q_rot;
+            q_rot.setRPY(0, 0, -M_PI / 2.0); // 90 degrees about Z
+            q_rot.normalize();
+
+            TransformStamped Tw_ctl_aligned;
+            Tw_ctl_aligned.header.stamp = msg->header.stamp;
+            Tw_ctl_aligned.header.frame_id = tfWorldFrameName_;
+            Tw_ctl_aligned.child_frame_id = "controller_tool_aligned";
+
+            // Compose: world->controller_tool_aligned = (world->controller_comp) * (controller_comp->aligned)
+            tf2::Transform T_comp, T_rot;
+            tf2::fromMsg(Tw_ctl_comp.transform, T_comp);
+            T_rot.setIdentity();
+            T_rot.setRotation(q_rot);
+
+            tf2::Transform T_aligned = T_comp * T_rot;
+            Tw_ctl_aligned.transform = tf2::toMsg(T_aligned);
+
+            tfBroadcaster_->sendTransform(Tw_ctl_aligned);
         }
     }
 
