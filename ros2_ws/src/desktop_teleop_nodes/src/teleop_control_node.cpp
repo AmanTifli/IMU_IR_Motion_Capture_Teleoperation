@@ -63,7 +63,9 @@ class TeleopControlNode : public rclcpp::Node
         triggerListenerThread_ = std::thread(&TeleopControlNode::keyListener, this);
 
         // timers
-        controllerReadTimer_ = this->create_wall_timer(std::chrono::milliseconds(33), // ~30 FPS
+        double cameraFps = 59.0;
+        int periodMs = static_cast<int>(1000.0 / cameraFps);
+        controllerReadTimer_ = this->create_wall_timer(std::chrono::milliseconds(periodMs), // ~30 FPS
                                                        std::bind(&TeleopControlNode::onReadControllerPose, this));
 
         RCLCPP_INFO(this->get_logger(), "Teleop Control Node initialzied");
@@ -168,15 +170,15 @@ class TeleopControlNode : public rclcpp::Node
 
                 auto twistMsg = geometry_msgs::msg::TwistStamped();
                 twistMsg.header.stamp = this->get_clock()->now();
-                twistMsg.header.frame_id = "iiwa_base";
+                twistMsg.header.frame_id = "tool0";
 
                 // double moveX = deltaX * MOVEMENT_SCALE_FACTOR;
                 // double moveY = deltaY * MOVEMENT_SCALE_FACTOR;
                 double moveZ = deltaZ * MOVEMENT_SCALE_FACTOR;
 
-                twistMsg.twist.linear.x = moveZ;
+                twistMsg.twist.linear.x = 0.0;
                 twistMsg.twist.linear.y = 0.0;
-                twistMsg.twist.linear.z = 0.0;
+                twistMsg.twist.linear.z = moveZ;
 
                 twistMsg.twist.angular.x = 0.0;
                 twistMsg.twist.angular.x = 0.0;
