@@ -174,12 +174,12 @@ class TeleopControlNode : public rclcpp::Node
                 twistMsg.header.stamp = this->get_clock()->now();
                 twistMsg.header.frame_id = "tool0";
 
-                // double moveX = deltaX * MOVEMENT_SCALE_FACTOR;
-                // double moveY = deltaY * MOVEMENT_SCALE_FACTOR;
+                double moveX = deltaX * MOVEMENT_SCALE_FACTOR;
+                double moveY = deltaY * MOVEMENT_SCALE_FACTOR;
                 double moveZ = deltaZ * MOVEMENT_SCALE_FACTOR;
 
-                twistMsg.twist.linear.x = 0.0;
-                twistMsg.twist.linear.y = 0.0;
+                twistMsg.twist.linear.x = moveX;
+                twistMsg.twist.linear.y = moveY;
                 twistMsg.twist.linear.z = moveZ;
 
                 twistMsg.twist.angular.x = 0.0;
