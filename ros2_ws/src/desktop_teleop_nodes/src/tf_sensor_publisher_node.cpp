@@ -199,7 +199,7 @@ class TfSensorPublisherNode : public rclcpp::Node
 
         if (lastSmoothedControllerPose_ != nullptr)
         {
-            // --- smooth position ---
+            // smooth position
             smoothedPose.pose.position.x = emaAlpha_ * controllerPose->pose.position.x +
                                            (1.0 - emaAlpha_) * lastSmoothedControllerPose_->pose.position.x;
             smoothedPose.pose.position.y = emaAlpha_ * controllerPose->pose.position.y +
@@ -207,7 +207,7 @@ class TfSensorPublisherNode : public rclcpp::Node
             smoothedPose.pose.position.z = emaAlpha_ * controllerPose->pose.position.z +
                                            (1.0 - emaAlpha_) * lastSmoothedControllerPose_->pose.position.z;
 
-            // --- smooth orientation with SLERP ---
+            // smooth orientation with SLERP
             Eigen::Quaterniond qCurr(controllerPose->pose.orientation.w, controllerPose->pose.orientation.x,
                                      controllerPose->pose.orientation.y, controllerPose->pose.orientation.z);
 
