@@ -16,19 +16,17 @@
 #include <motion_estimation/led_motion_estimator_interface.hpp>
 #include <opencv2/core/eigen.hpp>
 #include <opencv2/videoio.hpp>
+#include <rclcpp/executors.hpp>
 #include <rclcpp/logging.hpp>
 #include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <rclcpp/utilities.hpp>
 
 namespace
 {
 static const std::string NODE_NAME = "rpi_led_node";
 // static const std::string VIDEO_PIPELINE =
-//     "libcamerasrc ! video/x-raw,framerate=5892/100,format=RGB,width=640,height=480 ! "
-//     "videoconvert ! video/x-raw,format=BGR ! appsink";
-// static const std::string VIDEO_PIPELINE =
-//     "libcamerasrc ! video/x-raw,framerate=43/1,format=RGB,width=1280,height=960 ! "
-//     "videoconvert ! video/x-raw,format=BGR ! appsink";
+//     "libcamerasrc ! video/x-raw,format=BGR,width=640,height=480,framerate=5892/100 ! appsink";
 static const std::string VIDEO_PIPELINE =
     "libcamerasrc ! video/x-raw,format=BGR,width=1280,height=960,framerate=43/1 ! appsink";
 
@@ -107,11 +105,11 @@ class RpiLedTrackingNode : public rclcpp::Node
         }
         RCLCPP_INFO(this->get_logger(), "Video pipeline: %s", VIDEO_PIPELINE.c_str());
 
-        // Timer for updating video stream at given Hz
-        double targetFps = 43.0;
-        int periodMs = static_cast<int>(1000.0 / targetFps);
-        videoUpdateTimer_ = this->create_wall_timer(std::chrono::milliseconds(periodMs),
-                                                    std::bind(&RpiLedTrackingNode::onVideoUpdate, this));
+        // // Timer for updating video stream at given Hz
+        // double targetFps = 43.0;
+        // int periodMs = static_cast<int>(1000.0 / targetFps);
+        // videoUpdateTimer_ = this->create_wall_timer(std::chrono::milliseconds(periodMs),
+        //                                             std::bind(&RpiLedTrackingNode::onVideoUpdate, this));
 
         RCLCPP_INFO(this->get_logger(), "Waiting for first video frame...");
     }
@@ -130,8 +128,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         }
     }
 
-  private:
-    void onVideoUpdate()
+    void runTracking()
     {
         auto frameStart = this->now();
 
@@ -248,6 +245,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         }
     }
 
+  private:
     void publishDebugImage()
     {
         // Convert cv::Mat to ROS image message
@@ -277,7 +275,13 @@ int main(int argc, char **argv)
     rclcpp::init(argc, argv);
     auto node = std::make_shared<teleop_tracking::RpiLedTrackingNode>();
     node->initialize();
-    rclcpp::spin(node);
+
+    while (rclcpp::ok())
+    {
+        node->runTracking();
+        rclcpp::spin_some(node);
+    }
+
     rclcpp::shutdown();
     return 0;
 }
