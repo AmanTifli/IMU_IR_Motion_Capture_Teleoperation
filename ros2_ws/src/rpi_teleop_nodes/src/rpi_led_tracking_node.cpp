@@ -47,6 +47,8 @@ class RpiLedTrackingNode : public rclcpp::Node
     cv::Mat debugFrame_;
     bool imageDebug_;
     double reprojectionErrorMaximum_;
+    long frameCount_ = 0;
+    rclcpp::Time lastFpsTime_;
 
   public:
     RpiLedTrackingNode() : Node(NODE_NAME)
@@ -129,6 +131,8 @@ class RpiLedTrackingNode : public rclcpp::Node
   private:
     void onVideoUpdate()
     {
+        auto frameStart = this->now();
+
         cv::Mat frame;
         if (!video_.read(frame))
         {
@@ -139,11 +143,13 @@ class RpiLedTrackingNode : public rclcpp::Node
         // flip the frame since camera is mounted upside down
         cv::Mat flippedFrame;
         cv::flip(frame, flippedFrame, -1); // Flip both vertically and horizontally (180° rotation)
+        auto afterRead = this->now();
 
         // immediately get timestamp after video read
         auto timestamp = this->now();
 
         TrackingResult trackingResult = ledMotionEstimator_->update(flippedFrame, imageDebug_);
+        auto afterTracking = this->now();
         if (trackingResult.success)
         {
 
@@ -214,6 +220,25 @@ class RpiLedTrackingNode : public rclcpp::Node
                 RCLCPP_WARN_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
                                      "Debug is enabled but no debug video frame!");
             }
+        }
+
+        // === Profiling output ===
+        double readMs = (afterRead - frameStart).seconds() * 1000.0;
+        double trackingMs = (afterTracking - afterRead).seconds() * 1000.0;
+        double totalMs = (afterTracking - frameStart).seconds() * 1000.0;
+
+        RCLCPP_DEBUG(this->get_logger(), "Timing: read=%.2f ms, tracking=%.2f ms, total=%.2f ms", readMs, trackingMs,
+                     totalMs);
+
+        // === FPS counter ===
+        frameCount_++;
+        auto now = this->now();
+        if ((now - lastFpsTime_).seconds() >= 1.0)
+        {
+            double fps = frameCount_ / (now - lastFpsTime_).seconds();
+            RCLCPP_INFO(this->get_logger(), "Effective FPS: %.2f (frame time avg %.2f ms)", fps, 1000.0 / fps);
+            frameCount_ = 0;
+            lastFpsTime_ = now;
         }
     }
 
