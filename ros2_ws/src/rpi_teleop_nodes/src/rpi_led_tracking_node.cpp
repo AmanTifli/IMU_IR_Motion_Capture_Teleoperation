@@ -227,8 +227,8 @@ class RpiLedTrackingNode : public rclcpp::Node
         double trackingMs = (afterTracking - afterRead).seconds() * 1000.0;
         double totalMs = (afterTracking - frameStart).seconds() * 1000.0;
 
-        RCLCPP_DEBUG(this->get_logger(), "Timing: read=%.2f ms, tracking=%.2f ms, total=%.2f ms", readMs, trackingMs,
-                     totalMs);
+        RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
+                             "Timing: read=%.2f ms, tracking=%.2f ms, total=%.2f ms", readMs, trackingMs, totalMs);
 
         // === FPS counter ===
         frameCount_++;
