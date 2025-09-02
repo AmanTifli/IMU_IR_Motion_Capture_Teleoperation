@@ -233,6 +233,10 @@ class RpiLedTrackingNode : public rclcpp::Node
         // === FPS counter ===
         frameCount_++;
         auto now = this->now();
+        if (lastFpsTime_.nanoseconds() == 0)
+        {
+            lastFpsTime_ = now; // initialize first time
+        }
         if ((now - lastFpsTime_).seconds() >= 1.0)
         {
             double fps = frameCount_ / (now - lastFpsTime_).seconds();
