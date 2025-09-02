@@ -3,6 +3,7 @@
 #include "sensor_msgs/msg/imu.hpp"
 #include "std_msgs/msg/float32.hpp"
 #include <Eigen/Geometry>
+#include <memory>
 #include <optional>
 #include <rclcpp/logging.hpp>
 #include <rclcpp/qos.hpp>
@@ -59,9 +60,11 @@ class TfSensorPublisherNode : public rclcpp::Node
     double camImuTx_, camImuTy_, camImuTz_, camImuRollDeg_, camImuPitchDeg_, camImuYawDeg_;
     OnSetParametersCallbackHandle::SharedPtr callbackHandle_;
 
-    // EMA filter
-    PoseStamped::SharedPtr lastSmoothedControllerPose_ = nullptr;
+    // EMA filter and velocity predictions
+    PoseStamped::SharedPtr lastSmoothedPose_ = nullptr;
+    PoseStamped::SharedPtr lastPredictedPose_ = nullptr;
     double emaAlpha_;
+    double cameraFps_;
 
   public:
     TfSensorPublisherNode() : rclcpp::Node(NODE_NAME)
@@ -88,8 +91,9 @@ class TfSensorPublisherNode : public rclcpp::Node
         camImuPitchDeg_ = this->declare_parameter<double>("imu_to_camera.pitch_deg", 0.0);
         camImuYawDeg_ = this->declare_parameter<double>("imu_to_camera.yaw_deg", 0.0);
 
-        // EMA filter
+        // EMA filter and velocity predictions
         emaAlpha_ = this->declare_parameter<double>("ema_alpha", 0.2);
+        cameraFps_ = this->declare_parameter<double>("cam_fps", 43.0);
 
         RCLCPP_INFO(this->get_logger(),
                     "IMU->Camera extrinsics:\n"
@@ -129,23 +133,23 @@ class TfSensorPublisherNode : public rclcpp::Node
                                  msg->header.frame_id.c_str(), tfCameraOpticalFrameName_.c_str());
         }
 
-        PoseStamped smoothedPose = emaFilterControllerPose(msg);
+        PoseStamped predictedPose = filterAndPredictControllerPose(msg);
 
         TransformStamped t;
-        t.header.stamp = smoothedPose.header.stamp;
+        t.header.stamp = predictedPose.header.stamp;
         t.header.frame_id = tfCameraOpticalFrameName_;
         t.child_frame_id = tfControllerFrameName_;
 
-        t.transform.translation.x = smoothedPose.pose.position.x;
-        t.transform.translation.y = smoothedPose.pose.position.y;
-        t.transform.translation.z = smoothedPose.pose.position.z;
-        t.transform.rotation = smoothedPose.pose.orientation;
+        t.transform.translation.x = predictedPose.pose.position.x;
+        t.transform.translation.y = predictedPose.pose.position.y;
+        t.transform.translation.z = predictedPose.pose.position.z;
+        t.transform.rotation = predictedPose.pose.orientation;
         tfBroadcaster_->sendTransform(t);
 
         RCLCPP_INFO_ONCE(this->get_logger(), "Published frame %s with child %s", tfCameraOpticalFrameName_.c_str(),
                          tfControllerFrameName_.c_str());
 
-        trySetHeadNeutral(smoothedPose.header.stamp);
+        trySetHeadNeutral(predictedPose.header.stamp);
 
         bool canTf = tfBuffer_.canTransform(tfHeadImuFrameName_, tfCameraOpticalFrameName_, tf2::TimePointZero);
         if (haveHead0_ && canTf)
@@ -155,13 +159,13 @@ class TfSensorPublisherNode : public rclcpp::Node
 
             // camera_optical -> controller (from LED PoseStamped)
             TransformStamped Tco_ctl;
-            Tco_ctl.header = smoothedPose.header;
+            Tco_ctl.header = predictedPose.header;
             Tco_ctl.header.frame_id = tfCameraOpticalFrameName_;
             Tco_ctl.child_frame_id = tfControllerFrameName_;
-            Tco_ctl.transform.translation.x = smoothedPose.pose.position.x;
-            Tco_ctl.transform.translation.y = smoothedPose.pose.position.y;
-            Tco_ctl.transform.translation.z = smoothedPose.pose.position.z;
-            Tco_ctl.transform.rotation = smoothedPose.pose.orientation;
+            Tco_ctl.transform.translation.x = predictedPose.pose.position.x;
+            Tco_ctl.transform.translation.y = predictedPose.pose.position.y;
+            Tco_ctl.transform.translation.z = predictedPose.pose.position.z;
+            Tco_ctl.transform.rotation = predictedPose.pose.orientation;
 
             // world -> controller_comp = head0 * (head->cam_opt) * (cam_opt->controller)
             auto Tw_ctl_comp =
@@ -170,7 +174,7 @@ class TfSensorPublisherNode : public rclcpp::Node
 
             tfBroadcaster_->sendTransform(Tw_ctl_comp);
 
-            // 🔹 Apply fixed +90° rotation about Z to align with tool0 axes
+            // Apply fixed +90° rotation about Z to align with tool0 axes
             tf2::Quaternion q_rot;
             q_rot.setRPY(0, 0, -M_PI / 2.0); // 90 degrees about Z
             q_rot.normalize();
@@ -193,27 +197,26 @@ class TfSensorPublisherNode : public rclcpp::Node
         }
     }
 
-    PoseStamped emaFilterControllerPose(const PoseStamped::SharedPtr controllerPose)
+    PoseStamped filterAndPredictControllerPose(const PoseStamped::SharedPtr controllerPose)
     {
         PoseStamped smoothedPose = *controllerPose;
 
-        if (lastSmoothedControllerPose_ != nullptr)
+        if (lastSmoothedPose_)
         {
             // smooth position
-            smoothedPose.pose.position.x = emaAlpha_ * controllerPose->pose.position.x +
-                                           (1.0 - emaAlpha_) * lastSmoothedControllerPose_->pose.position.x;
-            smoothedPose.pose.position.y = emaAlpha_ * controllerPose->pose.position.y +
-                                           (1.0 - emaAlpha_) * lastSmoothedControllerPose_->pose.position.y;
-            smoothedPose.pose.position.z = emaAlpha_ * controllerPose->pose.position.z +
-                                           (1.0 - emaAlpha_) * lastSmoothedControllerPose_->pose.position.z;
+            smoothedPose.pose.position.x =
+                emaAlpha_ * controllerPose->pose.position.x + (1.0 - emaAlpha_) * lastSmoothedPose_->pose.position.x;
+            smoothedPose.pose.position.y =
+                emaAlpha_ * controllerPose->pose.position.y + (1.0 - emaAlpha_) * lastSmoothedPose_->pose.position.y;
+            smoothedPose.pose.position.z =
+                emaAlpha_ * controllerPose->pose.position.z + (1.0 - emaAlpha_) * lastSmoothedPose_->pose.position.z;
 
             // smooth orientation with SLERP
             Eigen::Quaterniond qCurr(controllerPose->pose.orientation.w, controllerPose->pose.orientation.x,
                                      controllerPose->pose.orientation.y, controllerPose->pose.orientation.z);
 
-            Eigen::Quaterniond qLast(
-                lastSmoothedControllerPose_->pose.orientation.w, lastSmoothedControllerPose_->pose.orientation.x,
-                lastSmoothedControllerPose_->pose.orientation.y, lastSmoothedControllerPose_->pose.orientation.z);
+            Eigen::Quaterniond qLast(lastSmoothedPose_->pose.orientation.w, lastSmoothedPose_->pose.orientation.x,
+                                     lastSmoothedPose_->pose.orientation.y, lastSmoothedPose_->pose.orientation.z);
 
             Eigen::Quaterniond qSmooth = qLast.slerp(emaAlpha_, qCurr);
 
@@ -223,8 +226,59 @@ class TfSensorPublisherNode : public rclcpp::Node
             smoothedPose.pose.orientation.z = qSmooth.z();
         }
 
-        lastSmoothedControllerPose_ = std::make_shared<PoseStamped>(smoothedPose);
-        return smoothedPose;
+        PoseStamped predictedPose = smoothedPose;
+
+        if (lastSmoothedPose_)
+        {
+            double horizon = 1.0 / cameraFps_; // predict half a frame ahead (tuneable)
+            predictedPose = predictPose(smoothedPose, *lastSmoothedPose_, horizon);
+        }
+
+        // update buffer
+        lastSmoothedPose_ = std::make_shared<PoseStamped>(smoothedPose);
+
+        return predictedPose;
+    }
+
+    PoseStamped predictPose(const PoseStamped &curr, const PoseStamped &prev, double horizon)
+    {
+        PoseStamped pred = curr;
+        rclcpp::Time t_curr(curr.header.stamp);
+        rclcpp::Time t_prev(prev.header.stamp);
+        double dt = (t_curr - t_prev).seconds();
+
+        if (dt <= 0.0)
+        {
+            RCLCPP_WARN(this->get_logger(), "Pose prediction: Previous and current timestamps are the same!");
+            return curr;
+        }
+
+        // Translation prediction
+        Eigen::Vector3d p_curr(curr.pose.position.x, curr.pose.position.y, curr.pose.position.z);
+        Eigen::Vector3d p_prev(prev.pose.position.x, prev.pose.position.y, prev.pose.position.z);
+        Eigen::Vector3d v = (p_curr - p_prev) / dt;
+        Eigen::Vector3d p_pred = p_curr + v * horizon;
+
+        pred.pose.position.x = p_pred.x();
+        pred.pose.position.y = p_pred.y();
+        pred.pose.position.z = p_pred.z();
+
+        // Orientation prediction
+        Eigen::Quaterniond q_curr(curr.pose.orientation.w, curr.pose.orientation.x, curr.pose.orientation.y,
+                                  curr.pose.orientation.z);
+        Eigen::Quaterniond q_prev(prev.pose.orientation.w, prev.pose.orientation.x, prev.pose.orientation.y,
+                                  prev.pose.orientation.z);
+
+        Eigen::Quaterniond delta = q_prev.inverse() * q_curr;
+        Eigen::Quaterniond q_pred = q_curr * delta;
+
+        pred.pose.orientation.w = q_pred.w();
+        pred.pose.orientation.x = q_pred.x();
+        pred.pose.orientation.y = q_pred.y();
+        pred.pose.orientation.z = q_pred.z();
+
+        pred.header.stamp = curr.header.stamp + rclcpp::Duration::from_seconds(horizon);
+        return pred;
     }
 
     void ledReprojectionErrorMsgCallback(const std_msgs::msg::Float32::SharedPtr msg)
