@@ -26,9 +26,11 @@ static const std::string NODE_NAME = "rpi_led_node";
 // static const std::string VIDEO_PIPELINE =
 //     "libcamerasrc ! video/x-raw,framerate=5892/100,format=RGB,width=640,height=480 ! "
 //     "videoconvert ! video/x-raw,format=BGR ! appsink";
+// static const std::string VIDEO_PIPELINE =
+//     "libcamerasrc ! video/x-raw,framerate=43/1,format=RGB,width=1280,height=960 ! "
+//     "videoconvert ! video/x-raw,format=BGR ! appsink";
 static const std::string VIDEO_PIPELINE =
-    "libcamerasrc ! video/x-raw,framerate=43/1,format=RGB,width=1280,height=960 ! "
-    "videoconvert ! video/x-raw,format=BGR ! appsink";
+    "libcamerasrc ! video/x-raw,format=BGR,width=1280,height=960,framerate=43/1 ! appsink";
 
 }; // namespace
 
