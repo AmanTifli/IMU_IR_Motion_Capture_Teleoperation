@@ -63,7 +63,7 @@ class TeleopControlNode : public rclcpp::Node
         triggerListenerThread_ = std::thread(&TeleopControlNode::keyListener, this);
 
         // timers
-        double cameraFps = 43.25;
+        double cameraFps = 60.0;
         int periodMs = static_cast<int>(1000.0 / cameraFps);
         controllerReadTimer_ = this->create_wall_timer(std::chrono::milliseconds(periodMs),
                                                        std::bind(&TeleopControlNode::onReadControllerPose, this));
