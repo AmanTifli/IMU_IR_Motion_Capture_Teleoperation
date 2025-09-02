@@ -158,9 +158,6 @@ class TeleopControlNode : public rclcpp::Node
 
         if (moveTriggerPressed_)
         {
-            // TODO move the damn robot!
-            RCLCPP_INFO(this->get_logger(), "MOVING THE DAMN ROBOT!");
-
             if (controllerFrame && lastControllerFrame_)
             {
                 auto deltaTf = computeDeltaFromTfMsg(*lastControllerFrame_, *controllerFrame);
