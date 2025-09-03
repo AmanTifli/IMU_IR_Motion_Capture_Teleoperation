@@ -110,9 +110,10 @@ class TfSensorPublisherNode : public rclcpp::Node
         imuMessageSubscriber_ = create_subscription<sensor_msgs::msg::Imu>(
             RPI_HAT_IMU_TOPIC, rclcpp::SensorDataQoS(), std::bind(&TfSensorPublisherNode::imuHatMSgCallback, this, _1));
 
-        // init tf broadcasters
+        // tf initialization
         tfStaticBroadcaster_ = std::make_shared<tf2_ros::StaticTransformBroadcaster>(this);
         tfBroadcaster_ = std::make_shared<tf2_ros::TransformBroadcaster>(this);
+        tfBuffer_.setUsingDedicatedThread(true); // TF listens on its own thread
 
         // send static frames
         publishStaticImuCamera();
@@ -133,44 +134,94 @@ class TfSensorPublisherNode : public rclcpp::Node
                                  msg->header.frame_id.c_str(), tfCameraOpticalFrameName_.c_str());
         }
 
-        PoseStamped predictedPose = filterAndPredictControllerPose(msg);
+        PoseStamped teleopPose = filterAndPredictControllerPose(msg);
+        const rclcpp::Time timeStamp = teleopPose.header.stamp;
 
         TransformStamped t;
-        t.header.stamp = predictedPose.header.stamp;
+        t.header.stamp = timeStamp;
         t.header.frame_id = tfCameraOpticalFrameName_;
         t.child_frame_id = tfControllerFrameName_;
 
-        t.transform.translation.x = predictedPose.pose.position.x;
-        t.transform.translation.y = predictedPose.pose.position.y;
-        t.transform.translation.z = predictedPose.pose.position.z;
-        t.transform.rotation = predictedPose.pose.orientation;
+        t.transform.translation.x = teleopPose.pose.position.x;
+        t.transform.translation.y = teleopPose.pose.position.y;
+        t.transform.translation.z = teleopPose.pose.position.z;
+        t.transform.rotation = teleopPose.pose.orientation;
         tfBroadcaster_->sendTransform(t);
 
         RCLCPP_INFO_ONCE(this->get_logger(), "Published frame %s with child %s", tfCameraOpticalFrameName_.c_str(),
                          tfControllerFrameName_.c_str());
 
-        trySetHeadNeutral(predictedPose.header.stamp);
+        trySetHeadNeutral(timeStamp);
 
-        bool canTf = tfBuffer_.canTransform(tfHeadImuFrameName_, tfCameraOpticalFrameName_, tf2::TimePointZero);
+        bool canTf = tfBuffer_.canTransform(tfHeadImuFrameName_, tfCameraOpticalFrameName_, timeStamp);
         if (haveHead0_ && canTf)
         {
-            // head_base -> camera_optical (static chain)
-            auto Th_co = tfBuffer_.lookupTransform(tfHeadImuFrameName_, tfCameraOpticalFrameName_, tf2::TimePointZero);
+            // head_base -> camera_optical
+            // auto Th_co = tfBuffer_.lookupTransform(tfHeadImuFrameName_, tfCameraOpticalFrameName_, timeStamp);
+            //
+            // // world -> head_base (live IMU)
+            // auto Tw_h = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, timeStamp);
+            //
+            // // camera_optical -> controller (from LED pose)
+            // TransformStamped Tco_ctl;
+            // Tco_ctl.header.stamp = timeStamp;
+            // Tco_ctl.header.frame_id = tfCameraOpticalFrameName_;
+            // Tco_ctl.child_frame_id = tfControllerFrameName_;
+            // Tco_ctl.transform.translation.x = teleopPose.pose.position.x;
+            // Tco_ctl.transform.translation.y = teleopPose.pose.position.y;
+            // Tco_ctl.transform.translation.z = teleopPose.pose.position.z;
+            // Tco_ctl.transform.rotation = teleopPose.pose.orientation;
+            //
+            // // Build RAW world pose (what RViz would show for controller_frame)
+            // auto Tw_ctl_raw =
+            //     multiplyTF(multiplyTF(Tw_h, Th_co, tfWorldFrameName_, tfCameraOpticalFrameName_, timeStamp), Tco_ctl,
+            //                tfWorldFrameName_, "controller_raw_world", timeStamp);
+            //
+            // // (Optional) publish it if you want to visualize/compare
+            // tfBroadcaster_->sendTransform(Tw_ctl_raw);
+            //
+            // // Rotation-only compensation: ΔR = R0 * Rh^-1
+            // tf2::Transform H_now, H_neutral, Traw;
+            // tf2::fromMsg(Tw_h.transform, H_now);
+            // tf2::fromMsg(head0_.transform, H_neutral);
+            // tf2::fromMsg(Tw_ctl_raw.transform, Traw);
+            //
+            // tf2::Quaternion Rh = H_now.getRotation();
+            // tf2::Quaternion R0 = H_neutral.getRotation();
+            // tf2::Quaternion dR = R0 * Rh.inverse();
+            // dR.normalize();
+            //
+            // tf2::Transform Ronly;
+            // Ronly.setIdentity();
+            // Ronly.setRotation(dR);
+            //
+            // // Apply only the rotation delta to the RAW world pose
+            // tf2::Transform Tcomp = Ronly * Traw;
+            //
+            // TransformStamped Tw_ctl_comp;
+            // Tw_ctl_comp.header.stamp = timeStamp;
+            // Tw_ctl_comp.header.frame_id = tfWorldFrameName_;
+            // Tw_ctl_comp.child_frame_id = "controller_comp_frame";
+            // Tw_ctl_comp.transform = tf2::toMsg(Tcomp);
+            // tfBroadcaster_->sendTransform(Tw_ctl_comp);
+
+            // head_base->camera_optical(static chain)
+            auto Th_co = tfBuffer_.lookupTransform(tfHeadImuFrameName_, tfCameraOpticalFrameName_, timeStamp);
 
             // camera_optical -> controller (from LED PoseStamped)
             TransformStamped Tco_ctl;
-            Tco_ctl.header = predictedPose.header;
+            Tco_ctl.header = teleopPose.header;
             Tco_ctl.header.frame_id = tfCameraOpticalFrameName_;
             Tco_ctl.child_frame_id = tfControllerFrameName_;
-            Tco_ctl.transform.translation.x = predictedPose.pose.position.x;
-            Tco_ctl.transform.translation.y = predictedPose.pose.position.y;
-            Tco_ctl.transform.translation.z = predictedPose.pose.position.z;
-            Tco_ctl.transform.rotation = predictedPose.pose.orientation;
+            Tco_ctl.transform.translation.x = teleopPose.pose.position.x;
+            Tco_ctl.transform.translation.y = teleopPose.pose.position.y;
+            Tco_ctl.transform.translation.z = teleopPose.pose.position.z;
+            Tco_ctl.transform.rotation = teleopPose.pose.orientation;
 
             // world -> controller_comp = head0 * (head->cam_opt) * (cam_opt->controller)
             auto Tw_ctl_comp =
-                multiplyTF(multiplyTF(head0_, Th_co, tfWorldFrameName_, tfCameraOpticalFrameName_, msg->header.stamp),
-                           Tco_ctl, tfWorldFrameName_, "controller_comp_frame", msg->header.stamp);
+                multiplyTF(multiplyTF(head0_, Th_co, tfWorldFrameName_, tfCameraOpticalFrameName_, timeStamp), Tco_ctl,
+                           tfWorldFrameName_, "controller_comp_frame", timeStamp);
 
             tfBroadcaster_->sendTransform(Tw_ctl_comp);
 
@@ -180,7 +231,7 @@ class TfSensorPublisherNode : public rclcpp::Node
             q_rot.normalize();
 
             TransformStamped Tw_ctl_aligned;
-            Tw_ctl_aligned.header.stamp = msg->header.stamp;
+            Tw_ctl_aligned.header.stamp = timeStamp;
             Tw_ctl_aligned.header.frame_id = tfWorldFrameName_;
             Tw_ctl_aligned.child_frame_id = "controller_tool_aligned";
 
@@ -225,6 +276,8 @@ class TfSensorPublisherNode : public rclcpp::Node
             smoothedPose.pose.orientation.y = qSmooth.y();
             smoothedPose.pose.orientation.z = qSmooth.z();
         }
+        // // update buffer
+        lastSmoothedPose_ = std::make_shared<PoseStamped>(smoothedPose);
 
         return smoothedPose;
 
@@ -384,9 +437,9 @@ class TfSensorPublisherNode : public rclcpp::Node
             return;
         }
 
-        if (tfBuffer_.canTransform(tfWorldFrameName_, tfHeadImuFrameName_, tf2::TimePointZero))
+        if (tfBuffer_.canTransform(tfWorldFrameName_, tfHeadImuFrameName_, t))
         {
-            head0_ = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, tf2::TimePointZero);
+            head0_ = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, t);
             head0_.header.stamp = t;
             haveHead0_ = true;
             RCLCPP_INFO(get_logger(), "Head neutral captured.");
