@@ -226,18 +226,20 @@ class TfSensorPublisherNode : public rclcpp::Node
             smoothedPose.pose.orientation.z = qSmooth.z();
         }
 
-        PoseStamped predictedPose = smoothedPose;
+        return smoothedPose;
 
-        if (lastSmoothedPose_)
-        {
-            double horizon = 1.0 / cameraFps_; // predict half a frame ahead (tuneable)
-            predictedPose = predictPose(smoothedPose, *lastSmoothedPose_, horizon);
-        }
-
-        // update buffer
-        lastSmoothedPose_ = std::make_shared<PoseStamped>(smoothedPose);
-
-        return predictedPose;
+        // PoseStamped predictedPose = smoothedPose;
+        //
+        // if (lastSmoothedPose_)
+        // {
+        //     double horizon = 1.0 / cameraFps_; // predict half a frame ahead (tuneable)
+        //     predictedPose = predictPose(smoothedPose, *lastSmoothedPose_, horizon);
+        // }
+        //
+        // // update buffer
+        // lastSmoothedPose_ = std::make_shared<PoseStamped>(smoothedPose);
+        //
+        // return predictedPose;
     }
 
     PoseStamped predictPose(const PoseStamped &curr, const PoseStamped &prev, double horizon)
