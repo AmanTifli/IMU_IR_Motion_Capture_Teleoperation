@@ -157,60 +157,14 @@ class TfSensorPublisherNode : public rclcpp::Node
         if (haveHead0_ && canTf)
         {
             // head_base -> camera_optical
-            // auto Th_co = tfBuffer_.lookupTransform(tfHeadImuFrameName_, tfCameraOpticalFrameName_, timeStamp);
-            //
-            // // world -> head_base (live IMU)
-            // auto Tw_h = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, timeStamp);
-            //
-            // // camera_optical -> controller (from LED pose)
-            // TransformStamped Tco_ctl;
-            // Tco_ctl.header.stamp = timeStamp;
-            // Tco_ctl.header.frame_id = tfCameraOpticalFrameName_;
-            // Tco_ctl.child_frame_id = tfControllerFrameName_;
-            // Tco_ctl.transform.translation.x = teleopPose.pose.position.x;
-            // Tco_ctl.transform.translation.y = teleopPose.pose.position.y;
-            // Tco_ctl.transform.translation.z = teleopPose.pose.position.z;
-            // Tco_ctl.transform.rotation = teleopPose.pose.orientation;
-            //
-            // // Build RAW world pose (what RViz would show for controller_frame)
-            // auto Tw_ctl_raw =
-            //     multiplyTF(multiplyTF(Tw_h, Th_co, tfWorldFrameName_, tfCameraOpticalFrameName_, timeStamp), Tco_ctl,
-            //                tfWorldFrameName_, "controller_raw_world", timeStamp);
-            //
-            // // (Optional) publish it if you want to visualize/compare
-            // tfBroadcaster_->sendTransform(Tw_ctl_raw);
-            //
-            // // Rotation-only compensation: ΔR = R0 * Rh^-1
-            // tf2::Transform H_now, H_neutral, Traw;
-            // tf2::fromMsg(Tw_h.transform, H_now);
-            // tf2::fromMsg(head0_.transform, H_neutral);
-            // tf2::fromMsg(Tw_ctl_raw.transform, Traw);
-            //
-            // tf2::Quaternion Rh = H_now.getRotation();
-            // tf2::Quaternion R0 = H_neutral.getRotation();
-            // tf2::Quaternion dR = R0 * Rh.inverse();
-            // dR.normalize();
-            //
-            // tf2::Transform Ronly;
-            // Ronly.setIdentity();
-            // Ronly.setRotation(dR);
-            //
-            // // Apply only the rotation delta to the RAW world pose
-            // tf2::Transform Tcomp = Ronly * Traw;
-            //
-            // TransformStamped Tw_ctl_comp;
-            // Tw_ctl_comp.header.stamp = timeStamp;
-            // Tw_ctl_comp.header.frame_id = tfWorldFrameName_;
-            // Tw_ctl_comp.child_frame_id = "controller_comp_frame";
-            // Tw_ctl_comp.transform = tf2::toMsg(Tcomp);
-            // tfBroadcaster_->sendTransform(Tw_ctl_comp);
-
-            // head_base->camera_optical(static chain)
             auto Th_co = tfBuffer_.lookupTransform(tfHeadImuFrameName_, tfCameraOpticalFrameName_, timeStamp);
 
-            // camera_optical -> controller (from LED PoseStamped)
+            // world -> head_base (live IMU)
+            auto Tw_h = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, timeStamp);
+
+            // camera_optical -> controller (from LED pose)
             TransformStamped Tco_ctl;
-            Tco_ctl.header = teleopPose.header;
+            Tco_ctl.header.stamp = timeStamp;
             Tco_ctl.header.frame_id = tfCameraOpticalFrameName_;
             Tco_ctl.child_frame_id = tfControllerFrameName_;
             Tco_ctl.transform.translation.x = teleopPose.pose.position.x;
@@ -218,11 +172,37 @@ class TfSensorPublisherNode : public rclcpp::Node
             Tco_ctl.transform.translation.z = teleopPose.pose.position.z;
             Tco_ctl.transform.rotation = teleopPose.pose.orientation;
 
-            // world -> controller_comp = head0 * (head->cam_opt) * (cam_opt->controller)
-            auto Tw_ctl_comp =
-                multiplyTF(multiplyTF(head0_, Th_co, tfWorldFrameName_, tfCameraOpticalFrameName_, timeStamp), Tco_ctl,
-                           tfWorldFrameName_, "controller_comp_frame", timeStamp);
+            // Build RAW world pose
+            auto Tw_ctl_raw =
+                multiplyTF(multiplyTF(Tw_h, Th_co, tfWorldFrameName_, tfCameraOpticalFrameName_, timeStamp), Tco_ctl,
+                           tfWorldFrameName_, "controller_raw_world", timeStamp);
 
+            // publish raw if you want to visualize
+            tfBroadcaster_->sendTransform(Tw_ctl_raw);
+
+            // Rotation-only compensation: dR = R0 * Rh^-1
+            tf2::Transform H_now, H_neutral, Traw;
+            tf2::fromMsg(Tw_h.transform, H_now);
+            tf2::fromMsg(head0_.transform, H_neutral);
+            tf2::fromMsg(Tw_ctl_raw.transform, Traw);
+
+            tf2::Quaternion Rh = H_now.getRotation();
+            tf2::Quaternion R0 = H_neutral.getRotation();
+            tf2::Quaternion dR = R0 * Rh.inverse();
+            dR.normalize();
+
+            tf2::Transform RotationDelta;
+            RotationDelta.setIdentity();
+            RotationDelta.setRotation(dR);
+
+            // Apply only the rotation delta to the RAW world pose
+            tf2::Transform Tcomp = RotationDelta * Traw;
+
+            TransformStamped Tw_ctl_comp;
+            Tw_ctl_comp.header.stamp = timeStamp;
+            Tw_ctl_comp.header.frame_id = tfWorldFrameName_;
+            Tw_ctl_comp.child_frame_id = "controller_comp_frame";
+            Tw_ctl_comp.transform = tf2::toMsg(Tcomp);
             tfBroadcaster_->sendTransform(Tw_ctl_comp);
 
             // Apply fixed +90° rotation about Z to align with tool0 axes
