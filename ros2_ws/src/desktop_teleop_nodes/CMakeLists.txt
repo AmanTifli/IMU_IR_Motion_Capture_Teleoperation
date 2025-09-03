@@ -22,7 +22,7 @@ find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 
-# led_debug_node
+# ----- led_debug_node -----
 add_executable(led_debug_node src/led_debug_node.cpp)
 target_include_directories(
   led_debug_node PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -40,7 +40,7 @@ ament_target_dependencies(
   ament_index_cpp
   motion_estimation)
 
-# tf_sensor_publisher_node
+# ----- tf_sensor_publisher_node -----
 add_executable(tf_sensor_publisher_node src/tf_sensor_publisher_node.cpp)
 target_include_directories(
   tf_sensor_publisher_node
@@ -61,7 +61,7 @@ ament_target_dependencies(
   tf2_geometry_msgs
   ament_index_cpp)
 
-# teleop control nodes
+# ----- teleop control node -----
 add_executable(teleop_control_node src/teleop_control_node.cpp)
 target_include_directories(
   teleop_control_node
@@ -70,6 +70,17 @@ target_include_directories(
 
 target_link_libraries(teleop_control_node)
 ament_target_dependencies(teleop_control_node rclcpp tf2 tf2_ros
+                          tf2_geometry_msgs moveit_msgs)
+
+# ----- metrics analysis node -----
+add_executable(metrics_analysis_node src/metrics_analysis_node.cpp)
+target_include_directories(
+  metrics_analysis_node
+  PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+         $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
+
+target_link_libraries(metrics_analysis_node)
+ament_target_dependencies(metrics_analysis_node rclcpp tf2 tf2_ros
                           tf2_geometry_msgs moveit_msgs)
 
 if(BUILD_TESTING)
