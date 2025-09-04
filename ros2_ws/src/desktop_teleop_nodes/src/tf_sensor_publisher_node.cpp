@@ -58,6 +58,7 @@ class TfSensorPublisherNode : public rclcpp::Node
 
     // extrinsics
     double camImuTx_, camImuTy_, camImuTz_, camImuRollDeg_, camImuPitchDeg_, camImuYawDeg_;
+    double imuTrimRoll_, imuTrimPitch_, imuTrimYaw_;
     OnSetParametersCallbackHandle::SharedPtr callbackHandle_;
 
     // EMA filter and velocity predictions
@@ -90,6 +91,11 @@ class TfSensorPublisherNode : public rclcpp::Node
         camImuRollDeg_ = this->declare_parameter<double>("imu_to_camera.roll_deg", 0.0);
         camImuPitchDeg_ = this->declare_parameter<double>("imu_to_camera.pitch_deg", 0.0);
         camImuYawDeg_ = this->declare_parameter<double>("imu_to_camera.yaw_deg", 0.0);
+
+        // imu mount angle trim
+        imuTrimRoll_ = this->declare_parameter<double>("imu_trim.roll_deg", 0.0);
+        imuTrimPitch_ = this->declare_parameter<double>("imu_trim.pitch_deg", 0.0);
+        imuTrimYaw_ = this->declare_parameter<double>("imu_trim.yaw_deg", 0.0);
 
         // EMA filter and velocity predictions
         emaAlpha_ = this->declare_parameter<double>("ema_alpha", 0.2);
@@ -151,14 +157,17 @@ class TfSensorPublisherNode : public rclcpp::Node
 
         trySetHeadNeutral(timeStamp);
 
-        bool canTf = tfBuffer_.canTransform(tfHeadImuFrameName_, tfCameraOpticalFrameName_, timeStamp);
+        bool canTf = tfBuffer_.canTransform(tfHeadImuFrameName_, tfCameraOpticalFrameName_, timeStamp,
+                                            rclcpp::Duration::from_seconds(0.05));
         if (haveHead0_ && canTf)
         {
             // head_base -> camera_optical
-            auto Th_co = tfBuffer_.lookupTransform(tfHeadImuFrameName_, tfCameraOpticalFrameName_, timeStamp);
+            auto Th_co = tfBuffer_.lookupTransform(tfHeadImuFrameName_, tfCameraOpticalFrameName_, timeStamp,
+                                                   rclcpp::Duration::from_seconds(0.05));
 
             // world -> head_base (live IMU)
-            auto Tw_h = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, timeStamp);
+            auto Tw_h = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, timeStamp,
+                                                  rclcpp::Duration::from_seconds(0.05));
 
             // camera_optical -> controller (from LED pose)
             TransformStamped Tco_ctl;
@@ -332,9 +341,9 @@ class TfSensorPublisherNode : public rclcpp::Node
         qMount.normalize();
 
         // 3) TRIM: small neutral offsets so head_base ≈ world at neutral
-        const double trimRollDeg = +0.99;
-        const double trimPitchDeg = -4.84;
-        const double trimYawDeg = -3.28;
+        const double trimRollDeg = imuTrimRoll_;
+        const double trimPitchDeg = imuTrimPitch_;
+        const double trimYawDeg = imuTrimYaw_;
         tf2::Quaternion qTrim;
         qTrim.setRPY(trimRollDeg * d2r, trimPitchDeg * d2r, trimYawDeg * d2r);
         qTrim.normalize();
@@ -357,10 +366,10 @@ class TfSensorPublisherNode : public rclcpp::Node
         RCLCPP_INFO_ONCE(this->get_logger(), "Published frame %s with child %s", tfWorldFrameName_.c_str(),
                          tfHeadImuFrameName_.c_str());
 
-        // double r, p, y;
-        // tf2::Matrix3x3(qHead).getRPY(r, p, y);
-        // RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), 1000, "head_base RPY [deg]  roll=%.2f  pitch=%.2f yaw=%.2f",
-        //                      r * 180.0 / M_PI, p * 180.0 / M_PI, y * 180.0 / M_PI);
+        double r, p, y;
+        tf2::Matrix3x3(qHead).getRPY(r, p, y);
+        RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), 5000, "head_base RPY [deg]  roll=%.2f  pitch=%.2f yaw=%.2f",
+                             r * 180.0 / M_PI, p * 180.0 / M_PI, y * 180.0 / M_PI);
     }
 
     void publishStaticImuCamera()
@@ -411,9 +420,10 @@ class TfSensorPublisherNode : public rclcpp::Node
             return;
         }
 
-        if (tfBuffer_.canTransform(tfWorldFrameName_, tfHeadImuFrameName_, t))
+        if (tfBuffer_.canTransform(tfWorldFrameName_, tfHeadImuFrameName_, t, rclcpp::Duration::from_seconds(0.05)))
         {
-            head0_ = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, t);
+            head0_ = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, t,
+                                               rclcpp::Duration::from_seconds(0.05));
             head0_.header.stamp = t;
             haveHead0_ = true;
             RCLCPP_INFO(get_logger(), "Head neutral captured.");
@@ -445,48 +455,63 @@ class TfSensorPublisherNode : public rclcpp::Node
 
     rcl_interfaces::msg::SetParametersResult setParametersCallback(const std::vector<rclcpp::Parameter> &params)
     {
-        bool paramsTouched = false;
+        bool extrinsicParamsTouched = false;
         for (const auto &param : params)
         {
             if (param.get_name() == "imu_to_camera.tx")
             {
                 camImuTx_ = param.as_double();
-                paramsTouched = true;
+                extrinsicParamsTouched = true;
             }
             else if (param.get_name() == "imu_to_camera.ty")
             {
                 camImuTy_ = param.as_double();
-                paramsTouched = true;
+                extrinsicParamsTouched = true;
             }
             else if (param.get_name() == "imu_to_camera.tz")
             {
                 camImuTz_ = param.as_double();
-                paramsTouched = true;
+                extrinsicParamsTouched = true;
             }
             else if (param.get_name() == "imu_to_camera.roll_deg")
             {
                 camImuRollDeg_ = param.as_double();
-                paramsTouched = true;
+                extrinsicParamsTouched = true;
             }
             else if (param.get_name() == "imu_to_camera.pitch_deg")
             {
                 camImuPitchDeg_ = param.as_double();
-                paramsTouched = true;
+                extrinsicParamsTouched = true;
             }
             else if (param.get_name() == "imu_to_camera.yaw_deg")
             {
                 camImuYawDeg_ = param.as_double();
-                paramsTouched = true;
+                extrinsicParamsTouched = true;
+            }
+            else if (param.get_name() == "imu_trim.roll_deg")
+            {
+                imuTrimRoll_ = param.as_double();
+                RCLCPP_INFO(this->get_logger(), "Updated param %s to %f", param.get_name().c_str(), param.as_double());
+            }
+            else if (param.get_name() == "imu_trim.pitch_deg")
+            {
+                imuTrimPitch_ = param.as_double();
+                RCLCPP_INFO(this->get_logger(), "Updated param %s to %f", param.get_name().c_str(), param.as_double());
+            }
+            else if (param.get_name() == "imu_trim.yaw_deg")
+            {
+                imuTrimYaw_ = param.as_double();
+                RCLCPP_INFO(this->get_logger(), "Updated param %s to %f", param.get_name().c_str(), param.as_double());
             }
 
-            if (paramsTouched)
+            if (extrinsicParamsTouched)
             {
                 RCLCPP_INFO(this->get_logger(), "Updated parameter: %s to %f", param.get_name().c_str(),
                             param.as_double());
             }
         }
 
-        if (paramsTouched)
+        if (extrinsicParamsTouched)
         {
             publishStaticImuCamera();
         }

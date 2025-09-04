@@ -17,6 +17,8 @@ find_package(motion_estimation REQUIRED)
 find_package(moveit_msgs REQUIRED)
 find_package(Eigen3 REQUIRED)
 find_package(teleop_messages REQUIRED)
+find_package(sensor_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
 
 # TF deps
 find_package(tf2 REQUIRED)
@@ -95,6 +97,8 @@ ament_target_dependencies(
   tf2_ros
   teleop_messages
   tf2_geometry_msgs
+  sensor_msgs
+  std_srvs
   moveit_msgs)
 
 if(BUILD_TESTING)
@@ -112,6 +116,7 @@ endif()
 install(TARGETS led_debug_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS tf_sensor_publisher_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS teleop_control_node DESTINATION lib/${PROJECT_NAME})
+install(TARGETS metrics_analysis_node DESTINATION lib/${PROJECT_NAME})
 install(FILES camera_calibration.yaml DESTINATION share/${PROJECT_NAME})
 
 ament_package()
