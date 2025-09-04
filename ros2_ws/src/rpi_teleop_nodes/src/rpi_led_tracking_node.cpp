@@ -1,11 +1,11 @@
 #include "ament_index_cpp/get_package_share_directory.hpp"
-#include "geometry_msgs/msg/pose_stamped.hpp"
-#include "geometry_msgs/msg/twist_stamped.hpp"
 #include "sensor_msgs/msg/image.hpp"
-#include "std_msgs/msg/float32.hpp"
+#include "teleop_messages/msg/controller_pose.hpp"
+#include "teleop_messages/msg/led_pose_profiling.hpp"
 #include <Eigen/Dense>
 #include <chrono>
 #include <cstdio>
+#include <ctime>
 #include <cv_bridge/cv_bridge.hpp>
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include <geometry_msgs/msg/twist_stamped.hpp>
@@ -21,6 +21,7 @@
 #include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp/utilities.hpp>
+#include <teleop_messages/msg/controller_pose.hpp>
 
 namespace
 {
@@ -30,15 +31,20 @@ static const std::string NODE_NAME = "rpi_led_node";
 static const std::string VIDEO_PIPELINE =
     "libcamerasrc ! video/x-raw,format=BGR,width=1280,height=960,framerate=43/1 ! appsink";
 
+const std::string PUBLISH_FRAME_ID = "camera_optical_frame";
+
 }; // namespace
 
 namespace teleop_tracking
 {
+using ControllerPoseMsg = teleop_messages::msg::ControllerPose;
+using LedPoseProfilingMsg = teleop_messages::msg::LedPoseProfiling;
+
 class RpiLedTrackingNode : public rclcpp::Node
 {
   private:
-    rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr posePublisher_;
-    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprojectionErrorPublisher_;
+    rclcpp::Publisher<ControllerPoseMsg>::SharedPtr posePublisher_;
+    rclcpp::Publisher<LedPoseProfilingMsg>::SharedPtr profilingPublisher_;
     image_transport::Publisher debugImagePublisher_;
     std::unique_ptr<ILedMotionEstimator> ledMotionEstimator_;
     rclcpp::TimerBase::SharedPtr videoUpdateTimer_;
@@ -91,9 +97,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         RCLCPP_INFO(this->get_logger(), "Using LED tracking algorithm: %s", ledTrackerAlgo.c_str());
 
         // define publishers
-        posePublisher_ =
-            this->create_publisher<geometry_msgs::msg::PoseStamped>("/rpi_led/pose", rclcpp::SensorDataQoS());
-        reprojectionErrorPublisher_ = this->create_publisher<std_msgs::msg::Float32>("/rpi_led/reprojection_error", 10);
+        posePublisher_ = this->create_publisher<ControllerPoseMsg>("/rpi_led/pose", rclcpp::SensorDataQoS());
 
         RCLCPP_INFO(this->get_logger(), "TeleopTrackingNode successfully initialized.");
 
@@ -151,11 +155,19 @@ class RpiLedTrackingNode : public rclcpp::Node
         auto afterTracking = this->now();
         if (trackingResult.success)
         {
+            // message to publish
+            ControllerPoseMsg controllerPoseMsg;
+            controllerPoseMsg.header.stamp = timestamp;
+            controllerPoseMsg.header.frame_id = PUBLISH_FRAME_ID;
+            controllerPoseMsg.reprojection_error = trackingResult.reprojectionErr;
 
             if (trackingResult.reprojectionErr > reprojectionErrorMaximum_)
             {
                 RCLCPP_INFO(this->get_logger(), "Rejected estimation with reprojection err: %f",
                             trackingResult.reprojectionErr);
+
+                controllerPoseMsg.success = false;
+                posePublisher_->publish(controllerPoseMsg);
             }
             else
             {
@@ -174,29 +186,20 @@ class RpiLedTrackingNode : public rclcpp::Node
                 std::string frameId = "camera_optical_frame";
 
                 // construct pose message
-                geometry_msgs::msg::PoseStamped poseMsg;
-                poseMsg.header.stamp = timestamp;
-                poseMsg.header.frame_id = "camera_optical_frame";
+                geometry_msgs::msg::Pose poseMsg;
+                poseMsg.position.x = t_oc_m.x();
+                poseMsg.position.y = t_oc_m.y();
+                poseMsg.position.z = t_oc_m.z();
 
-                poseMsg.pose.position.x = t_oc_m.x();
-                poseMsg.pose.position.y = t_oc_m.y();
-                poseMsg.pose.position.z = t_oc_m.z();
+                poseMsg.orientation.x = Q_oc.x();
+                poseMsg.orientation.y = Q_oc.y();
+                poseMsg.orientation.z = Q_oc.z();
+                poseMsg.orientation.w = Q_oc.w();
 
-                poseMsg.pose.orientation.x = Q_oc.x();
-                poseMsg.pose.orientation.y = Q_oc.y();
-                poseMsg.pose.orientation.z = Q_oc.z();
-                poseMsg.pose.orientation.w = Q_oc.w();
+                controllerPoseMsg.pose = poseMsg;
 
-                // construct reprojection error message
-                std_msgs::msg::Float32 reprErrMsg;
-                reprErrMsg.data = static_cast<float>(trackingResult.reprojectionErr); // or any float value
+                posePublisher_->publish(controllerPoseMsg);
 
-                // publish all messages
-                posePublisher_->publish(poseMsg);
-                reprojectionErrorPublisher_->publish(reprErrMsg);
-
-                // RCLCPP_INFO(this->get_logger(), "Publishing pose estimate with mean reprojection error: %f px",
-                //             trackingResult.reprojectionErr);
                 RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
                                      "Publishing pose estimate with mean reprojection error: %f px",
                                      trackingResult.reprojectionErr);
@@ -226,8 +229,14 @@ class RpiLedTrackingNode : public rclcpp::Node
         double trackingMs = (afterTracking - afterRead).seconds() * 1000.0;
         double totalMs = (afterTracking - frameStart).seconds() * 1000.0;
 
-        RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
-                             "Timing: read=%.2f ms, tracking=%.2f ms, total=%.2f ms", readMs, trackingMs, totalMs);
+        // create profiling message
+        LedPoseProfilingMsg profilingMsg;
+        profilingMsg.read_time_ms = readMs;
+        profilingMsg.tracking_time_ms = trackingMs;
+        profilingMsg.total_time_ms = totalMs;
+
+        // RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
+        //                      "Timing: read=%.2f ms, tracking=%.2f ms, total=%.2f ms", readMs, trackingMs, totalMs);
 
         // === FPS counter ===
         frameCount_++;
@@ -239,10 +248,14 @@ class RpiLedTrackingNode : public rclcpp::Node
         if ((now - lastFpsTime_).seconds() >= 1.0)
         {
             double fps = frameCount_ / (now - lastFpsTime_).seconds();
-            RCLCPP_INFO(this->get_logger(), "Effective FPS: %.2f (frame time avg %.2f ms)", fps, 1000.0 / fps);
+            // RCLCPP_INFO(this->get_logger(), "Effective FPS: %.2f (frame time avg %.2f ms)", fps, 1000.0 / fps);
             frameCount_ = 0;
             lastFpsTime_ = now;
+
+            profilingMsg.effective_fps = fps;
         }
+
+        profilingPublisher_->publish(profilingMsg);
     }
 
   private:
