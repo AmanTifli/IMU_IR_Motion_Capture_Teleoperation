@@ -231,6 +231,8 @@ class RpiLedTrackingNode : public rclcpp::Node
 
         // create profiling message
         LedPoseProfilingMsg profilingMsg;
+        profilingMsg.header.stamp = timestamp;
+        profilingMsg.header.frame_id = PUBLISH_FRAME_ID;
         profilingMsg.read_time_ms = readMs;
         profilingMsg.tracking_time_ms = trackingMs;
         profilingMsg.total_time_ms = totalMs;
