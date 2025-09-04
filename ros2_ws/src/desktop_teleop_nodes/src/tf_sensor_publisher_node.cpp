@@ -1,10 +1,9 @@
 #include "geometry_msgs/msg/pose_stamped.hpp"
 #include "rcl_interfaces/msg/set_parameters_result.hpp"
 #include "sensor_msgs/msg/imu.hpp"
-#include "std_msgs/msg/float32.hpp"
+#include "teleop_messages/msg/controller_pose.hpp"
 #include <Eigen/Geometry>
 #include <memory>
-#include <optional>
 #include <rclcpp/logging.hpp>
 #include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
@@ -19,7 +18,6 @@ namespace // constants
 {
 static const std::string NODE_NAME = "tf_sensor_publisher";
 static const std::string RPI_POSE_TOPIC = "/rpi_led/pose";
-static const std::string RPI_REPROJECTION_ERR_TOPIC = "/rpi_led/reprojection_error";
 static const std::string RPI_HAT_IMU_TOPIC = "/rpi_imu/hat";
 }; // namespace
 
@@ -28,13 +26,15 @@ namespace teleop_tracking
 using geometry_msgs::msg::PoseStamped;
 using geometry_msgs::msg::TransformStamped;
 using std::placeholders::_1;
+using ControllerPoseMsg = teleop_messages::msg::ControllerPose;
+using PoseMsg = geometry_msgs::msg::Pose;
 
 class TfSensorPublisherNode : public rclcpp::Node
 {
   private:
     // subscribers for IR-LED messages
-    rclcpp::Subscription<PoseStamped>::SharedPtr ledPoseSubscriber_;
-    rclcpp::Subscription<std_msgs::msg::Float32>::SharedPtr ledReprojectionErrorSubscriber_;
+    // rclcpp::Subscription<PoseStamped>::SharedPtr ledPoseSubscriber_;
+    rclcpp::Subscription<ControllerPoseMsg>::SharedPtr controllerPoseSubscriber_;
 
     // subscrubers for IMU messages
     rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr imuMessageSubscriber_;
@@ -102,11 +102,9 @@ class TfSensorPublisherNode : public rclcpp::Node
                     camImuTx_, camImuTy_, camImuTz_, camImuRollDeg_, camImuPitchDeg_, camImuYawDeg_);
 
         // initialize subscribers
-        ledPoseSubscriber_ = create_subscription<PoseStamped>(
-            RPI_POSE_TOPIC, rclcpp::SensorDataQoS(), std::bind(&TfSensorPublisherNode::ledPoseMsgCallback, this, _1));
-        ledReprojectionErrorSubscriber_ = create_subscription<std_msgs::msg::Float32>(
-            RPI_REPROJECTION_ERR_TOPIC, 10,
-            std::bind(&TfSensorPublisherNode::ledReprojectionErrorMsgCallback, this, _1));
+        controllerPoseSubscriber_ = create_subscription<ControllerPoseMsg>(
+            RPI_POSE_TOPIC, rclcpp::SensorDataQoS(),
+            std::bind(&TfSensorPublisherNode::controllerPoseMsgCallback, this, _1));
         imuMessageSubscriber_ = create_subscription<sensor_msgs::msg::Imu>(
             RPI_HAT_IMU_TOPIC, rclcpp::SensorDataQoS(), std::bind(&TfSensorPublisherNode::imuHatMSgCallback, this, _1));
 
@@ -125,7 +123,7 @@ class TfSensorPublisherNode : public rclcpp::Node
     }
 
   private:
-    void ledPoseMsgCallback(const PoseStamped::SharedPtr msg)
+    void controllerPoseMsgCallback(const ControllerPoseMsg::SharedPtr msg)
     {
         if (msg->header.frame_id != tfCameraOpticalFrameName_)
         {
@@ -228,9 +226,11 @@ class TfSensorPublisherNode : public rclcpp::Node
         }
     }
 
-    PoseStamped filterAndPredictControllerPose(const PoseStamped::SharedPtr controllerPose)
+    PoseStamped filterAndPredictControllerPose(const ControllerPoseMsg::SharedPtr controllerPose)
     {
-        PoseStamped smoothedPose = *controllerPose;
+        PoseStamped smoothedPose;
+        smoothedPose.header = controllerPose->header;
+        smoothedPose.pose = controllerPose->pose;
 
         if (lastSmoothedPose_)
         {
@@ -314,12 +314,6 @@ class TfSensorPublisherNode : public rclcpp::Node
 
         pred.header.stamp = curr.header.stamp + rclcpp::Duration::from_seconds(horizon);
         return pred;
-    }
-
-    void ledReprojectionErrorMsgCallback(const std_msgs::msg::Float32::SharedPtr msg)
-    {
-        // TODO: data logging for analysis
-        RCLCPP_DEBUG(this->get_logger(), "Reprojection error from LED: %f", msg->data);
     }
 
     void imuHatMSgCallback(const sensor_msgs::msg::Imu::SharedPtr msg)

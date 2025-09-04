@@ -16,6 +16,7 @@ find_package(cv_bridge REQUIRED)
 find_package(motion_estimation REQUIRED)
 find_package(moveit_msgs REQUIRED)
 find_package(Eigen3 REQUIRED)
+find_package(teleop_messages REQUIRED)
 
 # TF deps
 find_package(tf2 REQUIRED)
@@ -59,6 +60,7 @@ ament_target_dependencies(
   tf2
   tf2_ros
   tf2_geometry_msgs
+  teleop_messages
   ament_index_cpp)
 
 # ----- teleop control node -----
@@ -69,8 +71,14 @@ target_include_directories(
          $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
 
 target_link_libraries(teleop_control_node)
-ament_target_dependencies(teleop_control_node rclcpp tf2 tf2_ros
-                          tf2_geometry_msgs moveit_msgs)
+ament_target_dependencies(
+  teleop_control_node
+  rclcpp
+  tf2
+  tf2_ros
+  teleop_messages
+  tf2_geometry_msgs
+  moveit_msgs)
 
 # ----- metrics analysis node -----
 add_executable(metrics_analysis_node src/metrics_analysis_node.cpp)
@@ -80,8 +88,14 @@ target_include_directories(
          $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
 
 target_link_libraries(metrics_analysis_node)
-ament_target_dependencies(metrics_analysis_node rclcpp tf2 tf2_ros
-                          tf2_geometry_msgs moveit_msgs)
+ament_target_dependencies(
+  metrics_analysis_node
+  rclcpp
+  tf2
+  tf2_ros
+  teleop_messages
+  tf2_geometry_msgs
+  moveit_msgs)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
