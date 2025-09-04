@@ -90,7 +90,7 @@ class TfSensorPublisherNode : public rclcpp::Node
         camImuTz_ = this->declare_parameter<double>("imu_to_camera.tz", 0.025);
         camImuRollDeg_ = this->declare_parameter<double>("imu_to_camera.roll_deg", 0.0);
         camImuPitchDeg_ = this->declare_parameter<double>("imu_to_camera.pitch_deg", 0.0);
-        camImuYawDeg_ = this->declare_parameter<double>("imu_to_camera.yaw_deg", 0.0);
+        camImuYawDeg_ = this->declare_parameter<double>("imu_to_camera.yaw_deg", 14.0);
 
         // imu mount angle trim
         imuTrimRoll_ = this->declare_parameter<double>("imu_trim.roll_deg", 0.0);
