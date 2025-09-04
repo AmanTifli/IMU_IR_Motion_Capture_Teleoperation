@@ -32,6 +32,7 @@ static const std::string VIDEO_PIPELINE =
     "libcamerasrc ! video/x-raw,format=BGR,width=1280,height=960,framerate=43/1 ! appsink";
 
 const std::string PUBLISH_FRAME_ID = "camera_optical_frame";
+const std::string PROFILING_TOPIC_NAME = "/rpi_led/profiling";
 
 }; // namespace
 
@@ -98,6 +99,7 @@ class RpiLedTrackingNode : public rclcpp::Node
 
         // define publishers
         posePublisher_ = this->create_publisher<ControllerPoseMsg>("/rpi_led/pose", rclcpp::SensorDataQoS());
+        profilingPublisher_ = this->create_publisher<LedPoseProfilingMsg>(PROFILING_TOPIC_NAME, 10);
 
         RCLCPP_INFO(this->get_logger(), "TeleopTrackingNode successfully initialized.");
 
