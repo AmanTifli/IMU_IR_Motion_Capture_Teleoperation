@@ -7,10 +7,21 @@
     <maintainer email="ge84gex@mytum.de">aman</maintainer>
     <license>TODO: License declaration</license>
 
+    <!-- Build tools -->
     <buildtool_depend>ament_cmake</buildtool_depend>
+    <buildtool_depend>rosidl_default_generators</buildtool_depend>
 
+    <!-- Runtime dependencies -->
+    <depend>std_msgs</depend>
+    <depend>geometry_msgs</depend>
+    <exec_depend>rosidl_default_runtime</exec_depend>
+
+    <!-- Testing -->
     <test_depend>ament_lint_auto</test_depend>
     <test_depend>ament_lint_common</test_depend>
+
+    <!-- For custom messgaes -->
+    <member_of_group>rosidl_interface_packages</member_of_group>
 
     <export>
         <build_type>ament_cmake</build_type>

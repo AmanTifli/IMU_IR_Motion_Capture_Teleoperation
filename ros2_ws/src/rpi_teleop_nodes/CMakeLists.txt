@@ -17,6 +17,7 @@ find_package(motion_estimation REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(Eigen3 REQUIRED)
+find_package(teleop_messages REQUIRED)
 
 # LED tracking node
 add_executable(rpi_led_node src/rpi_led_tracking_node.cpp)
@@ -35,7 +36,8 @@ ament_target_dependencies(
   OpenCV
   cv_bridge
   ament_index_cpp
-  motion_estimation)
+  motion_estimation
+  teleop_messages)
 
 # IMU node
 add_executable(imu_node src/rpi_imu_node.cpp)
