@@ -36,10 +36,23 @@ def generate_launch_description():
         parameters=[{"led_tracker": led_tracker_cfg}],
     )
 
+    button_node = Node(
+        package="rpi_teleop_nodes",
+        executable="teleop_button_node",
+        name="teleop_button_node",
+        namespace=ns_cfg,
+        output="screen",
+        respawn=True,
+        parameters=[{
+            "device_path": "/dev/input/by-id/usb-Logitech_Wireless_Receiver-event-mouse"
+        }],
+    )
+
     return LaunchDescription([
         led_tracker,
         namespace,
         imu_node,
         led_node,
+        button_node
     ])
 
