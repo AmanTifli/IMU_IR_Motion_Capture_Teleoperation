@@ -142,6 +142,15 @@ def generate_launch_description():
         )
     )
 
+    teleop_control_node = launch_ros.actions.Node(
+        package="desktop_teleop_nodes",
+        executable="teleop_control_node",
+        name="teleop_control_node",
+        output="screen",
+        parameters=[{
+            "world_frame": "world"
+        }],
+    )
 
     return launch.LaunchDescription([
         rviz_node,
@@ -152,5 +161,6 @@ def generate_launch_description():
         # servo_after_jsb,
         robot_state_publisher_node,
         tf_sensors_after_rsb,
+        teleop_control_node
     ])
 

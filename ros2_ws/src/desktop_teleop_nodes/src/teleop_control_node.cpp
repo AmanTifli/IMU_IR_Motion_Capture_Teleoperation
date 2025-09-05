@@ -119,8 +119,6 @@ class TeleopControlNode : public rclcpp::Node
                 double deltaY = deltaTf.transform.translation.y;
                 double deltaZ = deltaTf.transform.translation.z;
 
-                RCLCPP_INFO(this->get_logger(), "Moving the robot X: %f Y: %f Z: %f", deltaX, deltaY, deltaZ);
-
                 auto twistMsg = geometry_msgs::msg::TwistStamped();
                 twistMsg.header.stamp = this->get_clock()->now();
                 twistMsg.header.frame_id = "tool0";
