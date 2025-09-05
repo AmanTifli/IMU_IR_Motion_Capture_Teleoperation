@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <linux/input.h>
 #include <rclcpp/logging.hpp>
+#include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <string.h>
 #include <string>
@@ -39,7 +40,8 @@ class MouseButtonNode : public rclcpp::Node
             return;
         }
 
-        publisher_ = this->create_publisher<teleop_messages::msg::ControllerPressed>(PUBLISH_TOPIC, 10);
+        publisher_ =
+            this->create_publisher<teleop_messages::msg::ControllerPressed>(PUBLISH_TOPIC, rclcpp::SensorDataQoS());
 
         // Timer at 60Hz
         timer_ = this->create_wall_timer(std::chrono::milliseconds(1000 / 60),
