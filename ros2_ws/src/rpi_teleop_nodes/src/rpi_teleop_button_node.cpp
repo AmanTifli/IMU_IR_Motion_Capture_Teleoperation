@@ -68,8 +68,6 @@ class MouseButtonNode : public rclcpp::Node
         publisher_->publish(msg);
 
         lastState_ = buttonPressed_;
-
-        RCLCPP_INFO(this->get_logger(), "State: %d", buttonPressed_);
     }
 
     bool isButtonPressed()
@@ -100,7 +98,7 @@ class MouseButtonNode : public rclcpp::Node
 
     int mouseFd_;
     bool buttonPressed_ = false;
-    bool lastState_;
+    bool lastState_ = false;
     rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr publisher_;
     rclcpp::TimerBase::SharedPtr timer_;
 };
