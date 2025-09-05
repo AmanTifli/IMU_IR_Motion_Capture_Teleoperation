@@ -1,9 +1,9 @@
+#include "teleop_messages/msg/controller_pressed.hpp"
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/input.h>
 #include <rclcpp/logging.hpp>
 #include <rclcpp/rclcpp.hpp>
-#include <std_msgs/msg/bool.hpp>
 #include <string.h>
 #include <string>
 #include <unistd.h>
@@ -11,6 +11,7 @@
 namespace
 {
 const std::string NODE_NAME = "teleop_button_node";
+const std::string PUBLISH_TOPIC = "/rpi_button/pressed";
 } // namespace
 
 class MouseButtonNode : public rclcpp::Node
@@ -38,7 +39,7 @@ class MouseButtonNode : public rclcpp::Node
             return;
         }
 
-        publisher_ = this->create_publisher<std_msgs::msg::Bool>("teleop_button", 10);
+        publisher_ = this->create_publisher<teleop_messages::msg::ControllerPressed>(PUBLISH_TOPIC, 10);
 
         // Timer at 60Hz
         timer_ = this->create_wall_timer(std::chrono::milliseconds(1000 / 60),
@@ -63,8 +64,9 @@ class MouseButtonNode : public rclcpp::Node
         {
             RCLCPP_INFO(this->get_logger(), "Button state changed: %d", buttonPressed_);
         }
-        std_msgs::msg::Bool msg;
-        msg.data = buttonPressed_;
+        teleop_messages::msg::ControllerPressed msg;
+        msg.header.stamp = this->now();
+        msg.is_pressed = buttonPressed_;
         publisher_->publish(msg);
 
         lastState_ = buttonPressed_;
@@ -113,7 +115,7 @@ class MouseButtonNode : public rclcpp::Node
     int mouseFd_;
     bool buttonPressed_ = false;
     bool lastState_ = false;
-    rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr publisher_;
+    rclcpp::Publisher<teleop_messages::msg::ControllerPressed>::SharedPtr publisher_;
     rclcpp::TimerBase::SharedPtr timer_;
 };
 

@@ -64,7 +64,7 @@ target_include_directories(
                         $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
 target_compile_features(teleop_button_node PUBLIC c_std_99 cxx_std_17)
 
-ament_target_dependencies(teleop_button_node rclcpp std_msgs)
+ament_target_dependencies(teleop_button_node rclcpp teleop_messages)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
