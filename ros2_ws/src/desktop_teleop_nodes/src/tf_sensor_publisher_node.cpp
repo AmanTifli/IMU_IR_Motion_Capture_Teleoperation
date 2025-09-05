@@ -1,4 +1,5 @@
 #include "geometry_msgs/msg/pose_stamped.hpp"
+#include "geometry_msgs/msg/transform_stamped.hpp"
 #include "rcl_interfaces/msg/set_parameters_result.hpp"
 #include "sensor_msgs/msg/imu.hpp"
 #include "teleop_messages/msg/controller_pose.hpp"
@@ -11,6 +12,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp/subscription.hpp>
 #include <tf2/LinearMath/Quaternion.h>
+#include <tf2/time.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/static_transform_broadcaster.h>
@@ -104,7 +106,7 @@ class TfSensorPublisherNode : public rclcpp::Node
         camImuTz_ = this->declare_parameter<double>("imu_to_camera.tz", 0.025);
         camImuRollDeg_ = this->declare_parameter<double>("imu_to_camera.roll_deg", 0.0);
         camImuPitchDeg_ = this->declare_parameter<double>("imu_to_camera.pitch_deg", 0.0);
-        camImuYawDeg_ = this->declare_parameter<double>("imu_to_camera.yaw_deg", 14.0);
+        camImuYawDeg_ = this->declare_parameter<double>("imu_to_camera.yaw_deg", 26.0);
 
         // imu mount angle trim
         imuTrimRoll_ = this->declare_parameter<double>("imu_trim.roll_deg", 0.0);
@@ -187,8 +189,9 @@ class TfSensorPublisherNode : public rclcpp::Node
                                                    rclcpp::Duration::from_seconds(0.05));
 
             // world -> head_base (live IMU)
-            auto Tw_h = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, timeStamp,
-                                                  rclcpp::Duration::from_seconds(0.05));
+            // auto Tw_h = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, timeStamp,
+            //                                       rclcpp::Duration::from_seconds(0.05));
+            auto Tw_h = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, tf2::TimePointZero);
 
             // camera_optical -> controller (from LED pose)
             TransformStamped Tco_ctl;
@@ -254,6 +257,27 @@ class TfSensorPublisherNode : public rclcpp::Node
 
             tfBroadcaster_->sendTransform(Tw_ctl_aligned);
         }
+    }
+
+    TransformStamped tfLookupWithFallback(const std::string &target_frame, const std::string &source_frame,
+                                          const rclcpp::Time &time,
+                                          const rclcpp::Duration timeout = rclcpp::Duration::from_nanoseconds(0)) const
+    {
+        TransformStamped rtnTransform;
+
+        // in case the lookup is in the future, we fallback to the latest.
+        // this is needed because the imu and pose messages are not synced.
+        try
+        {
+            rtnTransform = tfBuffer_.lookupTransform(target_frame, source_frame, time, timeout);
+        }
+        catch (const tf2::ExtrapolationException &ex)
+        {
+            RCLCPP_WARN(this->get_logger(), "Extrapolation at t=%.6f, using latest instead", time.seconds());
+            rtnTransform = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, tf2::TimePointZero);
+        }
+
+        return rtnTransform;
     }
 
     PoseStamped filterAndPredictControllerPose(const ControllerPoseMsg::SharedPtr controllerPose)
@@ -448,10 +472,9 @@ class TfSensorPublisherNode : public rclcpp::Node
 
     void setHeadNeutral(const rclcpp::Time &t)
     {
-        if (tfBuffer_.canTransform(tfWorldFrameName_, tfHeadImuFrameName_, t, rclcpp::Duration::from_seconds(0.05)))
+        if (tfBuffer_.canTransform(tfWorldFrameName_, tfHeadImuFrameName_, tf2::TimePointZero))
         {
-            head0_ = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, t,
-                                               rclcpp::Duration::from_seconds(0.05));
+            head0_ = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, tf2::TimePointZero);
             head0_.header.stamp = t;
             haveHead0_ = true;
             RCLCPP_INFO(get_logger(), "Head neutral captured.");
