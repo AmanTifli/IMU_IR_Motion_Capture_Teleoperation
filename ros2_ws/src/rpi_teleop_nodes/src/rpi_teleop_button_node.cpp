@@ -74,22 +74,36 @@ class MouseButtonNode : public rclcpp::Node
     {
         bool pressed = buttonPressed_;
         struct input_event ev;
-        ssize_t n = read(mouseFd_, &ev, sizeof(ev));
-        if (n == -1)
+
+        // Drain all pending events in the buffer
+        while (true)
         {
-            if (errno == EAGAIN || errno == EWOULDBLOCK)
-                return pressed; // no more events
+            ssize_t n = read(mouseFd_, &ev, sizeof(ev));
+            if (n == -1)
+            {
+                if (errno == EAGAIN || errno == EWOULDBLOCK)
+                {
+                    // No more events waiting
+                    break;
+                }
+                else
+                {
+                    RCLCPP_ERROR(this->get_logger(), "Read error: %s", strerror(errno));
+                    return false;
+                }
+            }
+
+            if (n == sizeof(ev))
+            {
+                if (ev.type == EV_KEY && ev.code == BTN_LEFT)
+                {
+                    pressed = (ev.value != 0);
+                }
+            }
             else
             {
-                RCLCPP_ERROR(this->get_logger(), "Read error: %s", strerror(errno));
-                return false;
-            }
-        }
-        if (n == sizeof(ev))
-        {
-            if (ev.type == EV_KEY && ev.code == BTN_LEFT)
-            {
-                pressed = (ev.value != 0);
+                // Partial read
+                break;
             }
         }
 
