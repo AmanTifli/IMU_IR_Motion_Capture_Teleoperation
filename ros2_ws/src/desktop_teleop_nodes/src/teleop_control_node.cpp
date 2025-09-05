@@ -1,3 +1,4 @@
+#include "teleop_messages/msg/controller_pressed.hpp"
 #include "tf2_ros/buffer.h"
 #include "tf2_ros/transform_listener.h"
 #include <geometry_msgs/msg/twist_stamped.hpp>
@@ -5,18 +6,10 @@
 #include <moveit_msgs/srv/servo_command_type.hpp>
 #include <rclcpp/logging.hpp>
 #include <rclcpp/node.hpp>
+#include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <tf2/LinearMath/Transform.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
-
-// keyboard input detection
-#include <atomic>
-#include <chrono>
-#include <fcntl.h>      // For fcntl()
-#include <sys/select.h> // For select()
-#include <termios.h>
-#include <thread>
-#include <unistd.h>
 
 namespace // file constants
 {
@@ -26,6 +19,8 @@ static const std::string NODE_NAME = "teleop_control_node";
 namespace teleop_tracking
 {
 using TransformStamped = geometry_msgs::msg::TransformStamped;
+using ControllerPressedMsg = teleop_messages::msg::ControllerPressed;
+using std::placeholders::_1;
 
 class TeleopControlNode : public rclcpp::Node
 {
@@ -39,10 +34,12 @@ class TeleopControlNode : public rclcpp::Node
     rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr twistPublisher_;
     rclcpp::Client<moveit_msgs::srv::ServoCommandType>::SharedPtr client_;
 
-    // keyboard input detection
-    std::atomic<bool> moveTriggerPressed_{false};
-    std::thread triggerListenerThread_;
-    const char TRIGGER_CHAR = ' ';
+    // control input detection
+    std::string buttonPressedTopic_;
+    bool moveTriggerPressed_{false};
+    rclcpp::Subscription<ControllerPressedMsg>::SharedPtr controllerPressedSubscriber_;
+
+    // movement scaling
     const double MOVEMENT_SCALE_FACTOR = 1000.0;
 
   public:
@@ -51,6 +48,7 @@ class TeleopControlNode : public rclcpp::Node
         // params
         tfWorldFrame_ = this->declare_parameter<std::string>("world_frame", "operator_world");
         tfControllerFrame_ = this->declare_parameter<std::string>("controller_frame", "controller_tool_aligned");
+        buttonPressedTopic_ = this->declare_parameter<std::string>("button_pressed_topic", "/rpi_button/pressed");
 
         // tf2 initialization
         tfBuffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
@@ -59,8 +57,10 @@ class TeleopControlNode : public rclcpp::Node
         // publishers
         twistPublisher_ = this->create_publisher<geometry_msgs::msg::TwistStamped>("/servo_node/delta_twist_cmds", 10);
 
-        // teleop trigger
-        triggerListenerThread_ = std::thread(&TeleopControlNode::keyListener, this);
+        // subscibers
+        controllerPressedSubscriber_ = this->create_subscription<teleop_messages::msg ::ControllerPressed>(
+            buttonPressedTopic_, rclcpp::SensorDataQoS(),
+            std::bind(&TeleopControlNode::onReadControllerPose, this, _1));
 
         // timers
         double cameraFps = 60.0;
@@ -74,53 +74,6 @@ class TeleopControlNode : public rclcpp::Node
     }
 
   private:
-    void keyListener()
-    {
-        struct termios oldt, newt;
-        tcgetattr(STDIN_FILENO, &oldt);
-        newt = oldt;
-        newt.c_lflag &= ~(ICANON | ECHO); // Non-canonical mode, no echo
-        tcsetattr(STDIN_FILENO, TCSANOW, &newt);
-
-        // Set stdin to non-blocking
-        int flags = fcntl(STDIN_FILENO, F_GETFL, 0);
-        fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK);
-
-        while (rclcpp::ok())
-        {
-            fd_set set;
-            struct timeval timeout;
-            FD_ZERO(&set);
-            FD_SET(STDIN_FILENO, &set);
-
-            timeout.tv_sec = 0;
-            timeout.tv_usec = 0;
-
-            int rv = select(STDIN_FILENO + 1, &set, NULL, NULL, &timeout);
-            if (rv > 0)
-            {
-                char c;
-                if (read(STDIN_FILENO, &c, 1) > 0)
-                {
-                    if (c == TRIGGER_CHAR)
-                    {
-                        moveTriggerPressed_ = true;
-                    }
-                }
-            }
-            else
-            {
-                // Nothing pressed – if previously pressed, reset flag
-                moveTriggerPressed_ = false;
-            }
-
-            std::this_thread::sleep_for(std::chrono::milliseconds(10)); // Prevent CPU hogging
-        }
-
-        // Restore terminal
-        tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
-    }
-
     void callServoCommandSwitchService()
     {
         client_ = this->create_client<moveit_msgs::srv::ServoCommandType>("/servo_node/switch_command_type");
@@ -196,6 +149,8 @@ class TeleopControlNode : public rclcpp::Node
 
         lastControllerFrame_ = controllerFrame;
     }
+
+    void onControllerButtonMsg(const ControllerPressedMsg::SharedPtr msg) { moveTriggerPressed_ = msg->is_pressed; }
 
     // Compute delta transform between two TransformStamped
     geometry_msgs::msg::TransformStamped computeDeltaFromTfMsg(const geometry_msgs::msg::TransformStamped &last,
