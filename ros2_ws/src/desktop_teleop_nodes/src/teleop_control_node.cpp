@@ -60,7 +60,7 @@ class TeleopControlNode : public rclcpp::Node
         // subscibers
         controllerPressedSubscriber_ = this->create_subscription<teleop_messages::msg ::ControllerPressed>(
             buttonPressedTopic_, rclcpp::SensorDataQoS(),
-            std::bind(&TeleopControlNode::onReadControllerPose, this, _1));
+            std::bind(&TeleopControlNode::onControllerButtonMsg, this, _1));
 
         // timers
         double cameraFps = 60.0;
