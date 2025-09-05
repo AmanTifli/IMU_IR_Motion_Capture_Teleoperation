@@ -74,7 +74,7 @@ class MouseButtonNode : public rclcpp::Node
 
     bool isButtonPressed()
     {
-        bool pressed = false;
+        bool pressed = buttonPressed_;
         struct input_event ev;
         ssize_t n = read(mouseFd_, &ev, sizeof(ev));
         if (n == -1)
@@ -84,7 +84,7 @@ class MouseButtonNode : public rclcpp::Node
             else
             {
                 RCLCPP_ERROR(this->get_logger(), "Read error: %s", strerror(errno));
-                return pressed;
+                return false;
             }
         }
         if (n == sizeof(ev))
@@ -99,7 +99,7 @@ class MouseButtonNode : public rclcpp::Node
     }
 
     int mouseFd_;
-    bool buttonPressed_;
+    bool buttonPressed_ = false;
     bool lastState_;
     rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr publisher_;
     rclcpp::TimerBase::SharedPtr timer_;
