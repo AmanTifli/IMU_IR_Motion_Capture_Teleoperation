@@ -7,14 +7,16 @@
 #include <string>
 #include <unistd.h>
 
+namespace
+{
+const std::string NODE_NAME = "teleop_button_node";
+} // namespace
+
 class MouseButtonNode : public rclcpp::Node
 {
   public:
-    MouseButtonNode() : Node("mouse_button_node"), mouseFd_(-1), buttonPressed_(false)
+    MouseButtonNode() : Node("teleop_button_node"), mouseFd_(-1), buttonPressed_(false)
     {
-        // std::string devicePath = this->declare_parameter<std::string>(
-        //     "device_path", "/dev/input/by-id/usb-Logitech_Wireless_Receiver-event-mouse");
-
         this->declare_parameter<std::string>("device_path");
 
         std::string devicePath;
