@@ -1,6 +1,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/input.h>
+#include <rclcpp/logging.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/bool.hpp>
 #include <string.h>
@@ -55,23 +56,20 @@ class MouseButtonNode : public rclcpp::Node
   private:
     void timerCallback()
     {
-        // Poll events
-        while (true)
+        buttonPressed_ = isButtonPressed();
+
+        // only print info if state changed
+        if (buttonPressed_ != lastState_)
         {
-            buttonPressed_ = isButtonPressed();
-
-            // only print info if state changed
-            if (buttonPressed_ != lastState_)
-            {
-                RCLCPP_INFO(this->get_logger(), "Button state changed: %d", buttonPressed_);
-            }
+            RCLCPP_INFO(this->get_logger(), "Button state changed: %d", buttonPressed_);
         }
-
         std_msgs::msg::Bool msg;
         msg.data = buttonPressed_;
         publisher_->publish(msg);
 
         lastState_ = buttonPressed_;
+
+        RCLCPP_INFO(this->get_logger(), "State: %d", buttonPressed_);
     }
 
     bool isButtonPressed()
