@@ -63,7 +63,7 @@ class MouseButtonNode : public rclcpp::Node
             // only print info if state changed
             if (buttonPressed_ != lastState_)
             {
-                RCLCPP_INFO(this->get_logger(), "Button state changed: %b", buttonPressed_);
+                RCLCPP_INFO(this->get_logger(), "Button state changed: %d", buttonPressed_);
             }
         }
 
