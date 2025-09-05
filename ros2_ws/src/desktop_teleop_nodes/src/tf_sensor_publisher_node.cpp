@@ -2,11 +2,14 @@
 #include "rcl_interfaces/msg/set_parameters_result.hpp"
 #include "sensor_msgs/msg/imu.hpp"
 #include "teleop_messages/msg/controller_pose.hpp"
+#include "teleop_messages/msg/controller_pressed.hpp"
 #include <Eigen/Geometry>
+#include <Eigen/src/Core/util/IndexedViewHelper.h>
 #include <memory>
 #include <rclcpp/logging.hpp>
 #include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <rclcpp/subscription.hpp>
 #include <tf2/LinearMath/Quaternion.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 #include <tf2_ros/buffer.h>
@@ -17,8 +20,6 @@
 namespace // constants
 {
 static const std::string NODE_NAME = "tf_sensor_publisher";
-static const std::string RPI_POSE_TOPIC = "/rpi_led/pose";
-static const std::string RPI_HAT_IMU_TOPIC = "/rpi_imu/hat";
 }; // namespace
 
 namespace teleop_tracking
@@ -28,16 +29,20 @@ using geometry_msgs::msg::TransformStamped;
 using std::placeholders::_1;
 using ControllerPoseMsg = teleop_messages::msg::ControllerPose;
 using PoseMsg = geometry_msgs::msg::Pose;
+using ControllerPressedMsg = teleop_messages::msg::ControllerPressed;
 
 class TfSensorPublisherNode : public rclcpp::Node
 {
   private:
-    // subscribers for IR-LED messages
-    // rclcpp::Subscription<PoseStamped>::SharedPtr ledPoseSubscriber_;
+    // subscribers
     rclcpp::Subscription<ControllerPoseMsg>::SharedPtr controllerPoseSubscriber_;
-
-    // subscrubers for IMU messages
     rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr imuMessageSubscriber_;
+    rclcpp::Subscription<ControllerPressedMsg>::SharedPtr controllerPressedSubscriber_;
+
+    // subscribed topics
+    std::string rpiPoseTopic_;
+    std::string rpiHatImuTopic;
+    std::string rpiControllerPressedTopic_;
 
     // TF
     std::shared_ptr<tf2_ros::TransformBroadcaster> tfBroadcaster_;
@@ -67,9 +72,18 @@ class TfSensorPublisherNode : public rclcpp::Node
     double emaAlpha_;
     double cameraFps_;
 
+    // controller button logic
+    bool lastButtonState_ = false;
+
   public:
     TfSensorPublisherNode() : rclcpp::Node(NODE_NAME)
     {
+        // subscribed topics
+        rpiPoseTopic_ = this->declare_parameter<std::string>("controller_pose_topic", "/rpi_led/pose");
+        rpiHatImuTopic = this->declare_parameter<std::string>("hat_imu_topic", "/rpi_imu/hat");
+        rpiControllerPressedTopic_ =
+            this->declare_parameter<std::string>("controller_pressed_topic", "/rpi_button/pressed");
+
         // Frames
         tfWorldFrameName_ = this->declare_parameter<std::string>("world_frame", "operator_world");
         tfHeadImuFrameName_ = this->declare_parameter<std::string>("head_frame", "head_base");
@@ -109,10 +123,13 @@ class TfSensorPublisherNode : public rclcpp::Node
 
         // initialize subscribers
         controllerPoseSubscriber_ = create_subscription<ControllerPoseMsg>(
-            RPI_POSE_TOPIC, rclcpp::SensorDataQoS(),
+            rpiPoseTopic_, rclcpp::SensorDataQoS(),
             std::bind(&TfSensorPublisherNode::controllerPoseMsgCallback, this, _1));
         imuMessageSubscriber_ = create_subscription<sensor_msgs::msg::Imu>(
-            RPI_HAT_IMU_TOPIC, rclcpp::SensorDataQoS(), std::bind(&TfSensorPublisherNode::imuHatMSgCallback, this, _1));
+            rpiHatImuTopic, rclcpp::SensorDataQoS(), std::bind(&TfSensorPublisherNode::imuHatMSgCallback, this, _1));
+        controllerPressedSubscriber_ = create_subscription<ControllerPressedMsg>(
+            rpiControllerPressedTopic_, rclcpp::SensorDataQoS(),
+            std::bind(&TfSensorPublisherNode::controllerPressedCallback, this, _1));
 
         // tf initialization
         tfStaticBroadcaster_ = std::make_shared<tf2_ros::StaticTransformBroadcaster>(this);
@@ -155,7 +172,11 @@ class TfSensorPublisherNode : public rclcpp::Node
         RCLCPP_INFO_ONCE(this->get_logger(), "Published frame %s with child %s", tfCameraOpticalFrameName_.c_str(),
                          tfControllerFrameName_.c_str());
 
-        trySetHeadNeutral(timeStamp);
+        // set the head neutral for rotation compenstation
+        if (!haveHead0_)
+        {
+            setHeadNeutral(timeStamp);
+        }
 
         bool canTf = tfBuffer_.canTransform(tfHeadImuFrameName_, tfCameraOpticalFrameName_, timeStamp,
                                             rclcpp::Duration::from_seconds(0.05));
@@ -346,11 +367,10 @@ class TfSensorPublisherNode : public rclcpp::Node
         const double trimYawDeg = imuTrimYaw_;
         tf2::Quaternion qTrim;
         qTrim.setRPY(trimRollDeg * d2r, trimPitchDeg * d2r, trimYawDeg * d2r);
-        qTrim.normalize();
-
-        // 4) Compose: world->head = world->sensor * (sensor->head)
-        // (Apply MOUNT first to fix axes, then TRIM for small zeroing.)
-        tf2::Quaternion qHead = qSensor * qMount * qTrim;
+        qTrim.normalize()
+            // 4) Compose: world->head = world->sensor * (sensor->head)
+            // (Apply MOUNT first to fix axes, then TRIM for small zeroing.)
+            tf2::Quaternion qHead = qSensor * qMount * qTrim;
         qHead.normalize();
 
         geometry_msgs::msg::TransformStamped t;
@@ -370,6 +390,19 @@ class TfSensorPublisherNode : public rclcpp::Node
         tf2::Matrix3x3(qHead).getRPY(r, p, y);
         RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), 5000, "head_base RPY [deg]  roll=%.2f  pitch=%.2f yaw=%.2f",
                              r * 180.0 / M_PI, p * 180.0 / M_PI, y * 180.0 / M_PI);
+    }
+
+    void controllerPressedCallback(const ControllerPressedMsg::SharedPtr msg)
+    {
+        bool buttonState = msg->is_pressed;
+        if (buttonState && !lastButtonState_)
+        {
+            // reset head reference on teleop engage
+            setHeadNeutral(this->now());
+            RCLCPP_INFO(this->get_logger(), "Teleop engaged, head neutral reset.");
+        }
+
+        lastButtonState_ = buttonState;
     }
 
     void publishStaticImuCamera()
@@ -413,13 +446,8 @@ class TfSensorPublisherNode : public rclcpp::Node
                     tfCameraFrameName_.c_str(), tfCameraOpticalFrameName_.c_str(), 0.0, 0.0, 0.0, roll, pitch, yaw);
     }
 
-    void trySetHeadNeutral(const rclcpp::Time &t)
+    void setHeadNeutral(const rclcpp::Time &t)
     {
-        if (haveHead0_)
-        {
-            return;
-        }
-
         if (tfBuffer_.canTransform(tfWorldFrameName_, tfHeadImuFrameName_, t, rclcpp::Duration::from_seconds(0.05)))
         {
             head0_ = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, t,
