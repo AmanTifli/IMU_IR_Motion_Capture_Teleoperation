@@ -367,10 +367,10 @@ class TfSensorPublisherNode : public rclcpp::Node
         const double trimYawDeg = imuTrimYaw_;
         tf2::Quaternion qTrim;
         qTrim.setRPY(trimRollDeg * d2r, trimPitchDeg * d2r, trimYawDeg * d2r);
-        qTrim.normalize()
-            // 4) Compose: world->head = world->sensor * (sensor->head)
-            // (Apply MOUNT first to fix axes, then TRIM for small zeroing.)
-            tf2::Quaternion qHead = qSensor * qMount * qTrim;
+        qTrim.normalize();
+        // 4) Compose: world->head = world->sensor * (sensor->head)
+        // (Apply MOUNT first to fix axes, then TRIM for small zeroing.)
+        tf2::Quaternion qHead = qSensor * qMount * qTrim;
         qHead.normalize();
 
         geometry_msgs::msg::TransformStamped t;
