@@ -102,7 +102,7 @@ class MetricsAnalysisNode : public rclcpp::Node
             double dxComp = comp.transform.translation.x - neutralCompX_;
             double dYaw = yaw - neutralYaw_;
 
-            double percentage_improvement = ((dxRaw - dxComp) / dxRaw) * 100.0;
+            double percentage_improvement = ((std::abs(dxRaw) - std::abs(dxComp)) / std::abs(dxRaw)) * 100.0;
 
             RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 500,
                                  "HeadYaw=%.2f deg | Delta X_raw=%.3f m | DeltaX_comp=%.3f m | Improvement %.3f %%",
