@@ -70,6 +70,7 @@ class TeleopControlNode : public rclcpp::Node
 
         RCLCPP_INFO(this->get_logger(), "Teleop Control Node initialzied");
 
+        // enable twist command type
         callServoCommandSwitchService();
     }
 
@@ -150,7 +151,16 @@ class TeleopControlNode : public rclcpp::Node
         lastControllerFrame_ = controllerFrame;
     }
 
-    void onControllerButtonMsg(const ControllerPressedMsg::SharedPtr msg) { moveTriggerPressed_ = msg->is_pressed; }
+    void onControllerButtonMsg(const ControllerPressedMsg::SharedPtr msg)
+    {
+        moveTriggerPressed_ = msg->is_pressed;
+
+        if (moveTriggerPressed_)
+        {
+            RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 2000,
+                                 "Received teleop command, moving robot...");
+        }
+    }
 
     // Compute delta transform between two TransformStamped
     geometry_msgs::msg::TransformStamped computeDeltaFromTfMsg(const geometry_msgs::msg::TransformStamped &last,
