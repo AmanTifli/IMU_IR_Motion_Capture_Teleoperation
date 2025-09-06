@@ -6,6 +6,7 @@
 #include "teleop_messages/msg/controller_pressed.hpp"
 #include <Eigen/Geometry>
 #include <Eigen/src/Core/util/IndexedViewHelper.h>
+#include <cmath>
 #include <memory>
 #include <rclcpp/logging.hpp>
 #include <rclcpp/qos.hpp>
@@ -106,7 +107,7 @@ class TfSensorPublisherNode : public rclcpp::Node
         camImuTz_ = this->declare_parameter<double>("imu_to_camera.tz", 0.025);
         camImuRollDeg_ = this->declare_parameter<double>("imu_to_camera.roll_deg", 0.0);
         camImuPitchDeg_ = this->declare_parameter<double>("imu_to_camera.pitch_deg", 0.0);
-        camImuYawDeg_ = this->declare_parameter<double>("imu_to_camera.yaw_deg", 26.0);
+        camImuYawDeg_ = this->declare_parameter<double>("imu_to_camera.yaw_deg", 68.0);
 
         // imu mount angle trim
         imuTrimRoll_ = this->declare_parameter<double>("imu_trim.roll_deg", 0.0);
@@ -379,11 +380,25 @@ class TfSensorPublisherNode : public rclcpp::Node
         tf2::fromMsg(msg->orientation, qSensor);
         qSensor.normalize();
 
-        // 2) MOUNT: sensor -> head axes (big 90° fixes)
-        const double mountRollDeg = 90.0;
-        tf2::Quaternion qMount;
-        qMount.setRPY(mountRollDeg * d2r, 0, 0);
-        qMount.normalize();
+        // Convert to Eigen for axis remap
+        Eigen::Quaterniond qEig(qSensor.w(), qSensor.x(), qSensor.y(), qSensor.z());
+        Eigen::Matrix3d R_A = qEig.toRotationMatrix();
+
+        // Axis permutation (swap Y and Z)
+        // Rotation matrix:
+        // 1 0 0
+        // 0 0 1
+        // 0 1 0
+        Eigen::Matrix3d M;
+        M << 1, 0, 0, 0, 0, 1, 0, 1, 0;
+
+        // Apply remap
+        Eigen::Matrix3d R_B = M * R_A * M.transpose();
+        Eigen::Quaterniond qEigB(R_B);
+
+        // Convert back to tf2
+        tf2::Quaternion qRemap(qEigB.x(), qEigB.y(), qEigB.z(), qEigB.w());
+        qRemap.normalize();
 
         // 3) TRIM: small neutral offsets so head_base ≈ world at neutral
         const double trimRollDeg = imuTrimRoll_;
@@ -394,7 +409,7 @@ class TfSensorPublisherNode : public rclcpp::Node
         qTrim.normalize();
         // 4) Compose: world->head = world->sensor * (sensor->head)
         // (Apply MOUNT first to fix axes, then TRIM for small zeroing.)
-        tf2::Quaternion qHead = qSensor * qMount * qTrim;
+        tf2::Quaternion qHead = qRemap * qTrim;
         qHead.normalize();
 
         geometry_msgs::msg::TransformStamped t;
@@ -410,10 +425,10 @@ class TfSensorPublisherNode : public rclcpp::Node
         RCLCPP_INFO_ONCE(this->get_logger(), "Published frame %s with child %s", tfWorldFrameName_.c_str(),
                          tfHeadImuFrameName_.c_str());
 
-        double r, p, y;
-        tf2::Matrix3x3(qHead).getRPY(r, p, y);
-        RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), 5000, "head_base RPY [deg]  roll=%.2f  pitch=%.2f yaw=%.2f",
-                             r * 180.0 / M_PI, p * 180.0 / M_PI, y * 180.0 / M_PI);
+        // double r, p, y;
+        // tf2::Matrix3x3(qHead).getRPY(r, p, y);
+        // RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), 5000, "head_base RPY [deg]  roll=%.2f  pitch=%.2f yaw=%.2f",
+        //                      r * 180.0 / M_PI, p * 180.0 / M_PI, y * 180.0 / M_PI);
     }
 
     void controllerPressedCallback(const ControllerPressedMsg::SharedPtr msg)
