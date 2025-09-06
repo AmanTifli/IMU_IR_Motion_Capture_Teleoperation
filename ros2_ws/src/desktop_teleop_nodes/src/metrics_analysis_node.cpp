@@ -36,7 +36,9 @@ class MetricsAnalysisNode : public rclcpp::Node
 
     // Neutral samples
     bool haveNeutral_{false};
-    double neutralRawX_{0.0}, neutralCompX_{0.0}, neutralYaw_{0.0};
+    double neutralRawX_{0.0}, neutralRawY_{0.0}, neutralRawZ_{0.0};
+    double neutralCompX_{0.0}, neutralCompY_{0.0}, neutralCompZ_{0.0};
+    double neutralRoll_{0.0}, neutralPitch_{0.0}, neutralYaw_{0.0};
 
     rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr resetNeutralSrv_;
 
@@ -90,23 +92,61 @@ class MetricsAnalysisNode : public rclcpp::Node
             if (!haveNeutral_)
             {
                 neutralRawX_ = raw.transform.translation.x;
+                neutralRawY_ = raw.transform.translation.y;
+                neutralRawZ_ = raw.transform.translation.z;
+
                 neutralCompX_ = comp.transform.translation.x;
+                neutralCompY_ = comp.transform.translation.y;
+                neutralCompZ_ = comp.transform.translation.z;
+
+                neutralRoll_ = roll;
+                neutralPitch_ = pitch;
                 neutralYaw_ = yaw;
+
                 haveNeutral_ = true;
                 RCLCPP_INFO(this->get_logger(), "Captured neutral positions: raw=%.3f, comp=%.3f", neutralRawX_,
                             neutralCompX_);
+
+                RCLCPP_INFO(this->get_logger(),
+                            "Captured neutral:\n"
+                            "  Raw    [X=%.3f, Y=%.3f, Z=%.3f]\n"
+                            "  Comp   [X=%.3f, Y=%.3f, Z=%.3f]\n"
+                            "  HeadRPY [Roll=%.2f°, Pitch=%.2f°, Yaw=%.2f°]",
+                            neutralRawX_, neutralRawY_, neutralRawZ_, neutralCompX_, neutralCompY_, neutralCompZ_,
+                            neutralRoll_ * 180.0 / M_PI, neutralPitch_ * 180.0 / M_PI, neutralYaw_ * 180.0 / M_PI);
                 return;
             }
 
+            // Raw deltas
             double dxRaw = raw.transform.translation.x - neutralRawX_;
-            double dxComp = comp.transform.translation.x - neutralCompX_;
-            double dYaw = yaw - neutralYaw_;
+            double dyRaw = raw.transform.translation.y - neutralRawY_;
+            double dzRaw = raw.transform.translation.z - neutralRawZ_;
 
-            double percentage_improvement = ((std::abs(dxRaw) - std::abs(dxComp)) / std::abs(dxRaw)) * 100.0;
+            // Comp deltas
+            double dxComp = comp.transform.translation.x - neutralCompX_;
+            double dyComp = comp.transform.translation.y - neutralCompY_;
+            double dzComp = comp.transform.translation.z - neutralCompZ_;
+
+            // Norms (total displacement)
+            double normRaw = std::sqrt(dxRaw * dxRaw + dyRaw * dyRaw + dzRaw * dzRaw);
+            double normComp = std::sqrt(dxComp * dxComp + dyComp * dyComp + dzComp * dzComp);
+
+            // Improvements
+            auto improvement = [](double raw, double comp)
+            { return (std::abs(raw) > 1e-6) ? ((std::abs(raw) - std::abs(comp)) / std::abs(raw)) * 100.0 : 0.0; };
+            double impX = improvement(dxRaw, dxComp);
+            double impY = improvement(dyRaw, dyComp);
+            double impZ = improvement(dzRaw, dzComp);
+            double impNorm = improvement(normRaw, normComp);
 
             RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 500,
-                                 "HeadYaw=%.2f deg | Delta X_raw=%.3f m | DeltaX_comp=%.3f m | Improvement %.3f %%",
-                                 dYaw * 180.0 / M_PI, dxRaw, dxComp, percentage_improvement);
+                                 "Head [R=%.2f P=%.2f Y=%.2f deg] | "
+                                 "dX raw=%.3f comp=%.3f (%.1f%%) | "
+                                 "dY raw=%.3f comp=%.3f (%.1f%%) | "
+                                 "dZ raw=%.3f comp=%.3f (%.1f%%) | "
+                                 "Norm raw=%.3f comp=%.3f (%.1f%%)",
+                                 roll * 180.0 / M_PI, pitch * 180.0 / M_PI, yaw * 180.0 / M_PI, dxRaw, dxComp, impX,
+                                 dyRaw, dyComp, impY, dzRaw, dzComp, impZ, normRaw, normComp, impNorm);
         }
         else
         {
