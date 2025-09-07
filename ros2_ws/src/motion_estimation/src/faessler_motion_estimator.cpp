@@ -88,13 +88,9 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     cv::Mat mask = getBoundsMask(hsvFrame);
     std::vector<Contour> contours = getContours(mask, MAX_TRACKED_POINTS);
 
-    // RCLCPP_INFO(logger_, "No. contours: %zu", contours.size());
-
     // carry out algorithm from the Faessler paper
     if (contours.size() >= MIN_NUMBER_DETECTIONS)
     {
-        // RCLCPP_INFO(logger_, "Minimum number of detections found: %lu", contours.size());
-
         const std::vector<Point2f> detections = calculateContourCentroids(contours);
         // sortCentroids(detections);
         std::optional<Correspondences> correspondences = std::nullopt;
@@ -189,6 +185,10 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
                              2); // Z
                 }
             }
+        }
+        else
+        {
+            RCLCPP_WARN(logger_, "solvePnP failed!");
         }
 
         // Show the result
@@ -499,7 +499,7 @@ FaesslerLedMotionEstimator::solvePnPFromCorrespondences(const Correspondences &c
     // carry out pose estimation from correspondences
     cv::Mat rvec, tvec;
     std::optional<PnpPose> result = std::nullopt;
-    if (objectPoints.size() >= 4)
+    if (objectPoints.size() >= MIN_NUMBER_DETECTIONS)
     {
         bool pnpSuccess = cv::solvePnP(objectPoints, imagePoints, intrinsicMatrixK_, distortionMatrix_, rvec, tvec,
                                        false, cv::SOLVEPNP_EPNP);
