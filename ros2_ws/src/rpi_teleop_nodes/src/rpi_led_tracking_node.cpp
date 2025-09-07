@@ -56,6 +56,7 @@ class RpiLedTrackingNode : public rclcpp::Node
     double reprojectionErrorMaximum_;
     long frameCount_ = 0;
     rclcpp::Time lastFpsTime_;
+    double lastEffectiveFps_ = 0;
 
   public:
     RpiLedTrackingNode() : Node(NODE_NAME)
@@ -261,6 +262,11 @@ class RpiLedTrackingNode : public rclcpp::Node
             lastFpsTime_ = now;
 
             profilingMsg.effective_fps = fps;
+            lastEffectiveFps_ = fps;
+        }
+        else
+        {
+            profilingMsg.effective_fps = lastEffectiveFps_;
         }
 
         profilingPublisher_->publish(profilingMsg);
