@@ -24,24 +24,6 @@ static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
 } // namespace
 
-// DELETE LATER
-void sortCentroids(std::vector<Point2f> &centroids)
-{
-    if (centroids.size() != 5)
-        throw std::runtime_error("Expected exactly 5 centroids");
-
-    // Sort by y-coordinate (top to bottom)
-    std::sort(centroids.begin(), centroids.end(), [](const Point2f &a, const Point2f &b) { return a.y < b.y; });
-
-    // Extract middle and bottom slices
-    auto middleBegin = centroids.begin() + 1;
-    auto bottomBegin = centroids.begin() + 3;
-
-    // Sort middle and bottom rows by x-coordinate (left to right)
-    std::sort(middleBegin, middleBegin + 2, [](const Point2f &a, const Point2f &b) { return a.x < b.x; });
-    std::sort(bottomBegin, bottomBegin + 2, [](const Point2f &a, const Point2f &b) { return a.x < b.x; });
-}
-
 FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger)
     : config_(config), logger_(logger)
 {
