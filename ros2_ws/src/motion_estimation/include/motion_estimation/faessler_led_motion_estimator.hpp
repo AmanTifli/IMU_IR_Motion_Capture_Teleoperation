@@ -46,7 +46,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
 {
   private:
     // constants
-    const size_t NUMBER_OF_LEDs = 5;
+    const size_t MIN_NUMBER_DETECTIONS = 5;
 
     // detection variables
     float lowestReprojectionError_ = std::numeric_limits<float>::infinity();
@@ -57,6 +57,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     const float MIN_VOTE_LIMIT_FACTOR = 0.5f;
     size_t minimumHistogramVoteLimit_;
     const LedMotionEstimatorConfig config_;
+    size_t lastNumberDetections_ = 0;
 
     // faessler paper
     const float CORRESPONDANCE_THRESHOLD = 7.0f;

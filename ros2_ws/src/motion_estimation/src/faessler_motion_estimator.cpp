@@ -109,13 +109,13 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     // RCLCPP_INFO(logger_, "No. contours: %zu", contours.size());
 
     // carry out algorithm from the Faessler paper
-    if (contours.size() == NUMBER_OF_LEDs)
+    if (contours.size() >= MIN_NUMBER_DETECTIONS)
     {
         const std::vector<Point2f> detections = calculateContourCentroids(contours);
         // sortCentroids(detections);
         std::optional<Correspondences> correspondences = std::nullopt;
 
-        if (prevDetections.size() == NUMBER_OF_LEDs && lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR)
+        if (prevDetections.size() == lastNumberDetections_ && lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR)
         {
             RCLCPP_DEBUG(logger_, "Using Lucas-Kanade for correspondence prediction");
             // First step: carry out Lucas-Kanade if possible
@@ -170,6 +170,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
 
             result.success = true;
             result.reprojectionErr = reprojectionErr;
+            lastNumberDetections_ = contours.size();
 
             // visualization code
             if (debugVisualizeEnable)
@@ -262,7 +263,7 @@ FaesslerLedMotionEstimator::getCorrespondencesLucasKanade(const cv::Mat &videoFr
                                                           const std::vector<Point2f> &detections)
 {
     bool lucasKanadeOk = false;
-    if (prevDetections.size() == 5)
+    if (lastNumberDetections_ == detections.size())
     {
         std::vector<Point2f> predictedDetections = predictLucasKanade(videoFrame, detections);
         lucasKanadeOk = (predictedDetections.size() > 0);
