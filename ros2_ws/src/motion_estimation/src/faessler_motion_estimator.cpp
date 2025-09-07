@@ -93,7 +93,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     // carry out algorithm from the Faessler paper
     if (contours.size() >= MIN_NUMBER_DETECTIONS)
     {
-        RCLCPP_INFO(logger_, "Minimum number of detections found: %lu", contours.size());
+        // RCLCPP_INFO(logger_, "Minimum number of detections found: %lu", contours.size());
 
         const std::vector<Point2f> detections = calculateContourCentroids(contours);
         // sortCentroids(detections);

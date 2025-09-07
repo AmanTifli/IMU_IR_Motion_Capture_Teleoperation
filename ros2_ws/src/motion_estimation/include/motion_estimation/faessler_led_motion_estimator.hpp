@@ -46,7 +46,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
 {
   private:
     // constants
-    const size_t MIN_NUMBER_DETECTIONS = 5;
+    const size_t MIN_NUMBER_DETECTIONS = 4;
 
     // detection variables
     float lowestReprojectionError_ = std::numeric_limits<float>::infinity();
