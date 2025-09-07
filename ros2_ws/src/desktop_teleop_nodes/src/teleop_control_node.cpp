@@ -40,7 +40,8 @@ class TeleopControlNode : public rclcpp::Node
     rclcpp::Subscription<ControllerPressedMsg>::SharedPtr controllerPressedSubscriber_;
 
     // movement scaling
-    const double MOVEMENT_SCALE_FACTOR = 1000.0;
+    const double TRANSLATION_SCALE_FACTOR = 1000.0;
+    const double ROTATION_SCALE_FACTOR = 1.0;
 
   public:
     TeleopControlNode() : Node(NODE_NAME)
@@ -123,17 +124,35 @@ class TeleopControlNode : public rclcpp::Node
                 twistMsg.header.stamp = this->get_clock()->now();
                 twistMsg.header.frame_id = "tool0";
 
-                double moveX = deltaX * MOVEMENT_SCALE_FACTOR;
-                double moveY = deltaY * MOVEMENT_SCALE_FACTOR;
-                double moveZ = deltaZ * MOVEMENT_SCALE_FACTOR;
+                double moveX = deltaX * TRANSLATION_SCALE_FACTOR;
+                double moveY = deltaY * TRANSLATION_SCALE_FACTOR;
+                double moveZ = deltaZ * TRANSLATION_SCALE_FACTOR;
 
                 twistMsg.twist.linear.x = moveX;
                 twistMsg.twist.linear.y = moveY;
                 twistMsg.twist.linear.z = moveZ;
 
-                twistMsg.twist.angular.x = deltaTf.transform.rotation.x;
-                twistMsg.twist.angular.y = deltaTf.transform.rotation.y;
-                twistMsg.twist.angular.z = deltaTf.transform.rotation.z;
+                // calculate rotation velocities
+                tf2::Quaternion qDelta;
+                tf2::fromMsg(deltaTf.transform.rotation, qDelta);
+                qDelta.normalize();
+
+                rclcpp::Time t_current(controllerFrame->header.stamp);
+                rclcpp::Time t_last(lastControllerFrame_->header.stamp);
+                rclcpp::Duration dt = t_current - t_last;
+                double dtSec = dt.seconds();
+                if (dtSec <= 0.0)
+                {
+                    dtSec = 1e-3; // avoid divide-by-zero, assume 1ms
+                }
+
+                tf2::Vector3 deltaAxis = qDelta.getAxis();
+                double angle = qDelta.getAngle();
+                double deltaAngularVel = angle / dtSec;
+
+                twistMsg.twist.angular.x = deltaAxis.x() * deltaAngularVel * ROTATION_SCALE_FACTOR;
+                twistMsg.twist.angular.y = deltaAxis.y() * deltaAngularVel * ROTATION_SCALE_FACTOR;
+                twistMsg.twist.angular.z = deltaAxis.z() * deltaAngularVel * ROTATION_SCALE_FACTOR;
 
                 twistPublisher_->publish(twistMsg);
             }
