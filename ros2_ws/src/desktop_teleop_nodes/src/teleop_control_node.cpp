@@ -131,9 +131,9 @@ class TeleopControlNode : public rclcpp::Node
                 twistMsg.twist.linear.y = moveY;
                 twistMsg.twist.linear.z = moveZ;
 
-                twistMsg.twist.angular.x = 0.0;
-                twistMsg.twist.angular.x = 0.0;
-                twistMsg.twist.angular.x = 0.0;
+                twistMsg.twist.angular.x = deltaTf.transform.rotation.x;
+                twistMsg.twist.angular.y = deltaTf.transform.rotation.y;
+                twistMsg.twist.angular.z = deltaTf.transform.rotation.z;
 
                 twistPublisher_->publish(twistMsg);
             }
