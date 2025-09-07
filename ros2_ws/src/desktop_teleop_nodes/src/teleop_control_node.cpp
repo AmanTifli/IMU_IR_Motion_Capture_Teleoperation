@@ -1,6 +1,7 @@
 #include "teleop_messages/msg/controller_pressed.hpp"
 #include "tf2_ros/buffer.h"
 #include "tf2_ros/transform_listener.h"
+#include <cmath>
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <memory>
 #include <moveit_msgs/srv/servo_command_type.hpp>
@@ -40,8 +41,8 @@ class TeleopControlNode : public rclcpp::Node
     rclcpp::Subscription<ControllerPressedMsg>::SharedPtr controllerPressedSubscriber_;
 
     // movement scaling
-    const double TRANSLATION_SCALE_FACTOR = 1000.0;
-    const double ROTATION_SCALE_FACTOR = 1.0;
+    double translationScaleFactor_;
+    double rotationScaleFactor_;
 
   public:
     TeleopControlNode() : Node(NODE_NAME)
@@ -50,6 +51,8 @@ class TeleopControlNode : public rclcpp::Node
         tfWorldFrame_ = this->declare_parameter<std::string>("world_frame", "operator_world");
         tfControllerFrame_ = this->declare_parameter<std::string>("controller_frame", "controller_tool_aligned");
         buttonPressedTopic_ = this->declare_parameter<std::string>("button_pressed_topic", "/rpi_button/pressed");
+        translationScaleFactor_ = this->declare_parameter<double>("translation_scale_factor", 1000.0);
+        rotationScaleFactor_ = this->declare_parameter<double>("rotation_scale_factor", 1.0);
 
         // tf2 initialization
         tfBuffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
@@ -124,9 +127,9 @@ class TeleopControlNode : public rclcpp::Node
                 twistMsg.header.stamp = this->get_clock()->now();
                 twistMsg.header.frame_id = "tool0";
 
-                double moveX = deltaX * TRANSLATION_SCALE_FACTOR;
-                double moveY = deltaY * TRANSLATION_SCALE_FACTOR;
-                double moveZ = deltaZ * TRANSLATION_SCALE_FACTOR;
+                double moveX = deltaX * translationScaleFactor_;
+                double moveY = deltaY * translationScaleFactor_;
+                double moveZ = deltaZ * translationScaleFactor_;
 
                 twistMsg.twist.linear.x = moveX;
                 twistMsg.twist.linear.y = moveY;
@@ -150,9 +153,9 @@ class TeleopControlNode : public rclcpp::Node
                 double angle = qDelta.getAngle();
                 double deltaAngularVel = angle / dtSec;
 
-                twistMsg.twist.angular.x = deltaAxis.x() * deltaAngularVel * ROTATION_SCALE_FACTOR;
-                twistMsg.twist.angular.y = deltaAxis.y() * deltaAngularVel * ROTATION_SCALE_FACTOR;
-                twistMsg.twist.angular.z = deltaAxis.z() * deltaAngularVel * ROTATION_SCALE_FACTOR;
+                twistMsg.twist.angular.x = deltaAxis.x() * deltaAngularVel * rotationScaleFactor_;
+                twistMsg.twist.angular.y = deltaAxis.y() * deltaAngularVel * rotationScaleFactor_;
+                twistMsg.twist.angular.z = deltaAxis.z() * deltaAngularVel * rotationScaleFactor_;
 
                 twistPublisher_->publish(twistMsg);
             }
