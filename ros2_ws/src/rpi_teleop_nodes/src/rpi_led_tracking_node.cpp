@@ -125,6 +125,13 @@ class RpiLedTrackingNode : public rclcpp::Node
         // Timer for publishing what the camera sees once a second
         if (imageDebug_)
         {
+            // Configure compression parameters
+            this->declare_parameter<int>("/rpi_led/debug_image/compressed/jpeg_quality", 50);
+            this->set_parameter(rclcpp::Parameter("/rpi_led/debug_image/compressed/jpeg_quality", 50));
+
+            this->declare_parameter<std::string>("/rpi_led/debug_image/compressed/format", "jpeg");
+            this->set_parameter(rclcpp::Parameter("/rpi_led/debug_image/compressed/format", "jpeg"));
+
             // Note: due to use of shared_from_this() this cannot be in the constructor
             // to avoid bad_weak_ptr error
             image_transport::ImageTransport it(shared_from_this());
