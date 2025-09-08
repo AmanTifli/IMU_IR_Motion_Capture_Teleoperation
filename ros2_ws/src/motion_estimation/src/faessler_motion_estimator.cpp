@@ -21,7 +21,7 @@ static std::vector<cv::Mat> DEBUG_RVECS;
 static Indices DEBUG_PROJECTED_LED_INDEX;
 static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
-const float MAXIMUM_CONTOUR_SIZE = 10000;
+const float MAXIMUM_CONTOUR_SIZE = 40.0f;
 
 } // namespace
 
@@ -109,7 +109,6 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
 
         if (radius <= MAXIMUM_CONTOUR_SIZE)
         {
-            RCLCPP_INFO(logger_, "Size of contour: %f", radius);
             filteredContours.push_back(c);
         }
     }
