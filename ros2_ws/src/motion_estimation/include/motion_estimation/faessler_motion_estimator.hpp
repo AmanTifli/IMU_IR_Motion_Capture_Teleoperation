@@ -96,8 +96,8 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     void initialize();
     cv::Mat getBoundsMask(const cv::Mat &hsvFrame);
     std::vector<Contour> getContours(const cv::Mat &mask, const unsigned long maximumContourCount);
-    void getContoursAndCentroids(const cv::Mat &videoFrame, const cv::Mat &mask, std::vector<Contour> &filteredContours,
-                                 std::vector<cv::Point2f> &centroids);
+    std::vector<Contour> getContours(const cv::Mat &videoFrame, const cv::Mat &mask,
+                                     const unsigned long maximumContourCount);
     std::vector<Point2f> calculateContourCentroids(std::vector<Contour> contours);
     double calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec, const Correspondences &correspondences,
                                       const std::vector<Point2f> &detections) const;
