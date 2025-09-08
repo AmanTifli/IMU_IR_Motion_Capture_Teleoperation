@@ -2,6 +2,7 @@
 #include "motion_estimation/faessler_utils.hpp"
 #include <array>
 #include <cstddef>
+#include <numeric>
 #include <opencv2/core/mat.hpp>
 #include <opencv2/core/types.hpp>
 #include <opencv2/highgui.hpp>
@@ -22,6 +23,7 @@ static Indices DEBUG_PROJECTED_LED_INDEX;
 static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
 const float MINIMUM_CONTOUR_CIRCULARITY = 0.7f;
+const double MAX_DISTANCE_FROM_CLUSTER = 200.0;
 
 } // namespace
 
@@ -90,17 +92,21 @@ double getContourBrightness(const cv::Mat &grayFrame, const Contour &contour)
     return cv::mean(roiGray, roiMask)[0];
 }
 
-Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, const cv::Mat &mask,
-                                                 const unsigned long maximumContourCount)
+void FaesslerLedMotionEstimator::getContoursAndCentroids(const cv::Mat &videoFrame, const cv::Mat &mask,
+                                                         Contours &filteredContours,
+                                                         std::vector<cv::Point2f> &centroids)
 {
-    std::vector<Contour> contours;
+    filteredContours.clear();
+    centroids.clear();
+
+    Contours contours;
     cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
 
     if (contours.empty())
-        return contours;
+        return;
 
-    // --- Reject non circular contours ---
-    std::vector<Contour> filteredContours;
+    // --- Step 1: Reject non-circular contours ---
+    Contours circularContours;
     for (const auto &c : contours)
     {
         double area = cv::contourArea(c);
@@ -110,27 +116,63 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
         if (perimeter > 0.0)
             circularity = 4.0 * M_PI * area / (perimeter * perimeter);
 
-        // Keep if circularity above threshold
-        if (circularity >= MINIMUM_CONTOUR_CIRCULARITY)
+        if (circularity >= MINIMUM_CONTOUR_CIRCULARITY) // e.g. 0.7
         {
-            filteredContours.push_back(c);
+            circularContours.push_back(c);
         }
     }
 
-    // --- Get brightest contours ---
-    // Convert mask to grayscale intensity (same size as original input)
+    if (circularContours.empty())
+        return;
+
+    // --- Step 2: Compute centroids ---
+    std::vector<cv::Point2f> circularCentroids = calculateContourCentroids(circularContours);
+    if (circularCentroids.empty())
+        return;
+
+    // --- Step 3: Cluster filter ---
+    cv::Point2f clusterCenter(0, 0);
+    for (const auto &p : circularCentroids)
+        clusterCenter += p;
+    clusterCenter *= 1.0f / static_cast<float>(circularCentroids.size());
+
+    Contours clusteredContours;
+    std::vector<cv::Point2f> clusteredCentroids;
+    for (size_t i = 0; i < circularContours.size(); ++i)
+    {
+        double dist = cv::norm(circularCentroids[i] - clusterCenter);
+        if (dist <= MAX_DISTANCE_FROM_CLUSTER) // e.g. 200 px
+        {
+            clusteredContours.push_back(circularContours[i]);
+            clusteredCentroids.push_back(circularCentroids[i]);
+        }
+    }
+
+    if (clusteredContours.empty())
+        return;
+
+    // --- Step 4: Sort by brightness ---
     cv::Mat grayFrame;
     cv::cvtColor(videoFrame, grayFrame, cv::COLOR_BGR2GRAY);
 
-    // Sort contours by mean brightness inside contour
-    std::sort(filteredContours.begin(), filteredContours.end(), [&](const Contour &a, const Contour &b)
-              { return getContourBrightness(grayFrame, a) > getContourBrightness(grayFrame, b); });
+    std::vector<int> indices(clusteredContours.size());
+    std::iota(indices.begin(), indices.end(), 0);
 
-    // Keep only top N brightest
-    if (filteredContours.size() > maximumContourCount)
-        filteredContours.resize(maximumContourCount);
+    std::sort(indices.begin(), indices.end(),
+              [&](int a, int b)
+              {
+                  return getContourBrightness(grayFrame, clusteredContours[a]) >
+                         getContourBrightness(grayFrame, clusteredContours[b]);
+              });
 
-    return filteredContours;
+    // --- Step 5: Apply top-N limit and populate outputs ---
+    size_t count = std::min(clusteredContours.size(), MAX_TRACKED_POINTS);
+    for (size_t i = 0; i < count; ++i)
+    {
+        int idx = indices[i];
+        filteredContours.push_back(clusteredContours[idx]);
+        centroids.push_back(clusteredCentroids[idx]);
+    }
 }
 
 TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, bool debugVisualizeEnable = false)
@@ -144,12 +186,16 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
 
     cv::Mat mask = getBoundsMask(hsvFrame);
     // std::vector<Contour> contours = getContours(mask, MAX_TRACKED_POINTS);
-    std::vector<Contour> contours = getContours(videoFrame, mask, MAX_TRACKED_POINTS);
+    // std::vector<Contour> contours = getContoursAndCentroids(videoFrame, mask, MAX_TRACKED_POINTS);
+
+    Contours contours;
+    std::vector<Point2f> detections;
+    getContoursAndCentroids(videoFrame, mask, contours, detections);
 
     // carry out algorithm from the Faessler paper
     if (contours.size() >= MIN_NUMBER_DETECTIONS)
     {
-        const std::vector<Point2f> detections = calculateContourCentroids(contours);
+        // const std::vector<Point2f> detections = calculateContourCentroids(contours);
         // sortCentroids(detections);
         std::optional<Correspondences> correspondences = std::nullopt;
 
