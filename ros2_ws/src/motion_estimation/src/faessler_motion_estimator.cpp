@@ -21,7 +21,7 @@ static std::vector<cv::Mat> DEBUG_RVECS;
 static Indices DEBUG_PROJECTED_LED_INDEX;
 static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
-const float MAXIMUM_CONTOUR_SIZE = 40.0f;
+const float MINIMUM_CONTOUR_CIRCULARITY = 0.7f;
 
 } // namespace
 
@@ -99,15 +99,19 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
     if (contours.empty())
         return contours;
 
-    // --- Reject contours above radius threshold ---
+    // --- Reject non circular contours ---
     std::vector<Contour> filteredContours;
     for (const auto &c : contours)
     {
-        float radius;
-        cv::Point2f center;
-        cv::minEnclosingCircle(c, center, radius);
+        double area = cv::contourArea(c);
+        double perimeter = cv::arcLength(c, true);
 
-        if (radius <= MAXIMUM_CONTOUR_SIZE)
+        double circularity = 0.0;
+        if (perimeter > 0.0)
+            circularity = 4.0 * M_PI * area / (perimeter * perimeter);
+
+        // Keep if circularity above threshold
+        if (circularity >= MINIMUM_CONTOUR_CIRCULARITY)
         {
             filteredContours.push_back(c);
         }
