@@ -119,14 +119,14 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
     cv::cvtColor(videoFrame, grayFrame, cv::COLOR_BGR2GRAY);
 
     // Sort contours by mean brightness inside contour
-    std::sort(contours.begin(), contours.end(), [&](const Contour &a, const Contour &b)
+    std::sort(filteredContours.begin(), filteredContours.end(), [&](const Contour &a, const Contour &b)
               { return getContourBrightness(grayFrame, a) > getContourBrightness(grayFrame, b); });
 
     // Keep only top N brightest
-    if (contours.size() > maximumContourCount)
-        contours.resize(maximumContourCount);
+    if (filteredContours.size() > maximumContourCount)
+        filteredContours.resize(maximumContourCount);
 
-    return contours;
+    return filteredContours;
 }
 
 TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, bool debugVisualizeEnable = false)
