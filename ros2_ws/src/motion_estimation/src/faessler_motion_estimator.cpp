@@ -1,5 +1,4 @@
 #include "motion_estimation/faessler_motion_estimator.hpp"
-#include "ament_index_cpp/get_package_share_directory.hpp"
 #include "motion_estimation/faessler_utils.hpp"
 #include <array>
 #include <cstddef>
@@ -22,6 +21,8 @@ static std::vector<cv::Mat> DEBUG_RVECS;
 static Indices DEBUG_PROJECTED_LED_INDEX;
 static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
+const float MAXIMUM_CONTOUR_SIZE = 10000;
+
 } // namespace
 
 FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger)
@@ -89,8 +90,8 @@ double getContourBrightness(const cv::Mat &grayFrame, const Contour &contour)
     return cv::mean(roiGray, roiMask)[0];
 }
 
-Contours getIntensityBasedContours(const cv::Mat &videoFrame, const cv::Mat &mask,
-                                   const unsigned long maximumContourCount)
+Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, const cv::Mat &mask,
+                                                 const unsigned long maximumContourCount)
 {
     std::vector<Contour> contours;
     cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
@@ -98,6 +99,22 @@ Contours getIntensityBasedContours(const cv::Mat &videoFrame, const cv::Mat &mas
     if (contours.empty())
         return contours;
 
+    // --- Reject contours above radius threshold ---
+    std::vector<Contour> filteredContours;
+    for (const auto &c : contours)
+    {
+        float radius;
+        cv::Point2f center;
+        cv::minEnclosingCircle(c, center, radius);
+
+        if (radius <= MAXIMUM_CONTOUR_SIZE)
+        {
+            RCLCPP_INFO(logger_, "Size of contour: %f", radius);
+            filteredContours.push_back(c);
+        }
+    }
+
+    // --- Get brightest contours ---
     // Convert mask to grayscale intensity (same size as original input)
     cv::Mat grayFrame;
     cv::cvtColor(videoFrame, grayFrame, cv::COLOR_BGR2GRAY);
@@ -124,7 +141,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
 
     cv::Mat mask = getBoundsMask(hsvFrame);
     // std::vector<Contour> contours = getContours(mask, MAX_TRACKED_POINTS);
-    std::vector<Contour> contours = getIntensityBasedContours(videoFrame, mask, MAX_TRACKED_POINTS);
+    std::vector<Contour> contours = getContours(videoFrame, mask, MAX_TRACKED_POINTS);
 
     // carry out algorithm from the Faessler paper
     if (contours.size() >= MIN_NUMBER_DETECTIONS)
