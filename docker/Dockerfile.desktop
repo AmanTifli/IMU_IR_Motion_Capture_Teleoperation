@@ -16,15 +16,19 @@ RUN apt-get update && apt-get install -y \
 
 # Create workspace
 WORKDIR /ros2_ws
-COPY src ./src
+COPY ros2_ws/src ./src
 
 # Install ROS dependencies
-RUN apt-get update && rosdep update && \
+RUN apt-get update && \
+    rosdep init && \
+    rosdep update && \
     rosdep install --from-paths src --ignore-src -r -y
+
 
 # Build the workspace
 RUN . /opt/ros/$ROS_DISTRO/setup.sh && \
-    colcon build --symlink-install
+    colcon build --symlink-install --packages-up-to desktop_teleop_nodes
+
 
 # Source setup files automatically
 RUN echo "source /opt/ros/$ROS_DISTRO/setup.bash" >> /root/.bashrc && \
