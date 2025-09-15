@@ -12,7 +12,7 @@
 #include <image_transport/image_transport.hpp>
 #include <memory>
 #include <motion_estimation/base_led_motion_estimator.hpp>
-#include <motion_estimation/faessler_led_motion_estimator.hpp>
+#include <motion_estimation/faessler_motion_estimator.hpp>
 #include <motion_estimation/led_motion_estimator_interface.hpp>
 #include <opencv2/core/eigen.hpp>
 #include <opencv2/videoio.hpp>
