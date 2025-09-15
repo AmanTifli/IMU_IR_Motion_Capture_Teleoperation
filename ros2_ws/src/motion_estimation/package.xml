@@ -3,18 +3,18 @@
 <package format="3">
     <name>motion_estimation</name>
     <version>0.0.1</version>
-    <description>TODO: Package description</description>
+    <description>Motion estimation library for LED-based tracking.</description>
     <maintainer email="ge84gex@mytum.de">aman</maintainer>
     <license>Apache-2.0</license>
 
     <buildtool_depend>ament_cmake</buildtool_depend>
 
+    <!-- Core runtime/build dependencies -->
     <depend>rclcpp</depend>
-    <depend>std_msgs</depend>
-    <depend>image_transport</depend>
-    <depend>cv_bridge</depend>
     <depend>ament_index_cpp</depend>
+    <depend>opencv</depend>
 
+    <!-- Testing -->
     <test_depend>ament_lint_auto</test_depend>
     <test_depend>ament_lint_common</test_depend>
 
