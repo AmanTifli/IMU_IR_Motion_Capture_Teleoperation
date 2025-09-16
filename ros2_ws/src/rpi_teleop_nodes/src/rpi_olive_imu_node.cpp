@@ -61,7 +61,7 @@ class RpiOliveImuNode : public rclcpp::Node
         msgOut.header.stamp = this->now();
         headPublisher_->publish(msgOut);
 
-        RCLCPP_INFO_ONCE(this->get_logger(), "Publishing head imu topic...");
+        RCLCPP_INFO_ONCE(this->get_logger(), "Publishing head imu topic %s...", headPublishTopic_.c_str());
     }
 
     void controllerImuSubCallback(const sensor_msgs::msg::Imu::SharedPtr msg)
@@ -71,7 +71,7 @@ class RpiOliveImuNode : public rclcpp::Node
         msgOut.header.stamp = this->now();
         headPublisher_->publish(msgOut);
 
-        RCLCPP_INFO_ONCE(this->get_logger(), "Publishing controller imu topic...");
+        RCLCPP_INFO_ONCE(this->get_logger(), "Publishing controller imu topic %s...", controllerPublishTopic_.c_str());
     }
 };
 } // namespace teleop_tracking
