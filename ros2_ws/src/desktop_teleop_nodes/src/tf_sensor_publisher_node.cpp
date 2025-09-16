@@ -1,4 +1,5 @@
 #include "geometry_msgs/msg/pose_stamped.hpp"
+#include "geometry_msgs/msg/quaternion.hpp"
 #include "geometry_msgs/msg/transform_stamped.hpp"
 #include "rcl_interfaces/msg/set_parameters_result.hpp"
 #include "sensor_msgs/msg/imu.hpp"
@@ -6,8 +7,10 @@
 #include "teleop_messages/msg/controller_pressed.hpp"
 #include <Eigen/Geometry>
 #include <Eigen/src/Core/util/IndexedViewHelper.h>
+#include <Eigen/src/Geometry/Quaternion.h>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <rclcpp/logging.hpp>
 #include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
@@ -33,6 +36,7 @@ using std::placeholders::_1;
 using ControllerPoseMsg = teleop_messages::msg::ControllerPose;
 using PoseMsg = geometry_msgs::msg::Pose;
 using ControllerPressedMsg = teleop_messages::msg::ControllerPressed;
+using QuaternionMsg = geometry_msgs::msg::Quaternion;
 
 class TfSensorPublisherNode : public rclcpp::Node
 {
@@ -77,9 +81,13 @@ class TfSensorPublisherNode : public rclcpp::Node
     PoseStamped::SharedPtr lastPredictedPose_ = nullptr;
     double emaAlpha_;
     double cameraFps_;
+    double controllerOrientationBeta_;
 
     // controller button logic
     bool lastButtonState_ = false;
+
+    // controller rotation fusion
+    std::optional<tf2::Quaternion> imuControllerOrientation_ = std::nullopt;
 
   public:
     TfSensorPublisherNode() : rclcpp::Node(NODE_NAME)
@@ -125,6 +133,9 @@ class TfSensorPublisherNode : public rclcpp::Node
         // EMA filter and velocity predictions
         emaAlpha_ = this->declare_parameter<double>("ema_alpha", 0.2);
         cameraFps_ = this->declare_parameter<double>("cam_fps", 43.0);
+
+        // controller orientation fusion
+        controllerOrientationBeta_ = this->declare_parameter<double>("orientation_fusion_beta", 0.02);
 
         RCLCPP_INFO(this->get_logger(),
                     "IMU->Camera extrinsics:\n"
@@ -213,7 +224,8 @@ class TfSensorPublisherNode : public rclcpp::Node
             Tco_ctl.transform.translation.x = teleopPose.pose.position.x;
             Tco_ctl.transform.translation.y = teleopPose.pose.position.y;
             Tco_ctl.transform.translation.z = teleopPose.pose.position.z;
-            Tco_ctl.transform.rotation = teleopPose.pose.orientation;
+            Tco_ctl.transform.rotation =
+                fuseControllerOrientation(teleopPose.pose.orientation, controllerOrientationBeta_);
 
             // Build RAW world pose
             auto Tw_ctl_raw =
@@ -339,6 +351,29 @@ class TfSensorPublisherNode : public rclcpp::Node
         // lastSmoothedPose_ = std::make_shared<PoseStamped>(smoothedPose);
         //
         // return predictedPose;
+    }
+
+    QuaternionMsg fuseControllerOrientation(const QuaternionMsg &ledPoseOrientation, const double beta)
+    {
+        if (imuControllerOrientation_)
+        {
+            Eigen::Quaterniond qIMU(imuControllerOrientation_->w(), imuControllerOrientation_->x(),
+                                    imuControllerOrientation_->y(), imuControllerOrientation_->z());
+
+            Eigen::Quaterniond qLED(ledPoseOrientation.w, ledPoseOrientation.x, ledPoseOrientation.y,
+                                    ledPoseOrientation.z);
+
+            // Complementary fusion: IMU dominates, LED slowly corrects
+            // Beta param: (0.0 = pure IMU, 1.0 = pure LED)
+            Eigen::Quaterniond qFused = qIMU.slerp(beta, qLED);
+            qFused.normalize();
+            auto fusedOrientation = tf2::Quaternion(qFused.x(), qFused.y(), qFused.z(), qFused.w());
+            return tf2::toMsg(fusedOrientation);
+        }
+        else
+        {
+            return ledPoseOrientation;
+        }
     }
 
     PoseStamped predictPose(const PoseStamped &curr, const PoseStamped &prev, double horizon)
@@ -469,18 +504,10 @@ class TfSensorPublisherNode : public rclcpp::Node
         tf2::Quaternion qRemap(qEigB.x(), qEigB.y(), qEigB.z(), qEigB.w());
         qRemap.normalize();
 
-        geometry_msgs::msg::TransformStamped t;
-        t.header.stamp = msg->header.stamp;
-        t.header.frame_id = tfWorldFrameName_;
-        t.child_frame_id = tfControllerImuFrameName_; // set this param to "head_base"
-        t.transform.translation.x = 0.0;
-        t.transform.translation.y = 0.0;
-        t.transform.translation.z = 0.0;
-        t.transform.rotation = tf2::toMsg(qRemap);
-        tfBroadcaster_->sendTransform(t);
+        // cache orientation for controller fusion
+        imuControllerOrientation_ = qRemap;
 
-        RCLCPP_INFO_ONCE(this->get_logger(), "Published frame %s with child %s", tfWorldFrameName_.c_str(),
-                         tfControllerImuFrameName_.c_str());
+        RCLCPP_INFO_ONCE(this->get_logger(), "Receiving controller imu data...");
     }
 
     void controllerPressedCallback(const ControllerPressedMsg::SharedPtr msg)
