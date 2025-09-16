@@ -39,12 +39,14 @@ class TfSensorPublisherNode : public rclcpp::Node
   private:
     // subscribers
     rclcpp::Subscription<ControllerPoseMsg>::SharedPtr controllerPoseSubscriber_;
-    rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr imuMessageSubscriber_;
+    rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr headImuMessageSubscriber_;
     rclcpp::Subscription<ControllerPressedMsg>::SharedPtr controllerPressedSubscriber_;
+    rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr controllerImuMessageSubscriber_;
 
     // subscribed topics
     std::string rpiPoseTopic_;
-    std::string rpiHatImuTopic;
+    std::string rpiHatImuTopic_;
+    std::string rpiControllerImuTopic_;
     std::string rpiControllerPressedTopic_;
 
     // TF
@@ -57,6 +59,7 @@ class TfSensorPublisherNode : public rclcpp::Node
     std::string tfCameraFrameName_;
     std::string tfCameraOpticalFrameName_;
     std::string tfControllerFrameName_;
+    std::string tfControllerImuFrameName_;
 
     // composed transform
     tf2_ros::Buffer tfBuffer_{this->get_clock()};
@@ -83,7 +86,8 @@ class TfSensorPublisherNode : public rclcpp::Node
     {
         // subscribed topics
         rpiPoseTopic_ = this->declare_parameter<std::string>("controller_pose_topic", "/rpi_led/pose");
-        rpiHatImuTopic = this->declare_parameter<std::string>("hat_imu_topic", "/rpi_imu/hat");
+        rpiHatImuTopic_ = this->declare_parameter<std::string>("hat_imu_topic", "/rpi_imu/hat");
+        rpiControllerImuTopic_ = this->declare_parameter<std::string>("controller_imu_topic", "/rpi_imu/controller");
         rpiControllerPressedTopic_ =
             this->declare_parameter<std::string>("controller_pressed_topic", "/rpi_button/pressed");
 
@@ -94,12 +98,16 @@ class TfSensorPublisherNode : public rclcpp::Node
         tfCameraOpticalFrameName_ =
             this->declare_parameter<std::string>("camera_optical_frame", "camera_optical_frame");
         tfControllerFrameName_ = this->declare_parameter<std::string>("controller_frame", "controller_frame");
+        tfControllerImuFrameName_ =
+            this->declare_parameter<std::string>("controller_imu_frame", "controller_imu_frame");
 
         RCLCPP_INFO(this->get_logger(),
                     "Frames:\n  world_frame=%s\n  head_frame=%s\n  camera_frame=%s\n  camera_optical_frame=%s\n  "
-                    "controller_frame=%s",
+                    "controller_frame=%s\n"
+                    "controller_imu_frame=%s",
                     tfWorldFrameName_.c_str(), tfHeadImuFrameName_.c_str(), tfCameraFrameName_.c_str(),
-                    tfCameraOpticalFrameName_.c_str(), tfControllerFrameName_.c_str());
+                    tfCameraOpticalFrameName_.c_str(), tfControllerFrameName_.c_str(),
+                    tfControllerImuFrameName_.c_str());
 
         // IMU->camera extrinsics
         camImuTx_ = this->declare_parameter<double>("imu_to_camera.tx", 0.16);
@@ -128,8 +136,11 @@ class TfSensorPublisherNode : public rclcpp::Node
         controllerPoseSubscriber_ = create_subscription<ControllerPoseMsg>(
             rpiPoseTopic_, rclcpp::SensorDataQoS(),
             std::bind(&TfSensorPublisherNode::controllerPoseMsgCallback, this, _1));
-        imuMessageSubscriber_ = create_subscription<sensor_msgs::msg::Imu>(
-            rpiHatImuTopic, rclcpp::SensorDataQoS(), std::bind(&TfSensorPublisherNode::imuHatMSgCallback, this, _1));
+        headImuMessageSubscriber_ = create_subscription<sensor_msgs::msg::Imu>(
+            rpiHatImuTopic_, rclcpp::SensorDataQoS(), std::bind(&TfSensorPublisherNode::imuHatMSgCallback, this, _1));
+        controllerImuMessageSubscriber_ = create_subscription<sensor_msgs::msg::Imu>(
+            rpiControllerImuTopic_, rclcpp::SensorDataQoS(),
+            std::bind(&TfSensorPublisherNode::imuControllerMSgCallback, this, _1));
         controllerPressedSubscriber_ = create_subscription<ControllerPressedMsg>(
             rpiControllerPressedTopic_, rclcpp::SensorDataQoS(),
             std::bind(&TfSensorPublisherNode::controllerPressedCallback, this, _1));
@@ -429,6 +440,47 @@ class TfSensorPublisherNode : public rclcpp::Node
         // tf2::Matrix3x3(qHead).getRPY(r, p, y);
         // RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), 5000, "head_base RPY [deg]  roll=%.2f  pitch=%.2f yaw=%.2f",
         //                      r * 180.0 / M_PI, p * 180.0 / M_PI, y * 180.0 / M_PI);
+    }
+
+    void imuControllerMSgCallback(const sensor_msgs::msg::Imu::SharedPtr msg)
+    {
+        // raw IMU -> sensor quaternion
+        tf2::Quaternion qSensor;
+        tf2::fromMsg(msg->orientation, qSensor);
+        qSensor.normalize();
+
+        // Convert to Eigen for axis remap
+        Eigen::Quaterniond qEig(qSensor.w(), qSensor.x(), qSensor.y(), qSensor.z());
+        Eigen::Matrix3d R_A = qEig.toRotationMatrix();
+
+        // Axis permutation (swap X and Y to match controller)
+        // Rotation matrix:
+        // 0 1 0
+        // 1 0 0
+        // 0 0 1
+        Eigen::Matrix3d M;
+        M << 0, 1, 0, 1, 0, 0, 0, 0, 1;
+
+        // Apply remap
+        Eigen::Matrix3d R_B = M * R_A * M.transpose();
+        Eigen::Quaterniond qEigB(R_B);
+
+        // Convert back to tf2
+        tf2::Quaternion qRemap(qEigB.x(), qEigB.y(), qEigB.z(), qEigB.w());
+        qRemap.normalize();
+
+        geometry_msgs::msg::TransformStamped t;
+        t.header.stamp = msg->header.stamp;
+        t.header.frame_id = tfWorldFrameName_;
+        t.child_frame_id = tfControllerImuFrameName_; // set this param to "head_base"
+        t.transform.translation.x = 0.0;
+        t.transform.translation.y = 0.0;
+        t.transform.translation.z = 0.0;
+        t.transform.rotation = tf2::toMsg(qRemap);
+        tfBroadcaster_->sendTransform(t);
+
+        RCLCPP_INFO_ONCE(this->get_logger(), "Published frame %s with child %s", tfWorldFrameName_.c_str(),
+                         tfControllerImuFrameName_.c_str());
     }
 
     void controllerPressedCallback(const ControllerPressedMsg::SharedPtr msg)
