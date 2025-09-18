@@ -152,6 +152,13 @@ def generate_launch_description():
         }],
     )
 
+    gui_data_node = launch_ros.actions.Node(
+        package="desktop_teleop_nodes",
+        executable="gui_data_node",
+        name="gui_data_node",
+        output="screen",
+    )
+
     return launch.LaunchDescription([
         rviz_node,
         ros2_control_node,
@@ -161,6 +168,7 @@ def generate_launch_description():
         # servo_after_jsb,
         robot_state_publisher_node,
         tf_sensors_after_rsb,
-        teleop_control_node
+        teleop_control_node,
+        gui_data_node
     ])
 
