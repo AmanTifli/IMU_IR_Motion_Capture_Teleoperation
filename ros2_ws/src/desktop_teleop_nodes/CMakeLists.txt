@@ -126,6 +126,7 @@ install(TARGETS led_debug_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS tf_sensor_publisher_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS teleop_control_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS metrics_analysis_node DESTINATION lib/${PROJECT_NAME})
+install(TARGETS gui_data_node DESTINATION lib/${PROJECT_NAME})
 install(FILES camera_calibration.yaml DESTINATION share/${PROJECT_NAME})
 
 ament_package()
