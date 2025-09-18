@@ -24,7 +24,7 @@ class GuiDataNode : public rclcpp::Node
     GuiDataNode() : Node(NODE_NAME)
     {
         servoStatusSubscriber_ = this->create_subscription<ServoStatus>(
-            "/servo_server/status", 10, std::bind(&GuiDataNode::statusCallback, this, std::placeholders::_1));
+            "/servo_node/status", 10, std::bind(&GuiDataNode::statusCallback, this, std::placeholders::_1));
 
         systemStatusPublisher_ = this->create_publisher<std_msgs::msg::Int8>("/teleop/status_filtered", 10);
 
