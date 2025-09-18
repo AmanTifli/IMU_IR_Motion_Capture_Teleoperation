@@ -101,6 +101,15 @@ ament_target_dependencies(
   std_srvs
   moveit_msgs)
 
+# ----- gui data node -----
+add_executable(gui_data_node src/gui_data_node.cpp)
+target_include_directories(
+  gui_data_node PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+                       $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
+
+target_link_libraries(gui_data_node)
+ament_target_dependencies(gui_data_node rclcpp std_msgs moveit_msgs)
+
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights comment the
