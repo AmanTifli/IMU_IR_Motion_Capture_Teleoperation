@@ -1,0 +1,160 @@
+{
+  "configById": {
+    "RawMessages!24eba6m": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/rpi_led/profiling",
+      "fontSize": 12
+    },
+    "Image!1bzwpyz": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/rpi_led/debug_image/compressed"
+      }
+    },
+    "Indicator!3a07dny": {
+      "path": "/rpi_button/pressed.is_pressed",
+      "style": "background",
+      "fontSize": 36,
+      "fallbackColor": "#a0a0a0",
+      "fallbackLabel": "Teleop OFF",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "true",
+          "color": "#68e24a",
+          "label": "Teleop ON"
+        }
+      ],
+      "foxglovePanelTitle": "Teleop ON"
+    },
+    "Indicator!3w74dz4": {
+      "path": "/rpi_button/pressed.is_pressed",
+      "style": "background",
+      "fontSize": 36,
+      "fallbackColor": "#a0a0a0",
+      "fallbackLabel": "Teleop OFF",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "true",
+          "color": "#68e24a",
+          "label": "Teleop ON"
+        }
+      ],
+      "foxglovePanelTitle": "Teleop ON"
+    },
+    "GlobalVariableSliderPanel!3banvjv": {
+      "sliderProps": {
+        "min": 0,
+        "max": 10,
+        "step": 1
+      },
+      "globalVariableName": "globalVariable",
+      "foxglovePanelTitle": "Teleop gain"
+    },
+    "Plot!2hkjtnv": {
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/rpi_led/pose.reprojection_error",
+          "enabled": true,
+          "color": "#bf0404"
+        }
+      ],
+      "minYValue": 0,
+      "maxYValue": 5,
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240,
+      "foxglovePanelTitle": "Reprojection error"
+    },
+    "Tab!7r3fjg": {
+      "activeTabIdx": 0,
+      "tabs": [
+        {
+          "title": "Teleop control",
+          "layout": {
+            "first": {
+              "first": "RawMessages!24eba6m",
+              "second": "Image!1bzwpyz",
+              "direction": "column",
+              "splitPercentage": 37.841043890865954
+            },
+            "second": {
+              "first": {
+                "first": "Indicator!3a07dny",
+                "second": "Indicator!3w74dz4",
+                "direction": "column",
+                "splitPercentage": 47.330960854092524
+              },
+              "second": {
+                "first": "GlobalVariableSliderPanel!3banvjv",
+                "second": "Plot!2hkjtnv",
+                "direction": "column"
+              },
+              "direction": "row",
+              "splitPercentage": 64
+            },
+            "direction": "row",
+            "splitPercentage": 25.858480749219563
+          }
+        }
+      ]
+    }
+  },
+  "globalVariables": {
+    "": "",
+    "globalVariable": 0
+  },
+  "userNodes": {},
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": "Tab!7r3fjg"
+}
