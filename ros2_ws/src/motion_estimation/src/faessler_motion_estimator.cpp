@@ -90,10 +90,47 @@ double getContourBrightness(const cv::Mat &grayFrame, const Contour &contour)
     return cv::mean(roiGray, roiMask)[0];
 }
 
-Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, const cv::Mat &mask,
-                                                 const unsigned long maximumContourCount)
+Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, const cv::Mat &mask, int roiSize = 60)
 {
-    std::vector<Contour> contours;
+    Contours contours;
+
+    // search in ROI first
+    for (const auto &prev : prevDetections)
+    {
+        // clang-format off
+        cv::Rect roi(
+            std::max(0, (int)(prev.x - roiSize/2.0f)),
+            std::max(0, (int)(prev.y - roiSize/2.0f)),
+            roiSize,
+            roiSize
+        );
+        // clang-format on
+
+        // clamp ROI so it doesnt go outside the image
+        roi &= cv::Rect(0, 0, mask.cols, mask.rows);
+
+        cv::Mat roiMask = mask(roi);
+        Contours roiContours;
+        cv::findContours(roiMask, roiContours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+
+        // shift coords back to global image space
+        for (auto &c : roiContours)
+        {
+            for (auto &pt : c)
+            {
+                pt += cv::Point(roi.x, roi.y);
+            }
+        }
+
+        contours.insert(contours.end(), roiContours.begin(), roiContours.end());
+    }
+
+    // fallback: if nothing found, search whole image
+    if (contours.empty())
+    {
+        cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+    }
+
     cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
 
     if (contours.empty())
@@ -127,8 +164,8 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
               { return getContourBrightness(grayFrame, a) > getContourBrightness(grayFrame, b); });
 
     // Keep only top N brightest
-    if (filteredContours.size() > maximumContourCount)
-        filteredContours.resize(maximumContourCount);
+    if (filteredContours.size() > MAX_TRACKED_POINTS)
+        filteredContours.resize(MAX_TRACKED_POINTS);
 
     return filteredContours;
 }
@@ -144,7 +181,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
 
     cv::Mat mask = getBoundsMask(hsvFrame);
     // std::vector<Contour> contours = getContours(mask, MAX_TRACKED_POINTS);
-    std::vector<Contour> contours = getContours(videoFrame, mask, MAX_TRACKED_POINTS);
+    std::vector<Contour> contours = getContours(videoFrame, mask);
 
     // carry out algorithm from the Faessler paper
     if (contours.size() >= MIN_NUMBER_DETECTIONS)
