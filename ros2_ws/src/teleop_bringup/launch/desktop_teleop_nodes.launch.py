@@ -114,12 +114,18 @@ def generate_launch_description():
     #
     # IMPORTANT: servo_node MUST reach "Waiting to receive robot state update..."
     # before joint_state_broadcaster is spawned
-    delayed_joint_state_broadcaster = TimerAction(
-        period=10.0,
-        actions=[joint_state_broadcaster_spawner]
+    delayed_joint_state_broadcaster = RegisterEventHandler(
+        OnProcessStart(
+            target_action=servo_node,
+            on_start=[
+                TimerAction(
+                    period=10.0,
+                    actions=[joint_state_broadcaster_spawner],
+                )
+            ],
+        )
     )
 
-    #
     iiwa_arm_controller_spawner = launch_ros.actions.Node(
         package='controller_manager',
         executable='spawner',
