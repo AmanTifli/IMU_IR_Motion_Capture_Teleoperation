@@ -128,6 +128,7 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
     // fallback: if nothing found, search whole image
     if (contours.empty())
     {
+        RCLCPP_INFO(logger_, "Fallback ROI");
         cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
     }
 
