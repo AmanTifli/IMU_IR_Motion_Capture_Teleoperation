@@ -1,9 +1,12 @@
 import os
 import launch
 import launch_ros
+from launch.substitutions import LaunchConfiguration
 from ament_index_python.packages import get_package_share_directory
 from launch_param_builder import ParameterBuilder
 from moveit_configs_utils import MoveItConfigsBuilder
+from launch.actions import DeclareLaunchArgument
+
 
 
 def generate_launch_description():
@@ -41,14 +44,17 @@ def generate_launch_description():
         .to_dict()
     }
 
-    # planning_scene_params = {
-    #     "publish_planning_scene": True,
-    #     "publish_planning_scene_hz": 10.0,
-    # }
-
     # Extra params
     acceleration_filter_update_period = {"update_period": 0.01}
     planning_group_name = {"planning_group_name": "iiwa_arm"}
+
+    # Declare log level argument
+    log_level_arg = DeclareLaunchArgument(
+        "log_level",
+        default_value="info",
+        description="Logging level for servo_node (e.g. debug, info, warn, error, fatal)"
+    )
+
 
     # Servo node only
     servo_node = launch_ros.actions.Node(
@@ -66,7 +72,7 @@ def generate_launch_description():
             moveit_config.robot_description_kinematics,
             moveit_config.joint_limits,
         ],
-        # arguments=["--ros-args", "--log-level", "debug"],
+        arguments=["--ros-args", "--log-level", LaunchConfiguration("log_level")],
     )
 
     return launch.LaunchDescription([servo_node])
