@@ -102,7 +102,7 @@ def generate_launch_description():
                    ["/", 'controller_manager']],
     )
 
-    # Delay joint_state_broadcaster until 5s after servo_node starts
+    # Delay joint_state_broadcaster until after servo_node waits
     #
     # This was the single most EVIL and WEIRD timing issue
     # that caused me days of delayed work.
@@ -115,7 +115,7 @@ def generate_launch_description():
     # IMPORTANT: servo_node MUST reach "Waiting to receive robot state update..."
     # before joint_state_broadcaster is spawned
     delayed_joint_state_broadcaster = TimerAction(
-        period=5.0,
+        period=10.0,
         actions=[joint_state_broadcaster_spawner]
     )
 
