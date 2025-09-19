@@ -102,6 +102,23 @@ def generate_launch_description():
                    ["/", 'controller_manager']],
     )
 
+    # Delay joint_state_broadcaster until 5s after servo_node starts
+    #
+    # This was the single most EVIL and WEIRD timing issue
+    # that caused me days of delayed work.
+    # I had to dig deep into the MoveIt2 source code
+    # to finally uncover this problem. It is not documented anywhere.
+    #
+    # The amount of panic, wasted hours, and sleepless nights this caused
+    # cannot be overstated.
+    #
+    # IMPORTANT: servo_node MUST reach "Waiting to receive robot state update..."
+    # before joint_state_broadcaster is spawned
+    delayed_joint_state_broadcaster = TimerAction(
+        period=5.0,
+        actions=[joint_state_broadcaster_spawner]
+    )
+
     #
     iiwa_arm_controller_spawner = launch_ros.actions.Node(
         package='controller_manager',
@@ -116,14 +133,6 @@ def generate_launch_description():
         output="screen",
         parameters=[moveit_config.robot_description],
     )
-
-    # ensure servo node only starts after joint state broadcaster
-    # servo_after_jsb = RegisterEventHandler(
-    #     event_handler=OnProcessExit(
-    #         target_action=joint_state_broadcaster_spawner,
-    #         on_exit=[servo_node],
-    #     )
-    # )
 
     tf_sensor_publisher_node = launch_ros.actions.Node(
         package="desktop_teleop_nodes",
@@ -162,10 +171,9 @@ def generate_launch_description():
     return launch.LaunchDescription([
         rviz_node,
         ros2_control_node,
-        joint_state_broadcaster_spawner,
+        delayed_joint_state_broadcaster,
         iiwa_arm_controller_spawner,
         servo_node,
-        # servo_after_jsb,
         robot_state_publisher_node,
         tf_sensors_after_rsb,
         teleop_control_node,
