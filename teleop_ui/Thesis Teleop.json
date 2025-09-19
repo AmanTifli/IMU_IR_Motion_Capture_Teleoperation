@@ -69,17 +69,53 @@
       "foxglovePanelTitle": "Teleop ON"
     },
     "Indicator!3w74dz4": {
-      "path": "/rpi_button/pressed.is_pressed",
+      "path": "/teleop/status_filtered.data",
       "style": "background",
       "fontSize": 36,
-      "fallbackColor": "#a0a0a0",
-      "fallbackLabel": "Teleop OFF",
+      "fallbackColor": "#ff0000",
+      "fallbackLabel": "Status UNKNOWN",
       "rules": [
         {
           "operator": "=",
-          "rawValue": "true",
+          "rawValue": "0",
           "color": "#68e24a",
-          "label": "Teleop ON"
+          "label": "Robot OK"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ff7800",
+          "label": "Near Singularity - DECELERATING"
+        },
+        {
+          "operator": "=",
+          "rawValue": "2",
+          "color": "#ff7800",
+          "label": "Singularity - HALTED"
+        },
+        {
+          "operator": "=",
+          "rawValue": "3",
+          "color": "#ff7800",
+          "label": "Near Singularity - DECELERATING"
+        },
+        {
+          "operator": "=",
+          "rawValue": "4",
+          "color": "#ff7800",
+          "label": "Approaching Collision - DECELERATING"
+        },
+        {
+          "operator": "=",
+          "rawValue": "5",
+          "color": "#ff7800",
+          "label": "COLLISION detected - HALTED"
+        },
+        {
+          "operator": "=",
+          "rawValue": "6",
+          "color": "#ff7800",
+          "label": "Near Joint Limit - DECELERATING"
         }
       ],
       "foxglovePanelTitle": "Teleop ON"
