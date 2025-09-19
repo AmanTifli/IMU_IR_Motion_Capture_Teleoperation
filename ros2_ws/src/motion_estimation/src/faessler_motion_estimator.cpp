@@ -615,24 +615,6 @@ cv::Mat FaesslerLedMotionEstimator::getBoundsMask(const cv::Mat &hsvFrame)
     return mask;
 }
 
-Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &mask, const unsigned long maximumContourCount)
-{
-    std::vector<Contour> contours;
-    cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
-
-    // Sort contours by area in descending order
-    std::sort(contours.begin(), contours.end(),
-              [](const Contour &a, const Contour &b) { return cv::contourArea(a) > cv::contourArea(b); });
-
-    // Limit to top 5
-    if (contours.size() > maximumContourCount)
-    {
-        contours.resize(maximumContourCount);
-    }
-
-    return contours;
-}
-
 std::vector<Point2f> FaesslerLedMotionEstimator::calculateContourCentroids(std::vector<Contour> contours)
 {
     std::vector<Point2f> currentPoints;
