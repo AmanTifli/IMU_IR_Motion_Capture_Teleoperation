@@ -128,8 +128,8 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
         contours.insert(contours.end(), roiContours.begin(), roiContours.end());
     }
 
-    // fallback: if nothing found, search whole image
-    if (contours.empty())
+    // fallback: if not enough found, search whole image
+    if (contours.size() != prevDetections.size())
     {
         profilingMetrics_.useROI = false;
         RCLCPP_INFO(logger_, "ROI search failed");
