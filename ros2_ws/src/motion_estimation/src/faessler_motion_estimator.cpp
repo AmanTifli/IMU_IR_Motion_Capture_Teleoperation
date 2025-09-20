@@ -198,7 +198,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     if (contours.size() >= MIN_NUMBER_DETECTIONS)
     {
         const std::vector<Point2f> detections = calculateContourCentroids(contours);
-        profilingMetrics_.getContoursTime = clock_->now();
+        profilingMetrics_.getCentroidsTime = clock_->now();
 
         std::optional<Correspondences> correspondences = std::nullopt;
 
