@@ -254,36 +254,39 @@ class RpiLedTrackingNode : public rclcpp::Node
         FaesslerProfilingMsg faesslerProfilingMsg;
 
         // Durations in ms
+        // // Durations in ms
         faesslerProfilingMsg.mask_processing_ms =
-            (faesslerProfiling.maskProcessingTime - faesslerProfiling.startUpdateTime).seconds() * 1000.0f;
+            safeDurationMs(faesslerProfiling.maskProcessingTime, faesslerProfiling.startUpdateTime);
         RCLCPP_INFO(this->get_logger(), "1");
+
         faesslerProfilingMsg.contours_ms =
-            (faesslerProfiling.getContoursTime - faesslerProfiling.maskProcessingTime).seconds() * 1000.0f;
+            safeDurationMs(faesslerProfiling.getContoursTime, faesslerProfiling.maskProcessingTime);
         RCLCPP_INFO(this->get_logger(), "2");
 
         faesslerProfilingMsg.centroids_ms =
-            (faesslerProfiling.getCentroidsTime - faesslerProfiling.getContoursTime).seconds() * 1000.0f;
+            safeDurationMs(faesslerProfiling.getCentroidsTime, faesslerProfiling.getContoursTime);
         RCLCPP_INFO(this->get_logger(), "3 getCentroidsTime clock type = %d, getContoursTime clock type = %d",
-                    faesslerProfiling.getCentroidsTime.get_clock_type(),
-                    faesslerProfiling.getContoursTime.get_clock_type());
+                    faesslerProfiling.getCentroidsTime ? faesslerProfiling.getCentroidsTime->get_clock_type() : -1,
+                    faesslerProfiling.getContoursTime ? faesslerProfiling.getContoursTime->get_clock_type() : -1);
 
-        RCLCPP_INFO(this->get_logger(), "4 getCorrespondencesLKTime clock type = %d, getCentroidsTime clock type = %d",
-                    faesslerProfiling.getCorrespondencesLKTime.get_clock_type(),
-                    faesslerProfiling.getCentroidsTime.get_clock_type());
         faesslerProfilingMsg.correspondences_lk_ms =
-            (faesslerProfiling.getCorrespondencesLKTime - faesslerProfiling.getCentroidsTime).seconds() * 1000.0f;
+            safeDurationMs(faesslerProfiling.getCorrespondencesLKTime, faesslerProfiling.getCentroidsTime);
+        RCLCPP_INFO(this->get_logger(), "4 getCorrespondencesLKTime clock type = %d, getCentroidsTime clock type = %d",
+                    faesslerProfiling.getCorrespondencesLKTime
+                        ? faesslerProfiling.getCorrespondencesLKTime->get_clock_type()
+                        : -1,
+                    faesslerProfiling.getCentroidsTime ? faesslerProfiling.getCentroidsTime->get_clock_type() : -1);
 
         faesslerProfilingMsg.brute_force_correspondence_ms =
-            (faesslerProfiling.getBruteForceCorrespondenceTime - faesslerProfiling.getCentroidsTime).seconds() *
-            1000.0f;
+            safeDurationMs(faesslerProfiling.getBruteForceCorrespondenceTime, faesslerProfiling.getCentroidsTime);
         RCLCPP_INFO(this->get_logger(), "5");
 
         faesslerProfilingMsg.solve_pnp_ms =
-            (faesslerProfiling.solvePnpTime - faesslerProfiling.getBruteForceCorrespondenceTime).seconds() * 1000.0f;
+            safeDurationMs(faesslerProfiling.solvePnpTime, faesslerProfiling.getBruteForceCorrespondenceTime);
         RCLCPP_INFO(this->get_logger(), "6");
 
         faesslerProfilingMsg.total_update_ms =
-            (faesslerProfiling.endUpdateTime - faesslerProfiling.startUpdateTime).seconds() * 1000.0f;
+            safeDurationMs(faesslerProfiling.endUpdateTime, faesslerProfiling.startUpdateTime);
         RCLCPP_INFO(this->get_logger(), "7");
 
         // Flags
@@ -317,6 +320,15 @@ class RpiLedTrackingNode : public rclcpp::Node
         cv::cv2eigen(R, rot);
         Eigen::Quaterniond q(rot);
         return q;
+    }
+
+    inline float safeDurationMs(const std::optional<rclcpp::Time> &end, const std::optional<rclcpp::Time> &start)
+    {
+        if (end.has_value() && start.has_value() && end->get_clock_type() == start->get_clock_type())
+        {
+            return static_cast<float>((*end - *start).seconds() * 1000.0);
+        }
+        return 0.0f; // default if unset or mismatched
     }
 
 }; // namespace teleop_tracking

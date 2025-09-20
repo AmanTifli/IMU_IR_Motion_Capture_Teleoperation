@@ -53,19 +53,40 @@ struct LedMotionEstimatorConfig
 
 struct ProfilingMetrics
 {
-    rclcpp::Time startUpdateTime;
-    rclcpp::Time maskProcessingTime;
-    rclcpp::Time getContoursTime;
-    rclcpp::Time getCentroidsTime;
-    rclcpp::Time getCorrespondencesLKTime;
-    rclcpp::Time getBruteForceCorrespondenceTime;
-    rclcpp::Time solvePnpTime;
-    rclcpp::Time endUpdateTime;
+    std::optional<rclcpp::Time> startUpdateTime;
+    std::optional<rclcpp::Time> maskProcessingTime;
+    std::optional<rclcpp::Time> getContoursTime;
+    std::optional<rclcpp::Time> getCentroidsTime;
+    std::optional<rclcpp::Time> getCorrespondencesLKTime;
+    std::optional<rclcpp::Time> getBruteForceCorrespondenceTime;
+    std::optional<rclcpp::Time> solvePnpTime;
+    std::optional<rclcpp::Time> endUpdateTime;
     bool useROI = false;
     bool useLK = false;
     bool useFaesslerCorr = false;
     bool pnpSuccess = false;
     size_t detectionsThisUpdate = 0;
+
+    void reset()
+    {
+        startUpdateTime = std::nullopt;
+        maskProcessingTime = std::nullopt;
+        getContoursTime = std::nullopt;
+        getCentroidsTime = std::nullopt;
+        getCorrespondencesLKTime = std::nullopt;
+        getBruteForceCorrespondenceTime = std::nullopt;
+        solvePnpTime = std::nullopt;
+        endUpdateTime = std::nullopt;
+
+        // Reset flags
+        useROI = false;
+        useLK = false;
+        useFaesslerCorr = false;
+        pnpSuccess = false;
+
+        // Reset counters
+        detectionsThisUpdate = 0;
+    }
 };
 
 // aliases

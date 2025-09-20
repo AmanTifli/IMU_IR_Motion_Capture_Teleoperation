@@ -179,6 +179,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     TrackingResult result;
 
     // struct for profiling metrics
+    profilingMetrics_.reset();
     profilingMetrics_.startUpdateTime = clock_->now();
 
     // Convert the frame from BGR to HSV color space
