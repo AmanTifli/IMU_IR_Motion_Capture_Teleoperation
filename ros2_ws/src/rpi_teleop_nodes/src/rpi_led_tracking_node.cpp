@@ -270,6 +270,26 @@ class RpiLedTrackingNode : public rclcpp::Node
         faesslerProfilingMsg.brute_force_correspondence_ms =
             safeDurationMs(faesslerProfiling.getBruteForceCorrespondenceTime, faesslerProfiling.getCentroidsTime);
 
+        if (faesslerProfiling.solvePnpTime.has_value())
+        {
+            RCLCPP_INFO(this->get_logger(), "solvePnpTime clock type = %d",
+                        faesslerProfiling.solvePnpTime->get_clock_type());
+        }
+        else
+        {
+            RCLCPP_INFO(this->get_logger(), "solvePnpTime is nullopt");
+        }
+
+        if (faesslerProfiling.getBruteForceCorrespondenceTime.has_value())
+        {
+            RCLCPP_INFO(this->get_logger(), "getBruteForceCorrespondenceTime clock type = %d",
+                        faesslerProfiling.getBruteForceCorrespondenceTime->get_clock_type());
+        }
+        else
+        {
+            RCLCPP_INFO(this->get_logger(), "getBruteForceCorrespondenceTime is nullopt");
+        }
+
         faesslerProfilingMsg.solve_pnp_ms =
             safeDurationMs(faesslerProfiling.solvePnpTime, faesslerProfiling.getBruteForceCorrespondenceTime);
 
