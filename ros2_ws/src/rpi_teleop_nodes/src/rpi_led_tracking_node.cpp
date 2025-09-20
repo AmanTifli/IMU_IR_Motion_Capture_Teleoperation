@@ -267,11 +267,11 @@ class RpiLedTrackingNode : public rclcpp::Node
                     faesslerProfiling.getCentroidsTime.get_clock_type(),
                     faesslerProfiling.getContoursTime.get_clock_type());
 
-        faesslerProfilingMsg.correspondences_lk_ms =
-            (faesslerProfiling.getCorrespondencesLKTime - faesslerProfiling.getCentroidsTime).seconds() * 1000.0f;
         RCLCPP_INFO(this->get_logger(), "4 getCorrespondencesLKTime clock type = %d, getCentroidsTime clock type = %d",
                     faesslerProfiling.getCorrespondencesLKTime.get_clock_type(),
                     faesslerProfiling.getCentroidsTime.get_clock_type());
+        faesslerProfilingMsg.correspondences_lk_ms =
+            (faesslerProfiling.getCorrespondencesLKTime - faesslerProfiling.getCentroidsTime).seconds() * 1000.0f;
 
         faesslerProfilingMsg.brute_force_correspondence_ms =
             (faesslerProfiling.getBruteForceCorrespondenceTime - faesslerProfiling.getCentroidsTime).seconds() *
