@@ -192,30 +192,40 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
 
     std::vector<Contour> contours = getContours(videoFrame, mask);
 
+    profilingMetrics_.detectionsThisUpdate = contours.size();
     profilingMetrics_.getContoursTime = clock_->now();
 
     // carry out algorithm from the Faessler paper
     if (contours.size() >= MIN_NUMBER_DETECTIONS)
     {
         const std::vector<Point2f> detections = calculateContourCentroids(contours);
-        // sortCentroids(detections);
+        profilingMetrics_.getContoursTime = clock_->now();
+
         std::optional<Correspondences> correspondences = std::nullopt;
 
         if (prevDetections.size() == lastNumberDetections_ && lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR)
         {
             RCLCPP_DEBUG(logger_, "Using Lucas-Kanade for correspondence prediction");
+            profilingMetrics_.useLK = true;
+
             // First step: carry out Lucas-Kanade if possible
             correspondences = getCorrespondencesLucasKanade(videoFrame, detections);
+
+            profilingMetrics_.getCorrespondencesLKTime = clock_->now();
         }
 
         // Second step: if Lucas-Kanade fails or this is the first time
         // we are running this algorithm then carry out brute force tracking
         if (!correspondences)
         {
+            profilingMetrics_.useLK = false;
+            profilingMetrics_.useFaesslerCorr = true;
+
             RCLCPP_DEBUG(logger_, "Using brute force correspondence");
 
             // brute force correspondence step
             correspondences = getCorrespondencesBruteForce(detections);
+            profilingMetrics_.getBruteForceCorrespondenceTime = clock_->now();
         }
 
         // save correspondences for the next step
@@ -230,6 +240,8 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
 
         // carry out pose estimation
         const auto &pnpResult = solvePnPFromCorrespondences(*correspondences, detections);
+
+        profilingMetrics_.solvePnpTime = clock_->now();
 
         if (pnpResult)
         {
@@ -344,6 +356,8 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         result.debugVideoFrame = videoFrame.clone();
         result.debugMaskFrame = mask.clone();
     }
+
+    profilingMetrics_.endUpdateTime = clock_->now();
 
     return result;
 }

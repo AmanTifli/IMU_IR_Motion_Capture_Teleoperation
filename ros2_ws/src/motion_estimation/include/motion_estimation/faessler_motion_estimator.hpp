@@ -40,7 +40,15 @@ struct FaesslerProfiling
     rclcpp::Time startUpdateTime;
     rclcpp::Time maskProcessingTime;
     rclcpp::Time getContoursTime;
+    rclcpp::Time getCentroidsTime;
+    rclcpp::Time getCorrespondencesLKTime;
+    rclcpp::Time getBruteForceCorrespondenceTime;
+    rclcpp::Time solvePnpTime;
+    rclcpp::Time endUpdateTime;
     bool useROI = false;
+    bool useLK = false;
+    bool useFaesslerCorr = false;
+    size_t detectionsThisUpdate = 0;
 };
 
 // aliases
@@ -105,6 +113,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     const cv::Mat &getRotation() const override;
     const cv::Mat &getTranslationDelta() const override;
     const cv::Mat &getRotationDelta() const override;
+    const FaesslerProfiling &getProfilingMetrics() const { return profilingMetrics_; }
 
   private:
     void loadCalibrationMatrices();
