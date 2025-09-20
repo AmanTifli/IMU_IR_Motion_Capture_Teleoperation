@@ -257,37 +257,24 @@ class RpiLedTrackingNode : public rclcpp::Node
         // // Durations in ms
         faesslerProfilingMsg.mask_processing_ms =
             safeDurationMs(faesslerProfiling.maskProcessingTime, faesslerProfiling.startUpdateTime);
-        RCLCPP_INFO(this->get_logger(), "1");
 
         faesslerProfilingMsg.contours_ms =
             safeDurationMs(faesslerProfiling.getContoursTime, faesslerProfiling.maskProcessingTime);
-        RCLCPP_INFO(this->get_logger(), "2");
 
         faesslerProfilingMsg.centroids_ms =
             safeDurationMs(faesslerProfiling.getCentroidsTime, faesslerProfiling.getContoursTime);
-        RCLCPP_INFO(this->get_logger(), "3 getCentroidsTime clock type = %d, getContoursTime clock type = %d",
-                    faesslerProfiling.getCentroidsTime ? faesslerProfiling.getCentroidsTime->get_clock_type() : -1,
-                    faesslerProfiling.getContoursTime ? faesslerProfiling.getContoursTime->get_clock_type() : -1);
 
         faesslerProfilingMsg.correspondences_lk_ms =
             safeDurationMs(faesslerProfiling.getCorrespondencesLKTime, faesslerProfiling.getCentroidsTime);
-        RCLCPP_INFO(this->get_logger(), "4 getCorrespondencesLKTime clock type = %d, getCentroidsTime clock type = %d",
-                    faesslerProfiling.getCorrespondencesLKTime
-                        ? faesslerProfiling.getCorrespondencesLKTime->get_clock_type()
-                        : -1,
-                    faesslerProfiling.getCentroidsTime ? faesslerProfiling.getCentroidsTime->get_clock_type() : -1);
 
         faesslerProfilingMsg.brute_force_correspondence_ms =
             safeDurationMs(faesslerProfiling.getBruteForceCorrespondenceTime, faesslerProfiling.getCentroidsTime);
-        RCLCPP_INFO(this->get_logger(), "5");
 
         faesslerProfilingMsg.solve_pnp_ms =
             safeDurationMs(faesslerProfiling.solvePnpTime, faesslerProfiling.getBruteForceCorrespondenceTime);
-        RCLCPP_INFO(this->get_logger(), "6");
 
         faesslerProfilingMsg.total_update_ms =
             safeDurationMs(faesslerProfiling.endUpdateTime, faesslerProfiling.startUpdateTime);
-        RCLCPP_INFO(this->get_logger(), "7");
 
         // Flags
         faesslerProfilingMsg.use_roi = faesslerProfiling.useROI;
