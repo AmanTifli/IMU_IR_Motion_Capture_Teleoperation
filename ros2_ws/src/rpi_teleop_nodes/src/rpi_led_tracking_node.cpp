@@ -112,12 +112,6 @@ class RpiLedTrackingNode : public rclcpp::Node
         }
         RCLCPP_INFO(this->get_logger(), "Video pipeline: %s", VIDEO_PIPELINE.c_str());
 
-        // // Timer for updating video stream at given Hz
-        // double targetFps = 43.0;
-        // int periodMs = static_cast<int>(1000.0 / targetFps);
-        // videoUpdateTimer_ = this->create_wall_timer(std::chrono::milliseconds(periodMs),
-        //                                             std::bind(&RpiLedTrackingNode::onVideoUpdate, this));
-
         RCLCPP_INFO(this->get_logger(), "Waiting for first video frame...");
     }
 
@@ -159,6 +153,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         auto timestamp = this->now();
 
         TrackingResult trackingResult = ledMotionEstimator_->update(flippedFrame, imageDebug_);
+        // FaesslerProfiling faesslerProfiling = ledMotionEstimator_->get
         auto afterTracking = this->now();
         if (trackingResult.success)
         {
@@ -244,9 +239,6 @@ class RpiLedTrackingNode : public rclcpp::Node
         profilingMsg.tracking_time_ms = trackingMs;
         profilingMsg.total_time_ms = totalMs;
 
-        // RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
-        //                      "Timing: read=%.2f ms, tracking=%.2f ms, total=%.2f ms", readMs, trackingMs, totalMs);
-
         // === FPS counter ===
         frameCount_++;
         auto now = this->now();
@@ -257,7 +249,6 @@ class RpiLedTrackingNode : public rclcpp::Node
         if ((now - lastFpsTime_).seconds() >= 1.0)
         {
             double fps = frameCount_ / (now - lastFpsTime_).seconds();
-            // RCLCPP_INFO(this->get_logger(), "Effective FPS: %.2f (frame time avg %.2f ms)", fps, 1000.0 / fps);
             frameCount_ = 0;
             lastFpsTime_ = now;
 
@@ -303,6 +294,9 @@ int main(int argc, char **argv)
     auto node = std::make_shared<teleop_tracking::RpiLedTrackingNode>();
     node->initialize();
 
+    // run with while loop instead of spin.
+    // this ensures the loop goes as fast
+    // as it can.
     while (rclcpp::ok())
     {
         node->runTracking();
