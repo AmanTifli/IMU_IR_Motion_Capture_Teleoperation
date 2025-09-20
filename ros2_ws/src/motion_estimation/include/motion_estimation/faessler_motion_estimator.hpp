@@ -4,7 +4,9 @@
 #include <opencv2/core/types.hpp>
 #include <opencv2/opencv.hpp>
 #include <optional>
+#include <rclcpp/clock.hpp>
 #include <rclcpp/logger.hpp>
+#include <rclcpp/time.hpp>
 
 namespace teleop_tracking
 {
@@ -31,6 +33,14 @@ struct PnpPose
 {
     cv::Mat rvec;
     cv::Mat tvec;
+};
+
+struct FaesslerProfiling
+{
+    rclcpp::Time startUpdateTime;
+    rclcpp::Time maskProcessingTime;
+    rclcpp::Time getContoursTime;
+    bool useROI = false;
 };
 
 // aliases
@@ -82,8 +92,13 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     // logging
     const rclcpp::Logger logger_;
 
+    // performance metrics
+    const rclcpp::Clock::SharedPtr clock_;
+    FaesslerProfiling profilingMetrics_;
+
   public:
-    FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger);
+    FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger,
+                               rclcpp::Clock::SharedPtr clock);
     ~FaesslerLedMotionEstimator();
     TrackingResult update(const cv::Mat &videoFrame, bool debugVisualizeEnable) override;
     const cv::Mat &getTranslation() const override;

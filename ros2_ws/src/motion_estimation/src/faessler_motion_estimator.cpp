@@ -2,6 +2,7 @@
 #include "motion_estimation/faessler_utils.hpp"
 #include <array>
 #include <cstddef>
+#include <ctime>
 #include <opencv2/core/mat.hpp>
 #include <opencv2/core/types.hpp>
 #include <opencv2/highgui.hpp>
@@ -25,8 +26,10 @@ const float MINIMUM_CONTOUR_CIRCULARITY = 0.7f;
 
 } // namespace
 
-FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger)
-    : config_(config), logger_(logger)
+FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(
+    const LedMotionEstimatorConfig config, rclcpp::Logger logger,
+    rclcpp::Clock::SharedPtr clock = std::make_shared<rclcpp::Clock>(RCL_STEADY_TIME))
+    : config_(config), logger_(logger), clock_(clock)
 {
     initialize();
 }
@@ -94,6 +97,7 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
 {
     Contours contours;
 
+    profilingMetrics_.useROI = true;
     // search in ROI first
     for (const auto &prev : prevDetections)
     {
@@ -128,12 +132,11 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
     // fallback: if nothing found, search whole image
     if (contours.empty())
     {
-        RCLCPP_INFO(logger_, "Fallback ROI");
+        profilingMetrics_.useROI = false;
         cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
     }
 
-    cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
-
+    // if still empty then no contours
     if (contours.empty())
         return contours;
 
@@ -176,13 +179,20 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     // return value struct
     TrackingResult result;
 
+    // struct for profiling metrics
+    profilingMetrics_.startUpdateTime = clock_->now();
+
     // Convert the frame from BGR to HSV color space
     cv::Mat hsvFrame;
     cv::cvtColor(videoFrame, hsvFrame, cv::COLOR_BGR2HSV);
 
     cv::Mat mask = getBoundsMask(hsvFrame);
-    // std::vector<Contour> contours = getContours(mask, MAX_TRACKED_POINTS);
+
+    profilingMetrics_.maskProcessingTime = clock_->now();
+
     std::vector<Contour> contours = getContours(videoFrame, mask);
+
+    profilingMetrics_.getContoursTime = clock_->now();
 
     // carry out algorithm from the Faessler paper
     if (contours.size() >= MIN_NUMBER_DETECTIONS)
