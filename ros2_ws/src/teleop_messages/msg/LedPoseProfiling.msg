@@ -8,6 +8,3 @@ float32 total_time_ms       # read + tracking + any overhead
 
 # Performance metrics
 float32 effective_fps       # average FPS over last second
-
-# Profiling faessler algorithm
-teleop_messages/FaesslerProfiling faessler
