@@ -25,24 +25,6 @@ find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 
-# ----- led_debug_node -----
-add_executable(led_debug_node src/led_debug_node.cpp)
-target_include_directories(
-  led_debug_node PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-                        $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
-
-target_link_libraries(led_debug_node)
-
-ament_target_dependencies(
-  led_debug_node
-  rclcpp
-  std_msgs
-  image_transport
-  OpenCV
-  cv_bridge
-  ament_index_cpp
-  motion_estimation)
-
 # ----- tf_sensor_publisher_node -----
 add_executable(tf_sensor_publisher_node src/tf_sensor_publisher_node.cpp)
 target_include_directories(
@@ -122,7 +104,6 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 endif()
 
-install(TARGETS led_debug_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS tf_sensor_publisher_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS teleop_control_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS metrics_analysis_node DESTINATION lib/${PROJECT_NAME})

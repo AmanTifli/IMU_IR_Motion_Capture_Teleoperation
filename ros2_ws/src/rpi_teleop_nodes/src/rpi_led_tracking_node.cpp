@@ -11,9 +11,7 @@
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <image_transport/image_transport.hpp>
 #include <memory>
-#include <motion_estimation/base_led_motion_estimator.hpp>
 #include <motion_estimation/faessler_motion_estimator.hpp>
-#include <motion_estimation/led_motion_estimator_interface.hpp>
 #include <opencv2/core/eigen.hpp>
 #include <opencv2/videoio.hpp>
 #include <rclcpp/executors.hpp>
@@ -47,7 +45,7 @@ class RpiLedTrackingNode : public rclcpp::Node
     rclcpp::Publisher<ControllerPoseMsg>::SharedPtr posePublisher_;
     rclcpp::Publisher<LedPoseProfilingMsg>::SharedPtr profilingPublisher_;
     image_transport::Publisher debugImagePublisher_;
-    std::unique_ptr<ILedMotionEstimator> ledMotionEstimator_;
+    std::unique_ptr<FaesslerLedMotionEstimator> faesslerMotionEstimator_;
     rclcpp::TimerBase::SharedPtr videoUpdateTimer_;
     rclcpp::TimerBase::SharedPtr debugImageTimer_;
     cv::VideoCapture video_;
@@ -63,7 +61,6 @@ class RpiLedTrackingNode : public rclcpp::Node
     {
         // params
         this->declare_parameter<std::string>("led_tracker", "base"); // default is "base"
-        std::string ledTrackerAlgo = this->get_parameter("led_tracker").as_string();
         imageDebug_ = this->declare_parameter<bool>("image_debug", true);
         reprojectionErrorMaximum_ = this->declare_parameter<double>("reproj_err_max", 5.0);
 
@@ -82,21 +79,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         std::string calibFilePath = packagePath + "/camera_calibration.yaml";
         config.calibrationParametersPath = calibFilePath;
 
-        // initialize selected LED tracker
-        if (ledTrackerAlgo == "base")
-        {
-            ledMotionEstimator_ = std::make_unique<BaseLedMotionEstimator>(config, this->get_logger());
-        }
-        else if (ledTrackerAlgo == "faessler")
-        {
-            ledMotionEstimator_ = std::make_unique<FaesslerLedMotionEstimator>(config, this->get_logger());
-        }
-        else
-        {
-            RCLCPP_ERROR(this->get_logger(), "Unrecognized LED tracking algorithm: %s", ledTrackerAlgo.c_str());
-            rclcpp::shutdown();
-        }
-        RCLCPP_INFO(this->get_logger(), "Using LED tracking algorithm: %s", ledTrackerAlgo.c_str());
+        faesslerMotionEstimator_ = std::make_unique<FaesslerLedMotionEstimator>(config, this->get_logger());
 
         // define publishers
         posePublisher_ = this->create_publisher<ControllerPoseMsg>("/rpi_led/pose", rclcpp::SensorDataQoS());
@@ -152,8 +135,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         // immediately get timestamp after video read
         auto timestamp = this->now();
 
-        TrackingResult trackingResult = ledMotionEstimator_->update(flippedFrame, imageDebug_);
-        ProfilingMetrics faesslerProfiling = ledMotionEstimator_->getProfilingMetrics();
+        TrackingResult trackingResult = faesslerMotionEstimator_->update(flippedFrame, imageDebug_);
 
         auto afterTracking = this->now();
         if (trackingResult.success)
@@ -174,8 +156,8 @@ class RpiLedTrackingNode : public rclcpp::Node
             }
             else
             {
-                const cv::Mat translation = ledMotionEstimator_->getTranslation();
-                const cv::Mat rotation = ledMotionEstimator_->getRotation();
+                const cv::Mat translation = faesslerMotionEstimator_->getTranslation();
+                const cv::Mat rotation = faesslerMotionEstimator_->getRotation();
 
                 // Rotation: use Q_oc (object->camera) directly
                 Eigen::Quaterniond Q_oc = rvecToQuaternion(rotation);

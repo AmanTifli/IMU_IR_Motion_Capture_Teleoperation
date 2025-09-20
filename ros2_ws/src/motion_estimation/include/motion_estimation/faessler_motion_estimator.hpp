@@ -1,5 +1,4 @@
 #pragma once
-#include "led_motion_estimator_interface.hpp"
 #include <cstddef>
 #include <opencv2/core/types.hpp>
 #include <opencv2/opencv.hpp>
@@ -35,6 +34,39 @@ struct PnpPose
     cv::Mat tvec;
 };
 
+struct TrackingResult
+{
+    bool success = false;
+    double reprojectionErr = 0;
+    std::optional<cv::Mat> debugVideoFrame = std::nullopt;
+    std::optional<cv::Mat> debugMaskFrame = std::nullopt;
+};
+
+struct LedMotionEstimatorConfig
+{
+    cv::Scalar hsvLowerBound{};
+    cv::Scalar hsvUpperBound{};
+    float minimumContourArea = 0.0f;
+    std::vector<cv::Point3f> ledCoords{};
+    std::string calibrationParametersPath{};
+};
+
+struct ProfilingMetrics
+{
+    rclcpp::Time startUpdateTime;
+    rclcpp::Time maskProcessingTime;
+    rclcpp::Time getContoursTime;
+    rclcpp::Time getCentroidsTime;
+    rclcpp::Time getCorrespondencesLKTime;
+    rclcpp::Time getBruteForceCorrespondenceTime;
+    rclcpp::Time solvePnpTime;
+    rclcpp::Time endUpdateTime;
+    bool useROI = false;
+    bool useLK = false;
+    bool useFaesslerCorr = false;
+    size_t detectionsThisUpdate = 0;
+};
+
 // aliases
 using Contour = std::vector<cv::Point>;
 using Contours = std::vector<Contour>;
@@ -44,7 +76,7 @@ using Correspondences = std::vector<LedCorrespondence>;
 using Indices = std::vector<size_t>;
 using Histogram = std::vector<Indices>;
 
-class FaesslerLedMotionEstimator : public ILedMotionEstimator
+class FaesslerLedMotionEstimator
 {
   private:
     // constants
@@ -92,12 +124,12 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger,
                                rclcpp::Clock::SharedPtr clock = std::make_shared<rclcpp::Clock>(RCL_STEADY_TIME));
     ~FaesslerLedMotionEstimator();
-    TrackingResult update(const cv::Mat &videoFrame, bool debugVisualizeEnable) override;
-    const cv::Mat &getTranslation() const override;
-    const cv::Mat &getRotation() const override;
-    const cv::Mat &getTranslationDelta() const override;
-    const cv::Mat &getRotationDelta() const override;
-    const ProfilingMetrics &getProfilingMetrics() const override { return profilingMetrics_; }
+    TrackingResult update(const cv::Mat &videoFrame, bool debugVisualizeEnable);
+    const cv::Mat &getTranslation() const;
+    const cv::Mat &getRotation() const;
+    const cv::Mat &getTranslationDelta() const;
+    const cv::Mat &getRotationDelta() const;
+    const ProfilingMetrics &getProfilingMetrics() const { return profilingMetrics_; }
 
   private:
     void loadCalibrationMatrices();
