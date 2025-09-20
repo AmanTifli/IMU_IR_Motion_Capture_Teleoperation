@@ -256,25 +256,31 @@ class RpiLedTrackingNode : public rclcpp::Node
         // Durations in ms
         faesslerProfilingMsg.mask_processing_ms =
             (faesslerProfiling.maskProcessingTime - faesslerProfiling.startUpdateTime).seconds() * 1000.0f;
-
+        RCLCPP_INFO(this->get_logger(), "1");
         faesslerProfilingMsg.contours_ms =
             (faesslerProfiling.getContoursTime - faesslerProfiling.maskProcessingTime).seconds() * 1000.0f;
+        RCLCPP_INFO(this->get_logger(), "2");
 
         faesslerProfilingMsg.centroids_ms =
             (faesslerProfiling.getCentroidsTime - faesslerProfiling.getContoursTime).seconds() * 1000.0f;
+        RCLCPP_INFO(this->get_logger(), "3");
 
         faesslerProfilingMsg.correspondences_lk_ms =
             (faesslerProfiling.getCorrespondencesLKTime - faesslerProfiling.getCentroidsTime).seconds() * 1000.0f;
+        RCLCPP_INFO(this->get_logger(), "4");
 
         faesslerProfilingMsg.brute_force_correspondence_ms =
             (faesslerProfiling.getBruteForceCorrespondenceTime - faesslerProfiling.getCentroidsTime).seconds() *
             1000.0f;
+        RCLCPP_INFO(this->get_logger(), "5");
 
         faesslerProfilingMsg.solve_pnp_ms =
             (faesslerProfiling.solvePnpTime - faesslerProfiling.getBruteForceCorrespondenceTime).seconds() * 1000.0f;
+        RCLCPP_INFO(this->get_logger(), "6");
 
         faesslerProfilingMsg.total_update_ms =
             (faesslerProfiling.endUpdateTime - faesslerProfiling.startUpdateTime).seconds() * 1000.0f;
+        RCLCPP_INFO(this->get_logger(), "7");
 
         // Flags
         faesslerProfilingMsg.use_roi = faesslerProfiling.useROI;
