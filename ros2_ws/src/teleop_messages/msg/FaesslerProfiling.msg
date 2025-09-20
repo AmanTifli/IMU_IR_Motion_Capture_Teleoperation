@@ -1,15 +1,15 @@
 # Faessler-specific profiling metrics
-builtin_interfaces/Time start_update_time
-builtin_interfaces/Time mask_processing_time
-builtin_interfaces/Time get_contours_time
-builtin_interfaces/Time get_centroids_time
-builtin_interfaces/Time get_correspondences_lk_time
-builtin_interfaces/Time get_brute_force_correspondence_time
-builtin_interfaces/Time solve_pnp_time
-builtin_interfaces/Time end_update_time
+float32 mask_processing_ms
+float32 contours_ms
+float32 centroids_ms
+float32 correspondences_lk_ms
+float32 brute_force_correspondence_ms
+float32 solve_pnp_ms
+float32 total_update_ms
 
 bool use_roi
 bool use_lk
 bool use_faessler_corr
+bool pnp_success
 
 uint32 detections_this_update

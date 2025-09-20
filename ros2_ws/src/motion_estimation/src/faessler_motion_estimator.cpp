@@ -244,6 +244,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
 
         if (pnpResult)
         {
+            profilingMetrics_.pnpSuccess = true;
             const cv::Mat rvec = pnpResult->rvec;
             const cv::Mat tvec = pnpResult->tvec;
 
@@ -305,6 +306,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         }
         else
         {
+            profilingMetrics_.pnpSuccess = false;
             RCLCPP_WARN(logger_, "solvePnP failed!");
         }
 

@@ -64,6 +64,7 @@ struct ProfilingMetrics
     bool useROI = false;
     bool useLK = false;
     bool useFaesslerCorr = false;
+    bool pnpSuccess = false;
     size_t detectionsThisUpdate = 0;
 };
 

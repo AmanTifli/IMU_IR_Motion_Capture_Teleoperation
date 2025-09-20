@@ -1,6 +1,7 @@
 #include "ament_index_cpp/get_package_share_directory.hpp"
 #include "sensor_msgs/msg/image.hpp"
 #include "teleop_messages/msg/controller_pose.hpp"
+#include "teleop_messages/msg/faessler_profiling.hpp"
 #include "teleop_messages/msg/led_pose_profiling.hpp"
 #include <Eigen/Dense>
 #include <chrono>
@@ -19,7 +20,6 @@
 #include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp/utilities.hpp>
-#include <teleop_messages/msg/controller_pose.hpp>
 
 namespace
 {
@@ -30,7 +30,8 @@ static const std::string VIDEO_PIPELINE =
     "libcamerasrc ! video/x-raw,format=BGR,width=1280,height=960,framerate=43/1 ! appsink";
 
 const std::string PUBLISH_FRAME_ID = "camera_optical_frame";
-const std::string PROFILING_TOPIC_NAME = "/rpi_led/profiling";
+const std::string LED_PROFILING_TOPIC_NAME = "/rpi_led/profiling";
+const std::string FAESSLER_PROFILING_TOPIC_NAME = "/rpi_faessler/profiling";
 
 }; // namespace
 
@@ -38,12 +39,14 @@ namespace teleop_tracking
 {
 using ControllerPoseMsg = teleop_messages::msg::ControllerPose;
 using LedPoseProfilingMsg = teleop_messages::msg::LedPoseProfiling;
+using FaesslerProfilingMsg = teleop_messages::msg::FaesslerProfiling;
 
 class RpiLedTrackingNode : public rclcpp::Node
 {
   private:
     rclcpp::Publisher<ControllerPoseMsg>::SharedPtr posePublisher_;
-    rclcpp::Publisher<LedPoseProfilingMsg>::SharedPtr profilingPublisher_;
+    rclcpp::Publisher<LedPoseProfilingMsg>::SharedPtr ledProfilingPublisher_;
+    rclcpp::Publisher<FaesslerProfilingMsg>::SharedPtr faesslerProfilingPublisher_;
     image_transport::Publisher debugImagePublisher_;
     std::unique_ptr<FaesslerLedMotionEstimator> faesslerMotionEstimator_;
     rclcpp::TimerBase::SharedPtr videoUpdateTimer_;
@@ -83,7 +86,8 @@ class RpiLedTrackingNode : public rclcpp::Node
 
         // define publishers
         posePublisher_ = this->create_publisher<ControllerPoseMsg>("/rpi_led/pose", rclcpp::SensorDataQoS());
-        profilingPublisher_ = this->create_publisher<LedPoseProfilingMsg>(PROFILING_TOPIC_NAME, 10);
+        ledProfilingPublisher_ = this->create_publisher<LedPoseProfilingMsg>(LED_PROFILING_TOPIC_NAME, 10);
+        faesslerProfilingPublisher_ = this->create_publisher<FaesslerProfilingMsg>(FAESSLER_PROFILING_TOPIC_NAME, 10);
 
         RCLCPP_INFO(this->get_logger(), "TeleopTrackingNode successfully initialized.");
 
@@ -136,6 +140,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         auto timestamp = this->now();
 
         TrackingResult trackingResult = faesslerMotionEstimator_->update(flippedFrame, imageDebug_);
+        const auto faesslerProfiling = faesslerMotionEstimator_->getProfilingMetrics();
 
         auto afterTracking = this->now();
         if (trackingResult.success)
@@ -209,18 +214,18 @@ class RpiLedTrackingNode : public rclcpp::Node
             }
         }
 
-        // === Profiling output ===
+        // === LED Profiling output ===
         double readMs = (afterRead - frameStart).seconds() * 1000.0;
         double trackingMs = (afterTracking - afterRead).seconds() * 1000.0;
         double totalMs = (afterTracking - frameStart).seconds() * 1000.0;
 
-        // create profiling message
-        LedPoseProfilingMsg profilingMsg;
-        profilingMsg.header.stamp = timestamp;
-        profilingMsg.header.frame_id = PUBLISH_FRAME_ID;
-        profilingMsg.read_time_ms = readMs;
-        profilingMsg.tracking_time_ms = trackingMs;
-        profilingMsg.total_time_ms = totalMs;
+        // create LED profiling message
+        LedPoseProfilingMsg ledProfilingMsg;
+        ledProfilingMsg.header.stamp = timestamp;
+        ledProfilingMsg.header.frame_id = PUBLISH_FRAME_ID;
+        ledProfilingMsg.read_time_ms = readMs;
+        ledProfilingMsg.tracking_time_ms = trackingMs;
+        ledProfilingMsg.total_time_ms = totalMs;
 
         // === FPS counter ===
         frameCount_++;
@@ -235,15 +240,51 @@ class RpiLedTrackingNode : public rclcpp::Node
             frameCount_ = 0;
             lastFpsTime_ = now;
 
-            profilingMsg.effective_fps = fps;
+            ledProfilingMsg.effective_fps = fps;
             lastEffectiveFps_ = fps;
         }
         else
         {
-            profilingMsg.effective_fps = lastEffectiveFps_;
+            ledProfilingMsg.effective_fps = lastEffectiveFps_;
         }
 
-        profilingPublisher_->publish(profilingMsg);
+        ledProfilingPublisher_->publish(ledProfilingMsg);
+
+        // === Faessler profiling output ===
+        FaesslerProfilingMsg faesslerProfilingMsg;
+
+        // Durations in ms
+        faesslerProfilingMsg.mask_processing_ms =
+            (faesslerProfiling.maskProcessingTime - faesslerProfiling.startUpdateTime).seconds() * 1000.0f;
+
+        faesslerProfilingMsg.contours_ms =
+            (faesslerProfiling.getContoursTime - faesslerProfiling.maskProcessingTime).seconds() * 1000.0f;
+
+        faesslerProfilingMsg.centroids_ms =
+            (faesslerProfiling.getCentroidsTime - faesslerProfiling.getContoursTime).seconds() * 1000.0f;
+
+        faesslerProfilingMsg.correspondences_lk_ms =
+            (faesslerProfiling.getCorrespondencesLKTime - faesslerProfiling.getCentroidsTime).seconds() * 1000.0f;
+
+        faesslerProfilingMsg.brute_force_correspondence_ms =
+            (faesslerProfiling.getBruteForceCorrespondenceTime - faesslerProfiling.getCentroidsTime).seconds() *
+            1000.0f;
+
+        faesslerProfilingMsg.solve_pnp_ms =
+            (faesslerProfiling.solvePnpTime - faesslerProfiling.getBruteForceCorrespondenceTime).seconds() * 1000.0f;
+
+        faesslerProfilingMsg.total_update_ms =
+            (faesslerProfiling.endUpdateTime - faesslerProfiling.startUpdateTime).seconds() * 1000.0f;
+
+        // Flags
+        faesslerProfilingMsg.use_roi = faesslerProfiling.useROI;
+        faesslerProfilingMsg.use_lk = faesslerProfiling.useLK;
+        faesslerProfilingMsg.use_faessler_corr = faesslerProfiling.useFaesslerCorr;
+
+        // Counters
+        faesslerProfilingMsg.detections_this_update = static_cast<uint32_t>(faesslerProfiling.detectionsThisUpdate);
+
+        faesslerProfilingPublisher_->publish(faesslerProfilingMsg);
     }
 
   private:
