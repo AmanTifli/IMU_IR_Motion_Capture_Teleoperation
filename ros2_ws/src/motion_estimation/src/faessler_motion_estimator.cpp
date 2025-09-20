@@ -133,6 +133,7 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
     if (contours.empty())
     {
         profilingMetrics_.useROI = false;
+        RCLCPP_INFO(logger_, "ROI search failed");
         cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
     }
 
