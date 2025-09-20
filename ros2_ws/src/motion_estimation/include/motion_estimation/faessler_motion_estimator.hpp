@@ -59,6 +59,7 @@ struct ProfilingMetrics
     std::optional<rclcpp::Time> getCentroidsTime;
     std::optional<rclcpp::Time> getCorrespondencesLKTime;
     std::optional<rclcpp::Time> getBruteForceCorrespondenceTime;
+    std::optional<rclcpp::Time> afterCorrespondenceTime;
     std::optional<rclcpp::Time> solvePnpTime;
     std::optional<rclcpp::Time> endUpdateTime;
     bool useROI = false;
@@ -75,6 +76,7 @@ struct ProfilingMetrics
         getCentroidsTime = std::nullopt;
         getCorrespondencesLKTime = std::nullopt;
         getBruteForceCorrespondenceTime = std::nullopt;
+        afterCorrespondenceTime = std::nullopt;
         solvePnpTime = std::nullopt;
         endUpdateTime = std::nullopt;
 

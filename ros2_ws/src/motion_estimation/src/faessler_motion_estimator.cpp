@@ -227,6 +227,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
             correspondences = getCorrespondencesBruteForce(detections);
             profilingMetrics_.getBruteForceCorrespondenceTime = clock_->now();
         }
+        profilingMetrics_.afterCorrespondenceTime = clock_->now();
 
         // save correspondences for the next step
         if (correspondences)
