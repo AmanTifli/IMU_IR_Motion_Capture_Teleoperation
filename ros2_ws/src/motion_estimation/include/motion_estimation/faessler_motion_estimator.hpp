@@ -35,22 +35,6 @@ struct PnpPose
     cv::Mat tvec;
 };
 
-struct FaesslerProfiling
-{
-    rclcpp::Time startUpdateTime;
-    rclcpp::Time maskProcessingTime;
-    rclcpp::Time getContoursTime;
-    rclcpp::Time getCentroidsTime;
-    rclcpp::Time getCorrespondencesLKTime;
-    rclcpp::Time getBruteForceCorrespondenceTime;
-    rclcpp::Time solvePnpTime;
-    rclcpp::Time endUpdateTime;
-    bool useROI = false;
-    bool useLK = false;
-    bool useFaesslerCorr = false;
-    size_t detectionsThisUpdate = 0;
-};
-
 // aliases
 using Contour = std::vector<cv::Point>;
 using Contours = std::vector<Contour>;
@@ -102,7 +86,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
 
     // performance metrics
     const rclcpp::Clock::SharedPtr clock_;
-    FaesslerProfiling profilingMetrics_;
+    ProfilingMetrics profilingMetrics_;
 
   public:
     FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger,
@@ -113,7 +97,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     const cv::Mat &getRotation() const override;
     const cv::Mat &getTranslationDelta() const override;
     const cv::Mat &getRotationDelta() const override;
-    const FaesslerProfiling &getProfilingMetrics() const { return profilingMetrics_; }
+    const ProfilingMetrics &getProfilingMetrics() const override { return profilingMetrics_; }
 
   private:
     void loadCalibrationMatrices();

@@ -153,7 +153,8 @@ class RpiLedTrackingNode : public rclcpp::Node
         auto timestamp = this->now();
 
         TrackingResult trackingResult = ledMotionEstimator_->update(flippedFrame, imageDebug_);
-        // FaesslerProfiling faesslerProfiling = ledMotionEstimator_->get
+        ProfilingMetrics faesslerProfiling = ledMotionEstimator_->getProfilingMetrics();
+
         auto afterTracking = this->now();
         if (trackingResult.success)
         {

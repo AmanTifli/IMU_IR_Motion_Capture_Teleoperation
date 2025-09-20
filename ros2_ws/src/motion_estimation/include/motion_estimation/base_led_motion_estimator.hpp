@@ -29,6 +29,9 @@ class BaseLedMotionEstimator : public ILedMotionEstimator
     // logging
     const rclcpp::Logger logger_;
 
+    // unused but defined to satisfy interface
+    ProfilingMetrics profilingMetrics_;
+
   public:
     BaseLedMotionEstimator(LedMotionEstimatorConfig config, rclcpp::Logger logger);
     ~BaseLedMotionEstimator();
@@ -37,6 +40,7 @@ class BaseLedMotionEstimator : public ILedMotionEstimator
     const cv::Mat &getRotation() const override;
     const cv::Mat &getTranslationDelta() const override;
     const cv::Mat &getRotationDelta() const override;
+    const ProfilingMetrics &getProfilingMetrics() const override { return profilingMetrics_; };
 
   private:
     void loadCalibrationMatrices();
