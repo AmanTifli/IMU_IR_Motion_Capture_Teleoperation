@@ -121,8 +121,7 @@ class FaesslerLedMotionEstimator
     ProfilingMetrics profilingMetrics_;
 
   public:
-    FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger,
-                               rclcpp::Clock::SharedPtr clock = std::make_shared<rclcpp::Clock>(RCL_STEADY_TIME));
+    FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger);
     ~FaesslerLedMotionEstimator();
     TrackingResult update(const cv::Mat &videoFrame, bool debugVisualizeEnable);
     const cv::Mat &getTranslation() const;
