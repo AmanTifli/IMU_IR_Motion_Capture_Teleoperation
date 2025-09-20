@@ -5,7 +5,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch_param_builder import ParameterBuilder
 from moveit_configs_utils import MoveItConfigsBuilder
 from launch.event_handlers import OnProcessExit, OnProcessStart
-from launch.actions import RegisterEventHandler, TimerAction
+from launch.actions import RegisterEventHandler, TimerAction, LogInfo
 
 def generate_launch_description():
     moveit_config = (
@@ -167,6 +167,25 @@ def generate_launch_description():
         }],
     )
 
+    # Start teleop_control_node after joint_state_broadcaster_spawner exits.
+    # Important since this calls the set switch command mode service!
+    teleopctrl_after_jsb = RegisterEventHandler(
+        OnProcessExit(
+            target_action=joint_state_broadcaster_spawner,
+            on_exit=[teleop_control_node],
+        )
+    )
+
+    # Log after teleop_control_node starts
+    log_after_teleop_start = RegisterEventHandler(
+        OnProcessStart(
+            target_action=teleop_control_node,
+            on_start=[
+                LogInfo(msg="############################# All teleoperation systems ready! ############################# ")
+            ],
+        )
+    )
+
     gui_data_node = launch_ros.actions.Node(
         package="desktop_teleop_nodes",
         executable="gui_data_node",
@@ -182,7 +201,8 @@ def generate_launch_description():
         servo_node,
         robot_state_publisher_node,
         tf_sensors_after_rsb,
-        teleop_control_node,
+        teleopctrl_after_jsb,
+        log_after_teleop_start,
         gui_data_node
     ])
 
