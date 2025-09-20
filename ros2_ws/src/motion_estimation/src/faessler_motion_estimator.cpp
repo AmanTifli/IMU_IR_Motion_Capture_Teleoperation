@@ -26,9 +26,8 @@ const float MINIMUM_CONTOUR_CIRCULARITY = 0.7f;
 
 } // namespace
 
-FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(
-    const LedMotionEstimatorConfig config, rclcpp::Logger logger,
-    rclcpp::Clock::SharedPtr clock = std::make_shared<rclcpp::Clock>(RCL_STEADY_TIME))
+FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger,
+                                                       rclcpp::Clock::SharedPtr clock)
     : config_(config), logger_(logger), clock_(clock)
 {
     initialize();

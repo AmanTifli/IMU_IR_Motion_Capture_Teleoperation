@@ -98,7 +98,7 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
 
   public:
     FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger,
-                               rclcpp::Clock::SharedPtr clock);
+                               rclcpp::Clock::SharedPtr clock = std::make_shared<rclcpp::Clock>(RCL_STEADY_TIME));
     ~FaesslerLedMotionEstimator();
     TrackingResult update(const cv::Mat &videoFrame, bool debugVisualizeEnable) override;
     const cv::Mat &getTranslation() const override;
