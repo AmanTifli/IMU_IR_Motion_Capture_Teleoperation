@@ -10,6 +10,7 @@ find_package(ament_cmake REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(builtin_interfaces REQUIRED)
 
 # Add your message files
 rosidl_generate_interfaces(
@@ -17,7 +18,9 @@ rosidl_generate_interfaces(
   "msg/ControllerPose.msg"
   "msg/LedPoseProfiling.msg"
   "msg/ControllerPressed.msg"
+  "msg/FaesslerProfiling.msg"
   DEPENDENCIES
+  builtin_interfaces
   std_msgs
   geometry_msgs)
 
