@@ -5,17 +5,19 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 def generate_launch_description():
-    led_tracker = DeclareLaunchArgument(
-        "led_tracker", default_value="faessler",
-        description="LED tracker backend for rpi_led_node"
-    )
     namespace = DeclareLaunchArgument(
         "ns", default_value="",
         description="Optional ROS namespace for all nodes"
     )
 
+    log_level = DeclareLaunchArgument(
+        "log_level", default_value="info",
+        description="Global ROS log level for all nodes: debug|info|warn|error|fatal"
+    )
+
     ns_cfg = LaunchConfiguration("ns")
-    led_tracker_cfg = LaunchConfiguration("led_tracker")
+    log_level_cfg = LaunchConfiguration("log_level")
+    common_ros_args = ['--ros-args', '--log-level', log_level_cfg]
 
     imu_node = Node(
         package="rpi_teleop_nodes",
@@ -24,6 +26,7 @@ def generate_launch_description():
         namespace=ns_cfg,
         output="screen",
         respawn=True,
+        arguments=common_ros_args,
     )
 
     led_node = Node(
@@ -33,7 +36,7 @@ def generate_launch_description():
         namespace=ns_cfg,
         output="screen",
         respawn=True,
-        parameters=[{"led_tracker": led_tracker_cfg}],
+        arguments=common_ros_args,
     )
 
     button_node = Node(
@@ -46,11 +49,12 @@ def generate_launch_description():
         parameters=[{
             "device_path": "/dev/input/by-id/usb-Logitech_Wireless_Receiver-event-mouse"
         }],
+        arguments=common_ros_args,
     )
 
     return LaunchDescription([
-        led_tracker,
         namespace,
+        log_level,
         imu_node,
         led_node,
         button_node
