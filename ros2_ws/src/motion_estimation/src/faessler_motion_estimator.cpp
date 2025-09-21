@@ -130,9 +130,11 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
     if (prevPrevDetections_.empty() || contours.size() != prevDetections_.size())
     {
         profilingMetrics_.useROI = false;
-        RCLCPP_INFO(logger_, "ROI search failed");
+        // RCLCPP_INFO(logger_, "ROI search failed");
         cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
     }
+
+    RCLCPP_INFO(logger_, "Contours before filtering: %zu", contours.size());
 
     // if still empty then no contours
     if (contours.empty())
@@ -223,7 +225,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
             profilingMetrics_.useLK = false;
             profilingMetrics_.useFaesslerCorr = true;
 
-            RCLCPP_INFO(logger_, "Using brute force correspondence");
+            // RCLCPP_INFO(logger_, "Using brute force correspondence");
 
             // brute force correspondence step
             correspondences = getCorrespondencesBruteForce(detections);
