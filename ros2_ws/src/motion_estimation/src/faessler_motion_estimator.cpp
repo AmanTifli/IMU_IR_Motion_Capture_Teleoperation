@@ -175,6 +175,7 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
     if (filteredContours.size() > MAX_TRACKED_POINTS)
         filteredContours.resize(MAX_TRACKED_POINTS);
 
+    RCLCPP_INFO(logger_, "Contours after filtering: %zu", filteredContours.size());
     return filteredContours;
 }
 
