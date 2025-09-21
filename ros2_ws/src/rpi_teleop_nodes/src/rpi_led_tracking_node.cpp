@@ -189,6 +189,7 @@ class RpiLedTrackingNode : public rclcpp::Node
                 controllerPoseMsg.pose = poseMsg;
 
                 posePublisher_->publish(controllerPoseMsg);
+                RCLCPP_INFO_ONCE(this->get_logger(), "Publishing controller pose msg...");
 
                 // RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
                 //                      "Publishing pose estimate with mean reprojection error: %f px",
