@@ -206,6 +206,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
 
         if (lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR)
         {
+            RCLCPP_INFO(logger_, "Attempting velocity prediction...");
             // First step: attempt correspondences from velocity predictions
             profilingMetrics_.useLK = true;
             correspondences = getCorrespondencesVelocity(detections, clock_->now());
