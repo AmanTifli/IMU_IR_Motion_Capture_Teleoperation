@@ -12,12 +12,11 @@ def generate_launch_description():
 
     log_level = DeclareLaunchArgument(
         "log_level", default_value="info",
-        description="Global ROS log level for all nodes: debug|info|warn|error|fatal"
+        description="Log level for rpi_teleop_nodes only: debug|info|warn|error|fatal"
     )
 
     ns_cfg = LaunchConfiguration("ns")
     log_level_cfg = LaunchConfiguration("log_level")
-    common_ros_args = ['--ros-args', '--log-level', log_level_cfg]
 
     imu_node = Node(
         package="rpi_teleop_nodes",
@@ -26,7 +25,11 @@ def generate_launch_description():
         namespace=ns_cfg,
         output="screen",
         respawn=True,
-        arguments=common_ros_args,
+        arguments=[
+            "--ros-args",
+            "--log-level",
+            ["rpi_teleop_nodes:=", log_level_cfg]
+        ],
     )
 
     led_node = Node(
@@ -36,7 +39,11 @@ def generate_launch_description():
         namespace=ns_cfg,
         output="screen",
         respawn=True,
-        arguments=common_ros_args,
+        arguments=[
+            "--ros-args",
+            "--log-level",
+            ["rpi_teleop_nodes:=", log_level_cfg]
+        ],
     )
 
     button_node = Node(
@@ -49,7 +56,11 @@ def generate_launch_description():
         parameters=[{
             "device_path": "/dev/input/by-id/usb-Logitech_Wireless_Receiver-event-mouse"
         }],
-        arguments=common_ros_args,
+        arguments=[
+            "--ros-args",
+            "--log-level",
+            ["rpi_teleop_nodes:=", log_level_cfg]
+        ],
     )
 
     return LaunchDescription([
