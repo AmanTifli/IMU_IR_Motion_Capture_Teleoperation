@@ -154,6 +154,10 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
         {
             filteredContours.push_back(c);
         }
+        else
+        {
+            RCLCPP_INFO(logger_, "Contour rejected due to circularity");
+        }
     }
 
     // --- Get brightest contours ---
@@ -193,8 +197,6 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
 
     profilingMetrics_.detectionsThisUpdate = contours.size();
     profilingMetrics_.getContoursTime = clock_->now();
-
-    RCLCPP_INFO(logger_, "Number of contours: %zu", contours.size());
 
     // carry out algorithm from the Faessler paper
     if (contours.size() >= MIN_NUMBER_DETECTIONS)
