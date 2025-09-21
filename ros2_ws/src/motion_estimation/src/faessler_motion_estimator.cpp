@@ -435,8 +435,8 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
     DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
     DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 
-    RCLCPP_DEBUG(logger_, "======================================================="
-                          "===============================================");
+    // RCLCPP_DEBUG(logger_, "======================================================="
+    //                       "===============================================");
     // init histogram
     size_t numLEDs = config_.ledCoords.size();
     size_t numDetections = detections.size();
@@ -446,7 +446,7 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
     std::vector<std::array<std::size_t, 3>> detectionCombosIndices =
         retrieveCombinationsOfThreeIndices(detections.size());
 
-    RCLCPP_DEBUG(logger_, "Generated %zu detection combinations:", detectionCombosIndices.size());
+    // RCLCPP_DEBUG(logger_, "Generated %zu detection combinations:", detectionCombosIndices.size());
 
     size_t debug_totalP3PCalls = 0;
     size_t debug_successfulP3P = 0;
@@ -540,12 +540,12 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
         }
     } // end for loop
 
-    RCLCPP_DEBUG(logger_, "Average reprojection error on success %f",
-                 DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL / DEBUG_SUCCESSFUL_PROJECTION_COUNT);
-
-    RCLCPP_DEBUG(logger_, "Total P3P calls: %zu, successful: %zu, total votes: %zu", debug_totalP3PCalls,
-                 debug_successfulP3P, debug_totalVotes);
-
+    // RCLCPP_DEBUG(logger_, "Average reprojection error on success %f",
+    //              DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL / DEBUG_SUCCESSFUL_PROJECTION_COUNT);
+    //
+    // RCLCPP_DEBUG(logger_, "Total P3P calls: %zu, successful: %zu, total votes: %zu", debug_totalP3PCalls,
+    //              debug_successfulP3P, debug_totalVotes);
+    //
     return selectBestHistogramMatches(histogram, numLEDs, numDetections);
 }
 
@@ -567,10 +567,10 @@ Correspondences FaesslerLedMotionEstimator::selectBestHistogramMatches(const His
             }
             else
             {
-                RCLCPP_DEBUG(logger_,
-                             "Rejected match: LED[%zu] <--> Detection[%zu] with %zu "
-                             "votes (min = %zu)",
-                             ledIdx, detectionIdx, votes, minimumHistogramVoteLimit_);
+                // RCLCPP_DEBUG(logger_,
+                //              "Rejected match: LED[%zu] <--> Detection[%zu] with %zu "
+                //              "votes (min = %zu)",
+                //              ledIdx, detectionIdx, votes, minimumHistogramVoteLimit_);
             }
         }
     }

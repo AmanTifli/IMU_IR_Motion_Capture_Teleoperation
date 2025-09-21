@@ -71,6 +71,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr centroidsPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr correspondenceLKPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr correspondenceBruteForcePub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr correspondenceRatioPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr solvePnPPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr totalUpdatePub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr useRoiPub_;
@@ -112,6 +113,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         correspondenceLKPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/correspondence_lk_avg", 10);
         correspondenceBruteForcePub_ =
             this->create_publisher<std_msgs::msg::Float32>("metrics/correspondence_bruteforce_avg", 10);
+        correspondenceRatioPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/correspondence_ratio", 10);
         solvePnPPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/solve_pnp_avg", 10);
         totalUpdatePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/total_update_avg", 10);
 
@@ -310,6 +312,13 @@ class MetricsAnalysisNode : public rclcpp::Node
         publishCount(useLkPub_, countUseLk_);
         publishCount(useFaesslerCorrPub_, countUseFaesslerCorr_);
         publishCount(pnpSuccessPub_, countPnPSuccess_);
+
+        // publish ratios
+        std_msgs::msg::Float32 msg;
+        float lk_vs_bruteforce = static_cast<float>(countUseLk_) /
+                                 (static_cast<float>(countUseLk_) + static_cast<float>(countUseFaesslerCorr_));
+        msg.data = lk_vs_bruteforce;
+        correspondenceRatioPub_->publish(msg);
     }
 };
 } // namespace teleop_tracking
