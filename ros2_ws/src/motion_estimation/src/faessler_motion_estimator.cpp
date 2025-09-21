@@ -465,6 +465,7 @@ std::vector<cv::Point2f> FaesslerLedMotionEstimator::predictVelocity(const rclcp
         if (cv::norm(velocity) < 2.0f)
         { // ignore tiny jitter
             velocity = cv::Point2f(0, 0);
+            RCLCPP_INFO(logger_, "Ignoring small jitter %.2f", cv::norm(velocity));
         }
 
         cv::Point2f prediction = prevDetections_[i] + velocity * static_cast<float>(dtCurrent);
