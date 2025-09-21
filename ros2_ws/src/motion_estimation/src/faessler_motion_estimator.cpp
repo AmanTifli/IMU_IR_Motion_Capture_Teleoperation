@@ -242,6 +242,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         if (correspondences)
         {
             prevCorrespondences_ = *correspondences;
+            prevPrevDetections_ = prevDetections_;
             prevDetections_ = detections;
         }
 
