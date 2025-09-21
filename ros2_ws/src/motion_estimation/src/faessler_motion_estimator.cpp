@@ -194,6 +194,8 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     profilingMetrics_.detectionsThisUpdate = contours.size();
     profilingMetrics_.getContoursTime = clock_->now();
 
+    RCLCPP_INFO(logger_, "Number of contours: %zu", contours.size());
+
     // carry out algorithm from the Faessler paper
     if (contours.size() >= MIN_NUMBER_DETECTIONS)
     {
