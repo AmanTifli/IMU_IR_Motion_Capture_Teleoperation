@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <ctime>
+#include <iterator>
 #include <opencv2/core/mat.hpp>
 #include <opencv2/core/types.hpp>
 #include <opencv2/highgui.hpp>
@@ -35,7 +36,7 @@ FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(const LedMotionEstimatorC
 void FaesslerLedMotionEstimator::initialize()
 {
     // // initialize Lucas Kanade variables
-    prevDetections_.resize(config_.ledCoords.size());
+    // prevDetections_.resize(config_.ledCoords.size());
 
     // camera calibration
     loadCalibrationMatrices();
@@ -128,8 +129,8 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
         contours.insert(contours.end(), roiContours.begin(), roiContours.end());
     }
 
-    // fallback: if not enough found, search whole image
-    if (contours.size() != prevDetections_.size())
+    // fallback: if this is the first run, or not enough found, search whole image
+    if (prevPrevDetections_.empty() || contours.size() != prevDetections_.size())
     {
         profilingMetrics_.useROI = false;
         RCLCPP_INFO(logger_, "ROI search failed");
