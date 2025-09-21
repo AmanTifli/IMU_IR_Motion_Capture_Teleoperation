@@ -242,8 +242,12 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         if (correspondences)
         {
             prevCorrespondences_ = *correspondences;
+
+            // update for predictions
             prevPrevDetections_ = prevDetections_;
+            prevPrevTime_ = prevTime_;
             prevDetections_ = detections;
+            prevTime_ = clock_->now();
         }
 
         // save the video frame for Lucas-Kanade
@@ -439,17 +443,31 @@ std::vector<Point2f> FaesslerLedMotionEstimator::predictLucasKanade(const cv::Ma
     return nextPoints;
 }
 
-std::vector<cv::Point2f> FaesslerLedMotionEstimator::predictVelocity()
+std::vector<cv::Point2f> FaesslerLedMotionEstimator::predictVelocity(const rclcpp::Time &now)
 {
     RCLCPP_DEBUG(logger_, "Predicting contours using constant-velocity model");
 
     std::vector<cv::Point2f> predictedPoints;
 
+    double dtPrev = (prevTime_ - prevPrevTime_).seconds(); // last timestep
+    double dtCurrent = (now - prevTime_).seconds();        // current timestep
+
+    if (dtPrev <= 0.0)
+    {
+        return prevDetections_; // fallback: no prediction possible
+    }
+
     // Predict each LED position
     for (size_t i = 0; i < prevDetections_.size(); ++i)
     {
-        cv::Point2f velocity = prevDetections_[i] - prevPrevDetections_[i];
-        cv::Point2f prediction = prevDetections_[i] + velocity;
+        cv::Point2f velocity = (prevDetections_[i] - prevPrevDetections_[i]) / static_cast<float>(dtPrev);
+
+        if (cv::norm(velocity) < 2.0f)
+        { // ignore tiny jitter
+            velocity = cv::Point2f(0, 0);
+        }
+
+        cv::Point2f prediction = prevDetections_[i] + velocity * static_cast<float>(dtCurrent);
         predictedPoints.push_back(prediction);
     }
 
@@ -457,7 +475,7 @@ std::vector<cv::Point2f> FaesslerLedMotionEstimator::predictVelocity()
 }
 
 std::optional<Correspondences>
-FaesslerLedMotionEstimator::getCorrespondencesVelocity(const std::vector<Point2f> &detections)
+FaesslerLedMotionEstimator::getCorrespondencesVelocity(const std::vector<Point2f> &detections, const rclcpp::Time &now)
 {
     bool velocityOk = false;
 
@@ -465,10 +483,8 @@ FaesslerLedMotionEstimator::getCorrespondencesVelocity(const std::vector<Point2f
     if ((prevDetections_.size() == detections.size()) && (prevDetections_.size() == prevPrevDetections_.size()) &&
         !prevDetections_.empty())
     {
-        RCLCPP_INFO(logger_, "Attempting velocity prediction...");
-
         // Predict positions using constant-velocity model
-        std::vector<Point2f> predictedDetections = predictVelocity();
+        std::vector<Point2f> predictedDetections = predictVelocity(now);
         velocityOk = true;
 
         // Validate predictions against current detections
