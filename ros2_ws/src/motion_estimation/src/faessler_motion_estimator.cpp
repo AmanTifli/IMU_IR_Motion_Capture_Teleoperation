@@ -208,7 +208,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         {
             // First step: attempt correspondences from velocity predictions
             profilingMetrics_.useLK = true;
-            correspondences = getCorrespondencesVelocity(detections);
+            correspondences = getCorrespondencesVelocity(detections, clock_->now());
             profilingMetrics_.getCorrespondencesLKTime = clock_->now();
         }
 
