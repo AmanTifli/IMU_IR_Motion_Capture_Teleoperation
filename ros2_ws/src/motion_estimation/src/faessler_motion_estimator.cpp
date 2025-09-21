@@ -482,7 +482,7 @@ FaesslerLedMotionEstimator::getCorrespondencesVelocity(const std::vector<Point2f
 
     // Only attempt if number of detections matches history
     if ((prevDetections_.size() == detections.size()) && (prevDetections_.size() == prevPrevDetections_.size()) &&
-        !prevDetections_.empty())
+        !prevDetections_.empty() && !prevPrevDetections_.empty())
     {
         // Predict positions using constant-velocity model
         std::vector<Point2f> predictedDetections = predictVelocity(now);
