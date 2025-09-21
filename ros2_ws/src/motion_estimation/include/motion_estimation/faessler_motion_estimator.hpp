@@ -122,20 +122,17 @@ class FaesslerLedMotionEstimator
     const float SQUARED_CORRESPONDANCE_THRESHOLD = CORRESPONDANCE_THRESHOLD * CORRESPONDANCE_THRESHOLD;
 
     // Lucas Kanade variables
-    cv::Mat prevVideoFrame_;
-    std::vector<Point2f> prevDetections_; //< detections from last frame
-    std::vector<LedCorrespondence> prevCorrespondences_;
-    float lastReprojectionError_ = std::numeric_limits<float>::infinity();
-    const float LK_EUCLIDEAN_DISTANCE_LIMIT = 10.0f; //< if LK results are above limit, correspondence is calculated
-                                                     // again
-    const float LK_MAXIMUM_PROJECTION_ERROR = 8.0f;  //< if reprojection error last time was too high recalculate
-                                                     // correspondences
 
     // velocity prediction variables
+    std::vector<LedCorrespondence> prevCorrespondences_;
+    cv::Mat prevVideoFrame_;
+    std::vector<Point2f> prevDetections_;     //< detections from last frame
     std::vector<Point2f> prevPrevDetections_; //< detections from two frames ago
     const float VELOCITY_EUCLIDEAN_DISTANCE_LIMIT = 15.0f;
     rclcpp::Time prevTime_;
     rclcpp::Time prevPrevTime_;
+    const float LK_MAXIMUM_PROJECTION_ERROR = 8.0f; //< if reprojection error last time was too high recalculate
+    float lastReprojectionError_ = std::numeric_limits<float>::infinity();
 
     // pose estimation
     cv::Mat translation_ = cv::Mat::zeros(3, 1, CV_64F);
@@ -172,10 +169,7 @@ class FaesslerLedMotionEstimator
     void drawDetectedContours(std::vector<Contour> &contours, cv::Mat videoFrame);
     void drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<Point2f> &centroids,
                          const std::vector<Point2f> &nextPoints, const std::vector<uchar> &status);
-    std::vector<Point2f> predictLucasKanade(const cv::Mat &videoFrame, const std::vector<Point2f> &detections);
 
-    std::optional<Correspondences> getCorrespondencesLucasKanade(const cv::Mat &videoFrame,
-                                                                 const std::vector<Point2f> &detections);
     Correspondences getCorrespondencesBruteForce(const std::vector<Point2f> &detections) const;
     Correspondences selectBestHistogramMatches(const Histogram &histogram, const size_t numLEDs,
                                                const size_t numDetections) const;

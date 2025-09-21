@@ -3,7 +3,6 @@
 #include <array>
 #include <cstddef>
 #include <ctime>
-#include <iterator>
 #include <limits>
 #include <opencv2/core/mat.hpp>
 #include <opencv2/core/types.hpp>
@@ -216,18 +215,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
             profilingMetrics_.getCorrespondencesLKTime = clock_->now();
         }
 
-        // if ((prevDetections_.size() == lastNumberDetections_) && (lastReprojectionError_ <
-        // LK_MAXIMUM_PROJECTION_ERROR))
-        // {
-        //     RCLCPP_DEBUG(logger_, "Using Lucas-Kanade for correspondence prediction");
-        //     profilingMetrics_.useLK = true;
-        //
-        //     // First step: carry out Lucas-Kanade if possible
-        //     correspondences = getCorrespondencesLucasKanade(videoFrame, detections);
-        //
-        // }
-
-        // Second step: if Lucas-Kanade fails or this is the first time
+        // Second step: if velocity fails or this is the first time
         // we are running this algorithm then carry out brute force tracking
         if (!correspondences)
         {
@@ -384,70 +372,6 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         lastReprojectionError_ = std::numeric_limits<float>::infinity();
 
     return result;
-}
-
-std::optional<Correspondences>
-FaesslerLedMotionEstimator::getCorrespondencesLucasKanade(const cv::Mat &videoFrame,
-                                                          const std::vector<Point2f> &detections)
-{
-    bool lucasKanadeOk = false;
-    if (lastNumberDetections_ == detections.size())
-    {
-        std::vector<Point2f> predictedDetections = predictLucasKanade(videoFrame, detections);
-        lucasKanadeOk = (predictedDetections.size() > 0);
-        for (size_t i = 0; i < predictedDetections.size(); ++i)
-        {
-            float distance = cv::norm(detections[i] - predictedDetections[i]);
-            if (distance > LK_EUCLIDEAN_DISTANCE_LIMIT)
-            {
-                RCLCPP_DEBUG(logger_, "Lucas-Kanade: Detections vs predicted detections too far away!");
-                lucasKanadeOk = false;
-                break;
-            }
-        }
-
-        if (lucasKanadeOk)
-        {
-            // reuse the same correspondences
-            return prevCorrespondences_;
-        }
-    }
-
-    RCLCPP_DEBUG(logger_, "Lucas-Kanade OK: %d", lucasKanadeOk);
-    return std::nullopt;
-}
-
-std::vector<Point2f> FaesslerLedMotionEstimator::predictLucasKanade(const cv::Mat &videoFrame,
-                                                                    const std::vector<Point2f> &detections)
-{
-    RCLCPP_DEBUG(logger_, "Predicting contours using Lucas-Kanade");
-    std::vector<Point2f> nextPoints;
-
-    // convert video frame to grayscale
-    cv::Mat grayFrame;
-    cv::cvtColor(videoFrame, grayFrame, cv::COLOR_BGR2GRAY);
-
-    // convert previous video frame to grayscale
-    cv::Mat prevGrayFrame;
-    cv::cvtColor(prevVideoFrame_, prevGrayFrame, cv::COLOR_BGR2GRAY);
-
-    if (detections.size() != prevDetections_.size())
-    {
-        RCLCPP_WARN(logger_, "Lucas Kanade prediction assumes all LEDs are detected!");
-        return nextPoints; // return empty vector
-    }
-
-    // Lucas-Kanade optical flow
-    if (!prevDetections_.empty())
-    {
-        std::vector<uchar> status;
-        std::vector<float> err;
-
-        cv::calcOpticalFlowPyrLK(prevGrayFrame, grayFrame, prevDetections_, nextPoints, status, err);
-    }
-    prevGrayFrame = grayFrame.clone();
-
-    return nextPoints;
 }
 
 std::vector<cv::Point2f> FaesslerLedMotionEstimator::predictVelocity(const rclcpp::Time &now)
