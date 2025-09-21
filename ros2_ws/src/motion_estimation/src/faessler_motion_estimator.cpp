@@ -204,7 +204,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
 
         std::optional<Correspondences> correspondences = std::nullopt;
 
-        if (prevDetections.size() == lastNumberDetections_ && lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR)
+        if ((prevDetections.size() == lastNumberDetections_) && (lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR))
         {
             RCLCPP_DEBUG(logger_, "Using Lucas-Kanade for correspondence prediction");
             profilingMetrics_.useLK = true;
