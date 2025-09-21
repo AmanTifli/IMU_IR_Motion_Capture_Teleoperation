@@ -205,7 +205,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         if ((lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR) && !prevDetections_.empty() &&
             !prevPrevDetections_.empty())
         {
-            RCLCPP_INFO(logger_, "Attempting velocity prediction...");
+            // RCLCPP_INFO(logger_, "Attempting velocity prediction...");
             // First step: attempt correspondences from velocity predictions
             profilingMetrics_.useLK = true;
             correspondences = getCorrespondencesVelocity(detections, clock_->now());
@@ -726,6 +726,9 @@ void FaesslerLedMotionEstimator::drawDetectedContours(std::vector<Contour> &cont
             float radius;
             cv::minEnclosingCircle(contours[i], center, radius);
             cv::circle(videoFrame, center, static_cast<int>(radius), cv::Scalar(0, 255, 0), 2);
+
+            // Draw a small filled red dot in the center
+            cv::circle(videoFrame, center, 3, cv::Scalar(0, 0, 255), -1);
         }
     }
 }
