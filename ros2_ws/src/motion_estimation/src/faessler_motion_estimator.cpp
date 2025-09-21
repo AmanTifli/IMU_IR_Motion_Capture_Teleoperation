@@ -23,7 +23,7 @@ static std::vector<cv::Mat> DEBUG_RVECS;
 static Indices DEBUG_PROJECTED_LED_INDEX;
 static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
-const float MINIMUM_CONTOUR_CIRCULARITY = 0.5f;
+const float MINIMUM_CONTOUR_CIRCULARITY = 0.7f;
 
 } // namespace
 
@@ -150,8 +150,6 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
         contours.insert(contours.end(), extraContours.begin(), extraContours.end());
     }
 
-    RCLCPP_INFO(logger_, "Contours before filtering: %zu", contours.size());
-
     // if still empty then no contours
     if (contours.empty())
         return contours;
@@ -172,10 +170,6 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
         {
             filteredContours.push_back(c);
         }
-        else
-        {
-            RCLCPP_INFO(logger_, "Contour rejected due to circularity");
-        }
     }
 
     // --- Get brightest contours ---
@@ -191,7 +185,6 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
     if (filteredContours.size() > MAX_TRACKED_POINTS)
         filteredContours.resize(MAX_TRACKED_POINTS);
 
-    RCLCPP_INFO(logger_, "Contours after filtering: %zu", filteredContours.size());
     return filteredContours;
 }
 
@@ -242,7 +235,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
             profilingMetrics_.useLK = false;
             profilingMetrics_.useFaesslerCorr = true;
 
-            // RCLCPP_INFO(logger_, "Using brute force correspondence");
+            RCLCPP_WARN(logger_, "Using brute force correspondence");
 
             // brute force correspondence step
             correspondences = getCorrespondencesBruteForce(detections);
