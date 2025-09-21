@@ -35,9 +35,6 @@ FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(const LedMotionEstimatorC
 
 void FaesslerLedMotionEstimator::initialize()
 {
-    // // initialize Lucas Kanade variables
-    // prevDetections_.resize(config_.ledCoords.size());
-
     // camera calibration
     loadCalibrationMatrices();
 
