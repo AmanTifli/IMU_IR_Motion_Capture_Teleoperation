@@ -668,10 +668,10 @@ cv::Mat FaesslerLedMotionEstimator::getBoundsMask(const cv::Mat &hsvFrame)
     cv::Mat mask;
     cv::inRange(hsvFrame, config_.hsvLowerBound, config_.hsvUpperBound, mask);
 
-    // Apply Gaussian blur before morphology
-    // As done in the Faessler paper
-    // Smooths contours and fewer false detections
-    cv::GaussianBlur(mask, mask, cv::Size(5, 5), 2.0);
+    // // Apply Gaussian blur before morphology
+    // // As done in the Faessler paper
+    // // Smooths contours and fewer false detections
+    // cv::GaussianBlur(mask, mask, cv::Size(5, 5), 2.0);
 
     // clean the mask
     cv::erode(mask, mask, cv::Mat(), cv::Point(-1, -1), 2);  // removes noise
