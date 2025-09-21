@@ -202,10 +202,15 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         const std::vector<Point2f> detections = calculateContourCentroids(contours);
         profilingMetrics_.getCentroidsTime = clock_->now();
 
-        // First step: attempt correspondences from velocity predictions
-        profilingMetrics_.useLK = true;
-        std::optional<Correspondences> correspondences = getCorrespondencesVelocity(detections);
-        profilingMetrics_.getCorrespondencesLKTime = clock_->now();
+        std::optional<Correspondences> correspondences = std::nullopt;
+
+        if (lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR)
+        {
+            // First step: attempt correspondences from velocity predictions
+            profilingMetrics_.useLK = true;
+            correspondences = getCorrespondencesVelocity(detections);
+            profilingMetrics_.getCorrespondencesLKTime = clock_->now();
+        }
 
         // if ((prevDetections_.size() == lastNumberDetections_) && (lastReprojectionError_ <
         // LK_MAXIMUM_PROJECTION_ERROR))
@@ -459,6 +464,8 @@ FaesslerLedMotionEstimator::getCorrespondencesVelocity(const std::vector<Point2f
     if ((prevDetections_.size() == detections.size()) && (prevDetections_.size() == prevPrevDetections_.size()) &&
         !prevDetections_.empty())
     {
+        RCLCPP_INFO(logger_, "Attempting velocity prediction...");
+
         // Predict positions using constant-velocity model
         std::vector<Point2f> predictedDetections = predictVelocity();
         velocityOk = true;
