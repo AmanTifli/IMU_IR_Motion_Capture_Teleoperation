@@ -95,7 +95,9 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
     Contours contours;
 
     profilingMetrics_.useROI = true;
+
     // search in ROI first
+    std::vector<cv::Rect> rois;
     for (const auto &prev : prevDetections_)
     {
         // clang-format off
@@ -109,6 +111,7 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
 
         // clamp ROI so it doesnt go outside the image
         roi &= cv::Rect(0, 0, mask.cols, mask.rows);
+        rois.push_back(roi);
 
         cv::Mat roiMask = mask(roi);
         Contours roiContours;
@@ -126,12 +129,25 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
         contours.insert(contours.end(), roiContours.begin(), roiContours.end());
     }
 
-    // fallback: if this is the first run, or not enough found, search whole image
-    if (prevPrevDetections_.empty() || contours.size() != prevDetections_.size())
+    // --- If not enough contours found, do global scan ---
+    if (contours.size() < MAX_TRACKED_POINTS)
     {
         profilingMetrics_.useROI = false;
-        // RCLCPP_INFO(logger_, "ROI search failed");
-        cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+
+        // Start with full mask
+        cv::Mat globalMask = mask.clone();
+
+        // Black out all ROI regions so we don't rediscover the same blobs
+        for (const auto &roi : rois)
+        {
+            cv::rectangle(globalMask, roi, cv::Scalar(0), cv::FILLED);
+        }
+
+        Contours extraContours;
+        cv::findContours(globalMask, extraContours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+
+        // Add them to contours
+        contours.insert(contours.end(), extraContours.begin(), extraContours.end());
     }
 
     RCLCPP_INFO(logger_, "Contours before filtering: %zu", contours.size());
