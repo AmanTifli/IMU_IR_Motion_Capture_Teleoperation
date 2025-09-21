@@ -1,9 +1,12 @@
+#include "teleop_messages/msg/faessler_profiling.hpp"
 #include "tf2_ros/buffer.h"
 #include "tf2_ros/transform_listener.h"
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <rclcpp/logging.hpp>
 #include <rclcpp/node.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <std_msgs/msg/float32.hpp>
+#include <std_msgs/msg/u_int64.hpp>
 #include <std_srvs/srv/trigger.hpp>
 #include <string>
 #include <tf2/LinearMath/Matrix3x3.hpp>
@@ -19,7 +22,8 @@ static const std::string NODE_NAME = "metrics_analysis_node";
 
 namespace teleop_tracking
 {
-// using std::placeholders::_1;
+using std::placeholders::_1;
+using FaesslerProfilingMsg = teleop_messages::msg::FaesslerProfiling;
 
 class MetricsAnalysisNode : public rclcpp::Node
 {
@@ -40,7 +44,39 @@ class MetricsAnalysisNode : public rclcpp::Node
     double neutralCompX_{0.0}, neutralCompY_{0.0}, neutralCompZ_{0.0};
     double neutralRoll_{0.0}, neutralPitch_{0.0}, neutralYaw_{0.0};
 
+    // services
     rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr resetNeutralSrv_;
+
+    // moving averages
+    std::vector<float> ledPoseFpsList_;
+    std::vector<float> maskProcessingMsList_;
+    std::vector<float> contoursMsList_;
+    std::vector<float> centroidsMsList_;
+    std::vector<float> correspondenceLKMsList_;
+    std::vector<float> correspondenceBruteForceList_;
+    std::vector<float> solvePnPMsList_;
+    std::vector<float> totalUpdateMsList_;
+    size_t countUseRoi_;
+    size_t countUseLk_;
+    size_t countUseFaesslerCorr_;
+    size_t countPnPSuccess_;
+
+    // subscribers
+    rclcpp::Subscription<FaesslerProfilingMsg>::SharedPtr faesslerProfilingSubscriber_;
+
+    // publishers
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr ledPoseFpsPub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr maskProcessingPub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr contoursPub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr centroidsPub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr correspondenceLKPub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr correspondenceBruteForcePub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr solvePnPPub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr totalUpdatePub_;
+    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr useRoiPub_;
+    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr useLkPub_;
+    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr useFaesslerCorrPub_;
+    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr pnpSuccessPub_;
 
   public:
     MetricsAnalysisNode() : Node(NODE_NAME)
@@ -63,6 +99,26 @@ class MetricsAnalysisNode : public rclcpp::Node
         resetNeutralSrv_ = this->create_service<std_srvs::srv::Trigger>(
             "reset_neutral",
             std::bind(&MetricsAnalysisNode::handleResetNeutral, this, std::placeholders::_1, std::placeholders::_2));
+
+        // Subscribers
+        faesslerProfilingSubscriber_ = this->create_subscription<FaesslerProfilingMsg>(
+            "/rpi_faessler/profiling", 10, std::bind(&MetricsAnalysisNode::faesslerProfilingMsgCallback, this, _1));
+
+        // Publishers
+        ledPoseFpsPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/led_pose_fps_avg", 10);
+        maskProcessingPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/mask_processing_avg", 10);
+        contoursPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/contours_avg", 10);
+        centroidsPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/centroids_avg", 10);
+        correspondenceLKPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/correspondence_lk_avg", 10);
+        correspondenceBruteForcePub_ =
+            this->create_publisher<std_msgs::msg::Float32>("metrics/correspondence_bruteforce_avg", 10);
+        solvePnPPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/solve_pnp_avg", 10);
+        totalUpdatePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/total_update_avg", 10);
+
+        useRoiPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_roi_count", 10);
+        useLkPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_lk_count", 10);
+        useFaesslerCorrPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_faessler_corr_count", 10);
+        pnpSuccessPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/pnp_success_count", 10);
     }
 
   private:
@@ -165,6 +221,95 @@ class MetricsAnalysisNode : public rclcpp::Node
                             std::shared_ptr<std_srvs::srv::Trigger::Response>)
     {
         haveNeutral_ = false;
+    }
+
+    void faesslerProfilingMsgCallback(const FaesslerProfilingMsg::SharedPtr msg)
+    {
+        // get data from msg
+        float maskProcessingMs = msg->mask_processing_ms;
+        float contoursMs = msg->contours_ms;
+        float centroidsMs = msg->centroids_ms;
+        float correspondecesLkMs = msg->correspondences_lk_ms;
+        float bruteForceCorrespondenceMs = msg->brute_force_correspondence_ms;
+        float solvePnpMs = msg->solve_pnp_ms;
+        float totalUpdateMs = msg->total_update_ms;
+        bool useRoi = msg->use_roi;
+        bool useLk = msg->use_lk;
+        bool useFaesslerCorr = msg->use_faessler_corr;
+        bool pnpSuccess = msg->pnp_success;
+
+        // push to lists if valid
+        if (maskProcessingMs > 0.0f)
+            maskProcessingMsList_.push_back(maskProcessingMs);
+
+        if (contoursMs > 0.0f)
+            contoursMsList_.push_back(contoursMs);
+
+        if (centroidsMs > 0.0f)
+            centroidsMsList_.push_back(centroidsMs);
+
+        if (correspondecesLkMs > 0.0f)
+            correspondenceLKMsList_.push_back(correspondecesLkMs);
+
+        if (bruteForceCorrespondenceMs > 0.0f)
+            correspondenceBruteForceList_.push_back(bruteForceCorrespondenceMs);
+
+        if (solvePnpMs > 0.0f)
+            solvePnPMsList_.push_back(solvePnpMs);
+
+        if (totalUpdateMs > 0.0f)
+            totalUpdateMsList_.push_back(totalUpdateMs);
+
+        // count booleans
+        if (useRoi)
+            ++countUseRoi_;
+
+        if (useLk)
+            ++countUseLk_;
+
+        if (useFaesslerCorr)
+            ++countUseFaesslerCorr_;
+
+        if (pnpSuccess)
+            ++countPnPSuccess_;
+
+        publishFaesslerProfiling();
+    }
+
+    void publishFaesslerProfiling()
+    {
+        auto publishAvg = [](auto &pub, const std::vector<float> &data)
+        {
+            if (!data.empty())
+            {
+                float sum = std::accumulate(data.begin(), data.end(), 0.0f);
+                float avg = sum / static_cast<float>(data.size());
+                std_msgs::msg::Float32 msg;
+                msg.data = avg;
+                pub->publish(msg);
+            }
+        };
+
+        auto publishCount = [](auto &pub, size_t count)
+        {
+            std_msgs::msg::UInt64 msg;
+            msg.data = static_cast<uint64_t>(count);
+            pub->publish(msg);
+        };
+
+        publishAvg(ledPoseFpsPub_, ledPoseFpsList_);
+        publishAvg(maskProcessingPub_, maskProcessingMsList_);
+        publishAvg(contoursPub_, contoursMsList_);
+        publishAvg(centroidsPub_, centroidsMsList_);
+        publishAvg(correspondenceLKPub_, correspondenceLKMsList_);
+        publishAvg(correspondenceBruteForcePub_, correspondenceBruteForceList_);
+        publishAvg(solvePnPPub_, solvePnPMsList_);
+        publishAvg(totalUpdatePub_, totalUpdateMsList_);
+
+        publishCount(useRoiPub_, countUseRoi_);
+        publishCount(useLkPub_, countUseLk_);
+        publishCount(useFaesslerCorrPub_, countUseFaesslerCorr_);
+        publishCount(pnpSuccessPub_, countPnPSuccess_);
     }
 };
 } // namespace teleop_tracking
