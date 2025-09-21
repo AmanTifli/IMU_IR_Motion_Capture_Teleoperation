@@ -379,6 +379,7 @@ FaesslerLedMotionEstimator::getCorrespondencesLucasKanade(const cv::Mat &videoFr
             float distance = cv::norm(detections[i] - predictedDetections[i]);
             if (distance > LK_EUCLIDEAN_DISTANCE_LIMIT)
             {
+                RCLCPP_DEBUG(logger_, "Lucas-Kanade: Detections vs predicted detections too far away!");
                 lucasKanadeOk = false;
                 break;
             }
@@ -448,9 +449,9 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
 
     // RCLCPP_DEBUG(logger_, "Generated %zu detection combinations:", detectionCombosIndices.size());
 
-    size_t debug_totalP3PCalls = 0;
-    size_t debug_successfulP3P = 0;
-    size_t debug_totalVotes = 0;
+    // size_t debug_totalP3PCalls = 0;
+    // size_t debug_successfulP3P = 0;
+    // size_t debug_totalVotes = 0;
 
     // correspondence algorithm
     for (const std::array<std::size_t, 3> &detectionComboIndices : detectionCombosIndices)
@@ -610,14 +611,14 @@ FaesslerLedMotionEstimator::solvePnPFromCorrespondences(const Correspondences &c
     if (objectPoints.size() != imagePoints.size())
         RCLCPP_WARN(logger_, "SEVERE: object points and image points dont have the same length!");
 
-    for (size_t i = 0; i < objectPoints.size(); ++i)
-    {
-        const auto &ledCoords = objectPoints[i];
-        const auto &imgCoords = imagePoints[i];
+    // for (size_t i = 0; i < objectPoints.size(); ++i)
+    // {
+    //     const auto &ledCoords = objectPoints[i];
+    //     const auto &imgCoords = imagePoints[i];
 
-        RCLCPP_DEBUG(logger_, "LED {%.3f, %.3f, %.3f} <---> DET {%.3f, %.3f}", ledCoords.x, ledCoords.y, ledCoords.z,
-                     imgCoords.x, imgCoords.y);
-    }
+    // RCLCPP_DEBUG(logger_, "LED {%.3f, %.3f, %.3f} <---> DET {%.3f, %.3f}", ledCoords.x, ledCoords.y, ledCoords.z,
+    //              imgCoords.x, imgCoords.y);
+    // }
 
     // carry out pose estimation from correspondences
     cv::Mat rvec, tvec;
