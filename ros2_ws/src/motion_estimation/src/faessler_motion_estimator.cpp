@@ -56,6 +56,7 @@ void FaesslerLedMotionEstimator::initialize()
 
     RCLCPP_INFO(logger_, "Generated %zu LED permutations:", ledWorldCoordsPermutations_.size());
     RCLCPP_INFO(logger_, "FaesslerLedMotionEstimator successfully initialized");
+    RCLCPP_DEBUG(logger_, "Debug logs are on");
 }
 
 void FaesslerLedMotionEstimator::loadCalibrationMatrices()
