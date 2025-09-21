@@ -208,6 +208,8 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
             !prevPrevDetections_.empty())
         {
             RCLCPP_INFO(logger_, "Attempting velocity prediction...");
+            RCLCPP_INFO(logger_, "Size prev %zu Size prevprev: %zu", prevDetections_.size(),
+                        prevPrevDetections_.size());
             // First step: attempt correspondences from velocity predictions
             profilingMetrics_.useLK = true;
             correspondences = getCorrespondencesVelocity(detections, clock_->now());
