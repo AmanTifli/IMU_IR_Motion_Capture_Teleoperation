@@ -190,14 +190,14 @@ class RpiLedTrackingNode : public rclcpp::Node
 
                 posePublisher_->publish(controllerPoseMsg);
 
-                RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
-                                     "Publishing pose estimate with mean reprojection error: %f px",
-                                     trackingResult.reprojectionErr);
+                // RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
+                //                      "Publishing pose estimate with mean reprojection error: %f px",
+                //                      trackingResult.reprojectionErr);
             }
         }
         else if (!trackingResult.success)
         {
-            RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
+            RCLCPP_WARN_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
                                  "LED Pose estimation failed for frame!");
         }
 
