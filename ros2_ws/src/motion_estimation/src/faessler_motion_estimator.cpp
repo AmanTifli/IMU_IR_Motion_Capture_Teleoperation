@@ -204,7 +204,8 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
 
         std::optional<Correspondences> correspondences = std::nullopt;
 
-        if (lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR)
+        if ((lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR) && !prevDetections_.empty() &&
+            !prevPrevDetections_.empty())
         {
             RCLCPP_INFO(logger_, "Attempting velocity prediction...");
             // First step: attempt correspondences from velocity predictions
