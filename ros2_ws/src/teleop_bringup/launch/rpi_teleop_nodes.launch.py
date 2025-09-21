@@ -27,8 +27,7 @@ def generate_launch_description():
         respawn=True,
         arguments=[
             "--ros-args",
-            "--log-level",
-            ["rpi_teleop_nodes:=", log_level_cfg]
+            "--log-level", ["olive_imu_node:=", log_level_cfg],
         ],
     )
 
@@ -39,10 +38,9 @@ def generate_launch_description():
         namespace=ns_cfg,
         output="screen",
         respawn=True,
-        arguments=[
+         arguments=[
             "--ros-args",
-            "--log-level",
-            ["rpi_teleop_nodes:=", log_level_cfg]
+            "--log-level", ["rpi_led_node:=", log_level_cfg],
         ],
     )
 
@@ -56,10 +54,9 @@ def generate_launch_description():
         parameters=[{
             "device_path": "/dev/input/by-id/usb-Logitech_Wireless_Receiver-event-mouse"
         }],
-        arguments=[
+         arguments=[
             "--ros-args",
-            "--log-level",
-            ["rpi_teleop_nodes:=", log_level_cfg]
+            "--log-level", ["teleop_button_node:=", log_level_cfg],
         ],
     )
 
