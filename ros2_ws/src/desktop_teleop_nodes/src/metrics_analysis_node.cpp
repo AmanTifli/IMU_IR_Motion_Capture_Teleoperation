@@ -319,6 +319,8 @@ class MetricsAnalysisNode : public rclcpp::Node
                                  (static_cast<float>(countUseLk_) + static_cast<float>(countUseFaesslerCorr_));
         msg.data = lk_vs_bruteforce;
         correspondenceRatioPub_->publish(msg);
+
+        RCLCPP_INFO_ONCE(this->get_logger(), "Publishing Faessler metrics...");
     }
 };
 } // namespace teleop_tracking
