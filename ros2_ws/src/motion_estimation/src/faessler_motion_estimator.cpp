@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <ctime>
 #include <iterator>
+#include <limits>
 #include <opencv2/core/mat.hpp>
 #include <opencv2/core/types.hpp>
 #include <opencv2/highgui.hpp>
@@ -378,6 +379,9 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     }
 
     profilingMetrics_.endUpdateTime = clock_->now();
+
+    if (!result.success)
+        lastReprojectionError_ = std::numeric_limits<float>::infinity();
 
     return result;
 }
