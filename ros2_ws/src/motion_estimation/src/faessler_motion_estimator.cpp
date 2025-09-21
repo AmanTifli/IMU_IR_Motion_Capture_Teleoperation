@@ -465,7 +465,7 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
             const auto imagePoints = extractVecByIndices<Point2f>(detections, detectionComboIndices);
             const auto objectPoints = extractVecByIndices<Point3f>(config_.ledCoords, ledCoordsIndices);
 
-            ++debug_totalP3PCalls;
+            // ++debug_totalP3PCalls;
 
             // carry out P3P to get four solutions
             std::vector<cv::Mat> rvecs, tvecs;
@@ -478,7 +478,7 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
                 // RCLCPP_INFO(logger_, "P3P failed for combination.");
                 continue;
             }
-            ++debug_successfulP3P;
+            // ++debug_successfulP3P;
             // RCLCPP_INFO(logger_, "P3P success: %zu pose(s) returned.",
             // rvecs.size());
 
@@ -515,7 +515,7 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
                         if (dist2 < SQUARED_CORRESPONDANCE_THRESHOLD)
                         {
                             ++histogram[unusedLedIndex][detectionIdx];
-                            ++debug_totalVotes;
+                            // ++debug_totalVotes;
 
                             DEBUG_RVECS.push_back(rvec.clone());
                             DEBUG_TVECS.push_back(tvec.clone());
@@ -535,7 +535,7 @@ Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const s
                     ++histogram[ledCoordsIndices[1]][detectionComboIndices[1]];
                     ++histogram[ledCoordsIndices[2]][detectionComboIndices[2]];
 
-                    debug_totalVotes += 3;
+                    // debug_totalVotes += 3;
                 }
             }
         }
