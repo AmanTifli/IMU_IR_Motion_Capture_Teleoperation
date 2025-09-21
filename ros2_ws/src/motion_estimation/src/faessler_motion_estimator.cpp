@@ -23,7 +23,7 @@ static std::vector<cv::Mat> DEBUG_RVECS;
 static Indices DEBUG_PROJECTED_LED_INDEX;
 static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
-const float MINIMUM_CONTOUR_CIRCULARITY = 0.0f;
+const float MINIMUM_CONTOUR_CIRCULARITY = 0.5f;
 
 } // namespace
 
@@ -423,7 +423,7 @@ FaesslerLedMotionEstimator::getCorrespondencesVelocity(const std::vector<Point2f
             float distance = cv::norm(detections[i] - predictedDetections[i]);
             if (distance > VELOCITY_EUCLIDEAN_DISTANCE_LIMIT)
             {
-                RCLCPP_INFO(logger_, "Velocity prediction too far away (%.2f px)!", distance);
+                RCLCPP_DEBUG(logger_, "Velocity prediction too far away (%.2f px)!", distance);
                 velocityOk = false;
                 break;
             }
@@ -436,7 +436,7 @@ FaesslerLedMotionEstimator::getCorrespondencesVelocity(const std::vector<Point2f
         }
     }
 
-    RCLCPP_INFO(logger_, "Velocity prediction OK: %d", velocityOk);
+    RCLCPP_DEBUG(logger_, "Velocity prediction OK: %d", velocityOk);
     return std::nullopt;
 }
 
