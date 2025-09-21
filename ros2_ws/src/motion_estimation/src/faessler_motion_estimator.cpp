@@ -197,11 +197,9 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     profilingMetrics_.detectionsThisUpdate = contours.size();
     profilingMetrics_.getContoursTime = clock_->now();
 
-    RCLCPP_INFO(logger_, "Before algorithm");
     // carry out algorithm from the Faessler paper
     if (contours.size() >= MIN_NUMBER_DETECTIONS)
     {
-        RCLCPP_INFO(logger_, "Running algorithm");
         const std::vector<Point2f> detections = calculateContourCentroids(contours);
         profilingMetrics_.getCentroidsTime = clock_->now();
 
@@ -248,16 +246,11 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         {
             prevCorrespondences_ = *correspondences;
 
-            RCLCPP_INFO(logger_, "BEFORE: Size prev %zu Size prevprev: %zu", prevDetections_.size(),
-                        prevPrevDetections_.size());
             // update for predictions
             prevPrevDetections_ = prevDetections_;
             prevPrevTime_ = prevTime_;
             prevDetections_ = detections;
             prevTime_ = clock_->now();
-
-            RCLCPP_INFO(logger_, "AFTER: Size prev %zu Size prevprev: %zu", prevDetections_.size(),
-                        prevPrevDetections_.size());
         }
 
         // save the video frame for Lucas-Kanade
