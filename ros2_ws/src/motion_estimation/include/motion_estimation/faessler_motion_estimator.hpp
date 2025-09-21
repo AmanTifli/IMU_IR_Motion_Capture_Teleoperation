@@ -123,13 +123,15 @@ class FaesslerLedMotionEstimator
 
     // Lucas Kanade variables
     cv::Mat prevVideoFrame_;
-    std::vector<Point2f> prevDetections;
+    std::vector<Point2f> prevDetections_;     //< detections from last frame
+    std::vector<Point2f> prevPrevDetections_; //< detections from two frames ago
     std::vector<LedCorrespondence> prevCorrespondences_;
     float lastReprojectionError_ = std::numeric_limits<float>::infinity();
     const float LK_EUCLIDEAN_DISTANCE_LIMIT = 10.0f; //< if LK results are above limit, correspondence is calculated
                                                      // again
     const float LK_MAXIMUM_PROJECTION_ERROR = 8.0f;  //< if reprojection error last time was too high recalculate
                                                      // correspondences
+    const float VELOCITY_EUCLIDEAN_DISTANCE_LIMIT = 15.0f;
 
     // pose estimation
     cv::Mat translation_ = cv::Mat::zeros(3, 1, CV_64F);
@@ -179,6 +181,10 @@ class FaesslerLedMotionEstimator
                                       std::vector<Point3f> &objectPoints, std::vector<Point2f> &imagePoints) const;
 
     std::vector<std::size_t> getMissingIndices(std::array<std::size_t, 3> usedIndices, size_t N) const;
+
+    // velocity prediction like in the Faessler paper
+    std::vector<cv::Point2f> predictVelocity();
+    std::optional<Correspondences> getCorrespondencesVelocity(const std::vector<Point2f> &detections);
 
     template <typename T, typename Container, typename IndexContainer>
     std::vector<T> extractVecByIndices(const Container &source, const IndexContainer &indices) const

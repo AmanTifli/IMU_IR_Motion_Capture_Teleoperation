@@ -35,7 +35,7 @@ FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(const LedMotionEstimatorC
 void FaesslerLedMotionEstimator::initialize()
 {
     // initialize Lucas Kanade variables
-    prevDetections.resize(config_.ledCoords.size());
+    prevDetections_.resize(config_.ledCoords.size());
 
     // camera calibration
     loadCalibrationMatrices();
@@ -98,7 +98,7 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
 
     profilingMetrics_.useROI = true;
     // search in ROI first
-    for (const auto &prev : prevDetections)
+    for (const auto &prev : prevDetections_)
     {
         // clang-format off
         cv::Rect roi(
@@ -129,7 +129,7 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
     }
 
     // fallback: if not enough found, search whole image
-    if (contours.size() != prevDetections.size())
+    if (contours.size() != prevDetections_.size())
     {
         profilingMetrics_.useROI = false;
         RCLCPP_INFO(logger_, "ROI search failed");
@@ -202,18 +202,21 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         const std::vector<Point2f> detections = calculateContourCentroids(contours);
         profilingMetrics_.getCentroidsTime = clock_->now();
 
-        std::optional<Correspondences> correspondences = std::nullopt;
+        // First step: attempt correspondences from velocity predictions
+        profilingMetrics_.useLK = true;
+        std::optional<Correspondences> correspondences = getCorrespondencesVelocity(detections);
+        profilingMetrics_.getCorrespondencesLKTime = clock_->now();
 
-        if ((prevDetections.size() == lastNumberDetections_) && (lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR))
-        {
-            RCLCPP_DEBUG(logger_, "Using Lucas-Kanade for correspondence prediction");
-            profilingMetrics_.useLK = true;
-
-            // First step: carry out Lucas-Kanade if possible
-            correspondences = getCorrespondencesLucasKanade(videoFrame, detections);
-
-            profilingMetrics_.getCorrespondencesLKTime = clock_->now();
-        }
+        // if ((prevDetections_.size() == lastNumberDetections_) && (lastReprojectionError_ <
+        // LK_MAXIMUM_PROJECTION_ERROR))
+        // {
+        //     RCLCPP_DEBUG(logger_, "Using Lucas-Kanade for correspondence prediction");
+        //     profilingMetrics_.useLK = true;
+        //
+        //     // First step: carry out Lucas-Kanade if possible
+        //     correspondences = getCorrespondencesLucasKanade(videoFrame, detections);
+        //
+        // }
 
         // Second step: if Lucas-Kanade fails or this is the first time
         // we are running this algorithm then carry out brute force tracking
@@ -222,7 +225,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
             profilingMetrics_.useLK = false;
             profilingMetrics_.useFaesslerCorr = true;
 
-            RCLCPP_DEBUG(logger_, "Using brute force correspondence");
+            RCLCPP_INFO(logger_, "Using brute force correspondence");
 
             // brute force correspondence step
             correspondences = getCorrespondencesBruteForce(detections);
@@ -234,7 +237,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         if (correspondences)
         {
             prevCorrespondences_ = *correspondences;
-            prevDetections = detections;
+            prevDetections_ = detections;
         }
 
         // save the video frame for Lucas-Kanade
@@ -411,23 +414,76 @@ std::vector<Point2f> FaesslerLedMotionEstimator::predictLucasKanade(const cv::Ma
     cv::Mat prevGrayFrame;
     cv::cvtColor(prevVideoFrame_, prevGrayFrame, cv::COLOR_BGR2GRAY);
 
-    if (detections.size() != prevDetections.size())
+    if (detections.size() != prevDetections_.size())
     {
         RCLCPP_WARN(logger_, "Lucas Kanade prediction assumes all LEDs are detected!");
         return nextPoints; // return empty vector
     }
 
     // Lucas-Kanade optical flow
-    if (!prevDetections.empty())
+    if (!prevDetections_.empty())
     {
         std::vector<uchar> status;
         std::vector<float> err;
 
-        cv::calcOpticalFlowPyrLK(prevGrayFrame, grayFrame, prevDetections, nextPoints, status, err);
+        cv::calcOpticalFlowPyrLK(prevGrayFrame, grayFrame, prevDetections_, nextPoints, status, err);
     }
     prevGrayFrame = grayFrame.clone();
 
     return nextPoints;
+}
+
+std::vector<cv::Point2f> FaesslerLedMotionEstimator::predictVelocity()
+{
+    RCLCPP_DEBUG(logger_, "Predicting contours using constant-velocity model");
+
+    std::vector<cv::Point2f> predictedPoints;
+
+    // Predict each LED position
+    for (size_t i = 0; i < prevDetections_.size(); ++i)
+    {
+        cv::Point2f velocity = prevDetections_[i] - prevPrevDetections_[i];
+        cv::Point2f prediction = prevDetections_[i] + velocity;
+        predictedPoints.push_back(prediction);
+    }
+
+    return predictedPoints;
+}
+
+std::optional<Correspondences>
+FaesslerLedMotionEstimator::getCorrespondencesVelocity(const std::vector<Point2f> &detections)
+{
+    bool velocityOk = false;
+
+    // Only attempt if number of detections matches history
+    if ((prevDetections_.size() == detections.size()) && (prevDetections_.size() == prevPrevDetections_.size()) &&
+        !prevDetections_.empty())
+    {
+        // Predict positions using constant-velocity model
+        std::vector<Point2f> predictedDetections = predictVelocity();
+        velocityOk = true;
+
+        // Validate predictions against current detections
+        for (size_t i = 0; i < predictedDetections.size(); ++i)
+        {
+            float distance = cv::norm(detections[i] - predictedDetections[i]);
+            if (distance > VELOCITY_EUCLIDEAN_DISTANCE_LIMIT)
+            {
+                RCLCPP_INFO(logger_, "Velocity prediction too far away (%.2f px)!", distance);
+                velocityOk = false;
+                break;
+            }
+        }
+
+        if (velocityOk)
+        {
+            // Reuse the same correspondences as last frame
+            return prevCorrespondences_;
+        }
+    }
+
+    RCLCPP_INFO(logger_, "Velocity prediction OK: %d", velocityOk);
+    return std::nullopt;
 }
 
 Correspondences FaesslerLedMotionEstimator::getCorrespondencesBruteForce(const std::vector<Point2f> &detections) const
@@ -737,7 +793,7 @@ void FaesslerLedMotionEstimator::drawOpticalFlow(const cv::Mat &videoFrame, cons
     {
         if (status[i])
         {
-            cv::arrowedLine(videoFrame, prevDetections[i], nextPoints[i], cv::Scalar(0, 0, 255), 2);
+            cv::arrowedLine(videoFrame, prevDetections_[i], nextPoints[i], cv::Scalar(0, 0, 255), 2);
         }
     }
 }
