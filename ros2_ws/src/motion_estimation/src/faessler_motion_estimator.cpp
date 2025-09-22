@@ -173,40 +173,61 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
     // outlier rejection
     // Note: if ROI was successful skip, since ROI already assumes
     // a grouping consistent with the previous successful run.
-    if (!results.empty() && !usedRoi && results.size() >= 2)
+    if (!usedRoi && !results.empty() && results.size() >= 2)
     {
-        cv::Point2f mean(0, 0);
+        // --- Step 1: filter by circularity ---
+        ContourResults circFiltered;
+        circFiltered.reserve(results.size());
+
         for (auto &r : results)
         {
-            mean += r.centroid;
-        }
-
-        mean *= 1.0f / results.size();
-
-        const float maxDist = 300.0f; // tune
-        ContourResults filtered;
-        for (auto &r : results)
-        {
-            float distance = cv::norm(r.centroid - mean);
-
-            // --- circularity check ---
             double area = cv::contourArea(r.contour);
             double perimeter = cv::arcLength(r.contour, true);
             double circularity = 0.0;
             if (perimeter > 0.0)
                 circularity = 4.0 * CV_PI * area / (perimeter * perimeter);
 
-            if (distance < maxDist && circularity >= MINIMUM_CONTOUR_CIRCULARITY)
+            if (circularity >= MINIMUM_CONTOUR_CIRCULARITY)
             {
-                filtered.push_back(std::move(r));
+                circFiltered.push_back(std::move(r));
             }
             else
             {
-                RCLCPP_DEBUG(logger_, "Rejected contour: dist=%.2f, circ=%.3f", distance, circularity);
+                RCLCPP_DEBUG(logger_, "Rejected (circularity=%.3f)", circularity);
             }
         }
 
-        results.swap(filtered);
+        if (circFiltered.size() >= 2)
+        {
+            // --- Step 2: filter by distance from mean ---
+            cv::Point2f mean(0, 0);
+            for (auto &r : circFiltered)
+                mean += r.centroid;
+            mean *= 1.0f / circFiltered.size();
+
+            const float maxDist = 300.0f; // tune
+            ContourResults distFiltered;
+            distFiltered.reserve(circFiltered.size());
+
+            for (auto &r : circFiltered)
+            {
+                float distance = cv::norm(r.centroid - mean);
+                if (distance < maxDist)
+                {
+                    distFiltered.push_back(std::move(r));
+                }
+                else
+                {
+                    RCLCPP_DEBUG(logger_, "Rejected (dist=%.2f)", distance);
+                }
+            }
+
+            results.swap(distFiltered);
+        }
+        else
+        {
+            results.swap(circFiltered);
+        }
     }
 
     // if empty then no valid contours
