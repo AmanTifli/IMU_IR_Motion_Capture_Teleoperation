@@ -224,8 +224,8 @@ class TfSensorPublisherNode : public rclcpp::Node
             Tco_ctl.transform.translation.x = teleopPose.pose.position.x;
             Tco_ctl.transform.translation.y = teleopPose.pose.position.y;
             Tco_ctl.transform.translation.z = teleopPose.pose.position.z;
-            Tco_ctl.transform.rotation =
-                fuseControllerOrientation(teleopPose.pose.orientation, controllerOrientationBeta_);
+            Tco_ctl.transform.rotation = teleopPose.pose.orientation;
+            // fuseControllerOrientation(teleopPose.pose.orientation, controllerOrientationBeta_);
 
             // Build RAW world pose
             auto Tw_ctl_raw =
