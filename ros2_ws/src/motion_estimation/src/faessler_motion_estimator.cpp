@@ -171,14 +171,16 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
 
         mean *= 1.0f / results.size();
 
-        const float maxDist = 80.0f; // tune
+        const float maxDist = 300.0f; // tune
         ContourResults filtered;
         for (auto &r : results)
         {
             float distance = cv::norm(r.centroid - mean);
-            RCLCPP_INFO(logger_, "Rejected distance: %f", distance);
             if (distance < maxDist)
+            {
+                RCLCPP_INFO(logger_, "Rejected distance: %f", distance);
                 filtered.push_back(std::move(r));
+            }
         }
         results.swap(filtered);
     }
