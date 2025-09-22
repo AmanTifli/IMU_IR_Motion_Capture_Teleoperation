@@ -100,6 +100,19 @@ using Correspondences = std::vector<LedCorrespondence>;
 using Indices = std::vector<size_t>;
 using Histogram = std::vector<Indices>;
 
+struct ContourResult
+{
+    Contour contour;
+    cv::Point2f centroid;
+};
+using ContourResults = std::vector<ContourResult>;
+
+struct SplitContours
+{
+    Contours contours;
+    std::vector<cv::Point2f> centroids;
+};
+
 class FaesslerLedMotionEstimator
 {
   private:
@@ -161,7 +174,7 @@ class FaesslerLedMotionEstimator
     void loadCalibrationMatrices();
     void initialize();
     cv::Mat getBoundsMask(const cv::Mat &hsvFrame);
-    std::vector<Contour> getContours(const cv::Mat &videoFrame, const cv::Mat &mask, int roiSize);
+    ContourResults getContours(const cv::Mat &videoFrame, const cv::Mat &mask, int roiSize);
     std::vector<Point2f> calculateContourCentroids(std::vector<Contour> contours);
     double calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec, const Correspondences &correspondences,
                                       const std::vector<Point2f> &detections) const;
@@ -193,6 +206,23 @@ class FaesslerLedMotionEstimator
         for (size_t i = 0; i < indices.size(); ++i)
             result.push_back(static_cast<T>(source[indices[i]]));
         return result;
+    }
+
+    // only exists to avoid refactoring to much in the main update()
+    // function since after the contours it relies on separate
+    // contours and centroids.
+    inline SplitContours splitContours(const ContourResults &results)
+    {
+        SplitContours out;
+        out.contours.reserve(results.size());
+        out.centroids.reserve(results.size());
+
+        for (auto &r : results)
+        {
+            out.contours.push_back(r.contour);
+            out.centroids.push_back(r.centroid);
+        }
+        return out;
     }
 };
 } // namespace teleop_tracking
