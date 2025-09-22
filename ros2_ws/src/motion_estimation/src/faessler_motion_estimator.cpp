@@ -155,37 +155,37 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
         return contours;
 
     // --- Reject non circular contours ---
-    std::vector<Contour> filteredContours;
-    for (const auto &c : contours)
-    {
-        double area = cv::contourArea(c);
-        double perimeter = cv::arcLength(c, true);
+    // std::vector<Contour> filteredContours;
+    // for (const auto &c : contours)
+    // {
+    //     double area = cv::contourArea(c);
+    //     double perimeter = cv::arcLength(c, true);
+    //
+    //     double circularity = 0.0;
+    //     if (perimeter > 0.0)
+    //         circularity = 4.0 * M_PI * area / (perimeter * perimeter);
+    //
+    //     // Keep if circularity above threshold
+    //     if (circularity >= MINIMUM_CONTOUR_CIRCULARITY)
+    //     {
+    //         filteredContours.push_back(c);
+    //     }
+    // }
 
-        double circularity = 0.0;
-        if (perimeter > 0.0)
-            circularity = 4.0 * M_PI * area / (perimeter * perimeter);
-
-        // Keep if circularity above threshold
-        if (circularity >= MINIMUM_CONTOUR_CIRCULARITY)
-        {
-            filteredContours.push_back(c);
-        }
-    }
-
-    // --- Get brightest contours ---
-    // Convert mask to grayscale intensity (same size as original input)
-    cv::Mat grayFrame;
-    cv::cvtColor(videoFrame, grayFrame, cv::COLOR_BGR2GRAY);
-
-    // Sort contours by mean brightness inside contour
-    std::sort(filteredContours.begin(), filteredContours.end(), [&](const Contour &a, const Contour &b)
-              { return getContourBrightness(grayFrame, a) > getContourBrightness(grayFrame, b); });
-
-    // Keep only top N brightest
-    if (filteredContours.size() > MAX_TRACKED_POINTS)
-        filteredContours.resize(MAX_TRACKED_POINTS);
-
-    return filteredContours;
+    // // --- Get brightest contours ---
+    // // Convert mask to grayscale intensity (same size as original input)
+    // cv::Mat grayFrame;
+    // cv::cvtColor(videoFrame, grayFrame, cv::COLOR_BGR2GRAY);
+    //
+    // // Sort contours by mean brightness inside contour
+    // std::sort(filteredContours.begin(), filteredContours.end(), [&](const Contour &a, const Contour &b)
+    //           { return getContourBrightness(grayFrame, a) > getContourBrightness(grayFrame, b); });
+    //
+    // // Keep only top N brightest
+    // if (filteredContours.size() > MAX_TRACKED_POINTS)
+    //     filteredContours.resize(MAX_TRACKED_POINTS);
+    //
+    return contours;
 }
 
 TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, bool debugVisualizeEnable = false)
