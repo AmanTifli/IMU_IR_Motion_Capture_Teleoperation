@@ -752,7 +752,7 @@ std::vector<Point2f> FaesslerLedMotionEstimator::calculateContourCentroids(std::
     return currentPoints;
 }
 
-void FaesslerLedMotionEstimator::drawDetectedContours(std::vector<Contour> &contours, cv::Mat videoFrame)
+void FaesslerLedMotionEstimator::drawDetectedContours(const std::vector<Contour> &contours, cv::Mat videoFrame) const
 {
     for (size_t i = 0; i < contours.size(); i++)
     {
