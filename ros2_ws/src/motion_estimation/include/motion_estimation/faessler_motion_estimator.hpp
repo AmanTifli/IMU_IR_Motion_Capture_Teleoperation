@@ -160,6 +160,8 @@ class FaesslerLedMotionEstimator
     const rclcpp::Clock::SharedPtr clock_;
     ProfilingMetrics profilingMetrics_;
 
+    std::vector<Contour> debugContours_;
+
   public:
     FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger);
     ~FaesslerLedMotionEstimator();
