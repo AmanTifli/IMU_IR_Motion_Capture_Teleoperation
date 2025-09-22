@@ -393,6 +393,10 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
             }
         }
     }
+    else
+    {
+        RCLCPP_WARN(logger_, "Not enough contours! Detected: %zu", contourResults.size());
+    }
 
     if (debugVisualizeEnable)
     {
