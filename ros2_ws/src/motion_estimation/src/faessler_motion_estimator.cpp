@@ -7,6 +7,7 @@
 #include <opencv2/core/mat.hpp>
 #include <opencv2/core/types.hpp>
 #include <opencv2/highgui.hpp>
+#include <opencv2/imgproc.hpp>
 #include <opencv2/opencv.hpp>
 #include <optional>
 #include <rclcpp/logging.hpp>
@@ -96,63 +97,65 @@ Contours FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, cons
 
     profilingMetrics_.useROI = true;
 
+    cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+
     // search in ROI first
-    std::vector<cv::Rect> rois;
-    for (const auto &prev : prevDetections_)
-    {
-        // clang-format off
-        cv::Rect roi(
-            std::max(0, (int)(prev.x - roiSize/2.0f)),
-            std::max(0, (int)(prev.y - roiSize/2.0f)),
-            roiSize,
-            roiSize
-        );
-        // clang-format on
-
-        // clamp ROI so it doesnt go outside the image
-        roi &= cv::Rect(0, 0, mask.cols, mask.rows);
-        rois.push_back(roi);
-
-        cv::Mat roiMask = mask(roi);
-        Contours roiContours;
-        cv::findContours(roiMask, roiContours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
-
-        // shift coords back to global image space
-        for (auto &c : roiContours)
-        {
-            for (auto &pt : c)
-            {
-                pt += cv::Point(roi.x, roi.y);
-            }
-        }
-
-        contours.insert(contours.end(), roiContours.begin(), roiContours.end());
-    }
-
+    // std::vector<cv::Rect> rois;
+    // for (const auto &prev : prevDetections_)
+    // {
+    //     // clang-format off
+    //     cv::Rect roi(
+    //         std::max(0, (int)(prev.x - roiSize/2.0f)),
+    //         std::max(0, (int)(prev.y - roiSize/2.0f)),
+    //         roiSize,
+    //         roiSize
+    //     );
+    //     // clang-format on
+    //
+    //     // clamp ROI so it doesnt go outside the image
+    //     roi &= cv::Rect(0, 0, mask.cols, mask.rows);
+    //     rois.push_back(roi);
+    //
+    //     cv::Mat roiMask = mask(roi);
+    //     Contours roiContours;
+    //     cv::findContours(roiMask, roiContours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+    //
+    //     // shift coords back to global image space
+    //     for (auto &c : roiContours)
+    //     {
+    //         for (auto &pt : c)
+    //         {
+    //             pt += cv::Point(roi.x, roi.y);
+    //         }
+    //     }
+    //
+    //     contours.insert(contours.end(), roiContours.begin(), roiContours.end());
+    // }
+    //
     // --- If not enough contours found, do global scan ---
-    if (contours.size() < MAX_TRACKED_POINTS)
-    {
-        profilingMetrics_.useROI = false;
-
-        // Start with full mask
-        cv::Mat globalMask = mask.clone();
-
-        // Black out all ROI regions so we don't rediscover the same blobs
-        for (const auto &roi : rois)
-        {
-            cv::rectangle(globalMask, roi, cv::Scalar(0), cv::FILLED);
-        }
-
-        Contours extraContours;
-        cv::findContours(globalMask, extraContours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
-
-        // Add them to contours
-        contours.insert(contours.end(), extraContours.begin(), extraContours.end());
-    }
+    // if (contours.size() < MAX_TRACKED_POINTS)
+    // {
+    //     profilingMetrics_.useROI = false;
+    //
+    //     // Start with full mask
+    //     cv::Mat globalMask = mask.clone();
+    //
+    //     // Black out all ROI regions so we don't rediscover the same blobs
+    //     for (const auto &roi : rois)
+    //     {
+    //         cv::rectangle(globalMask, roi, cv::Scalar(0), cv::FILLED);
+    //     }
+    //
+    //     Contours extraContours;
+    //     cv::findContours(globalMask, extraContours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+    //
+    //     // Add them to contours
+    //     contours.insert(contours.end(), extraContours.begin(), extraContours.end());
+    // }
 
     // if still empty then no contours
-    if (contours.empty())
-        return contours;
+    // if (contours.empty())
+    //     return contours;
 
     // --- Reject non circular contours ---
     // std::vector<Contour> filteredContours;
