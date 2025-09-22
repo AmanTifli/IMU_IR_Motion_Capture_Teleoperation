@@ -158,8 +158,6 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
         }
     }
 
-    RCLCPP_INFO(logger_, "Before outlier rejection: %zu", results.size());
-
     // Optional: outlier rejection
     // Note: if ROI was successful skip, since ROI already assumes
     // a grouping consistent with the previous successful run.
@@ -177,12 +175,13 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
         ContourResults filtered;
         for (auto &r : results)
         {
-            if (cv::norm(r.centroid - mean) < maxDist)
+            float distance = cv::norm(r.centroid - mean);
+            RCLCPP_INFO(logger_, "Rejected distance: %f", distance);
+            if (distance < maxDist)
                 filtered.push_back(std::move(r));
         }
         results.swap(filtered);
     }
-    RCLCPP_INFO(logger_, "After outlier rejection: %zu", results.size());
 
     // if empty then no valid contours
     if (results.empty())
