@@ -81,15 +81,22 @@ void FaesslerLedMotionEstimator::loadCalibrationMatrices()
 
 double getContourBrightness(const cv::Mat &grayFrame, const Contour &contour)
 {
+    // Bounding box of contour
     cv::Rect bbox = cv::boundingRect(contour);
+
+    // ROI in grayscale frame
     cv::Mat roiGray = grayFrame(bbox);
 
-    // Create mini-mask for just this contour
+    // Mask for the contour (shift contour into ROI coords)
     cv::Mat roiMask = cv::Mat::zeros(bbox.size(), CV_8UC1);
     cv::drawContours(roiMask, std::vector<Contour>{contour}, -1, 255, cv::FILLED, 8, cv::noArray(), INT_MAX,
-                     -bbox.tl()); // shift contour into local coords
+                     -bbox.tl());
 
-    return cv::mean(roiGray, roiMask)[0];
+    // Get maximum brightness inside the contour
+    double minVal, maxVal;
+    cv::minMaxLoc(roiGray, &minVal, &maxVal, nullptr, nullptr, roiMask);
+
+    return maxVal;
 }
 
 ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, const cv::Mat &mask, int roiSize = 60)
