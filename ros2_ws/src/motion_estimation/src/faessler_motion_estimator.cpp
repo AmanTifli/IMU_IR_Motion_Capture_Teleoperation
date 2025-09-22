@@ -138,7 +138,7 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
 
     profilingMetrics_.useROI = usedRoi;
 
-    // --- calculate centroids if too far ---
+    // --- calculate centroids ---
     ContourResults results;
     results.reserve(contours.size());
 
@@ -157,6 +157,8 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
             results.push_back({contour, centroid});
         }
     }
+
+    RCLCPP_INFO(logger_, "Before outlier rejection: %zu", results.size());
 
     // Optional: outlier rejection
     // Note: if ROI was successful skip, since ROI already assumes
@@ -180,6 +182,7 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
         }
         results.swap(filtered);
     }
+    RCLCPP_INFO(logger_, "After outlier rejection: %zu", results.size());
 
     // if empty then no valid contours
     if (results.empty())
