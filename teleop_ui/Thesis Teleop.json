@@ -118,7 +118,7 @@
           "label": "Near Joint Limit - DECELERATING"
         }
       ],
-      "foxglovePanelTitle": "Teleop ON"
+      "foxglovePanelTitle": "System Status"
     },
     "GlobalVariableSliderPanel!3banvjv": {
       "sliderProps": {
@@ -150,6 +150,114 @@
       "sidebarDimension": 240,
       "foxglovePanelTitle": "Reprojection error"
     },
+    "RawMessages!4gctr16": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/centroids_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!4aywz4o": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/contours_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!4csne2f": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/correspondence_bruteforce_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!2i6zuch": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/correspondence_lk_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!26lc69a": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/mask_processing_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!vjt8lh": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/solve_pnp_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!1neb4cm": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/total_update_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!1r1gc06": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/use_faessler_corr_count",
+      "fontSize": 12
+    },
+    "RawMessages!2wruuod": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/correspondence_ratio.data",
+      "fontSize": 12
+    },
+    "RawMessages!3gyiicn": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/use_lk_count",
+      "fontSize": 12
+    },
+    "RawMessages!407bhp4": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/use_roi_count",
+      "fontSize": 12
+    },
+    "Plot!3col5dw": {
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/rpi_led/pose.reprojection_error",
+          "enabled": true,
+          "color": "#ff0000"
+        }
+      ],
+      "minYValue": 0,
+      "maxYValue": 5,
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
     "Tab!7r3fjg": {
       "activeTabIdx": 0,
       "tabs": [
@@ -160,7 +268,7 @@
               "first": "RawMessages!24eba6m",
               "second": "Image!1bzwpyz",
               "direction": "column",
-              "splitPercentage": 37.841043890865954
+              "splitPercentage": 53.97390272835113
             },
             "second": {
               "first": {
@@ -178,7 +286,64 @@
               "splitPercentage": 64
             },
             "direction": "row",
-            "splitPercentage": 25.858480749219563
+            "splitPercentage": 28.87617065556712
+          }
+        },
+        {
+          "title": "Faessler timing",
+          "layout": {
+            "first": "RawMessages!4gctr16",
+            "second": {
+              "first": "RawMessages!4aywz4o",
+              "second": {
+                "first": "RawMessages!4csne2f",
+                "second": {
+                  "first": "RawMessages!2i6zuch",
+                  "second": {
+                    "first": "RawMessages!26lc69a",
+                    "second": {
+                      "first": "RawMessages!vjt8lh",
+                      "second": "RawMessages!1neb4cm",
+                      "direction": "column",
+                      "splitPercentage": 27.514792899408302
+                    },
+                    "direction": "column",
+                    "splitPercentage": 24.721603563474375
+                  },
+                  "direction": "column",
+                  "splitPercentage": 20.811287477954146
+                },
+                "direction": "column",
+                "splitPercentage": 13.30275229357798
+              },
+              "direction": "column",
+              "splitPercentage": 12.683578104138851
+            },
+            "direction": "column",
+            "splitPercentage": 11.150652431791222
+          }
+        },
+        {
+          "title": "Faessler counts",
+          "layout": {
+            "first": {
+              "first": "RawMessages!1r1gc06",
+              "second": "RawMessages!2wruuod",
+              "direction": "row"
+            },
+            "second": {
+              "first": "RawMessages!3gyiicn",
+              "second": {
+                "first": "RawMessages!407bhp4",
+                "second": "Plot!3col5dw",
+                "direction": "column",
+                "splitPercentage": 19.568567026194142
+              },
+              "direction": "column",
+              "splitPercentage": 12.768817204301076
+            },
+            "direction": "column",
+            "splitPercentage": 11.743772241992882
           }
         }
       ]
