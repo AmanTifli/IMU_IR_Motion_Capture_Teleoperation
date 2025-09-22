@@ -181,7 +181,7 @@ class FaesslerLedMotionEstimator
     double calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec, const Correspondences &correspondences,
                                       const std::vector<Point2f> &detections) const;
 
-    void drawDetectedContours(const std::vector<Contour> &contours, cv::Mat videoFrame) const;
+    void drawDetectedContours(const std::vector<Contour> &contours, cv::Mat videoFrame, const cv::Scalar &color) const;
     void drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<Point2f> &centroids,
                          const std::vector<Point2f> &nextPoints, const std::vector<uchar> &status);
 

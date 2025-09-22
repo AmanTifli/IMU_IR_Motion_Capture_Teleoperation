@@ -170,6 +170,12 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
         }
     }
 
+    // DEBUG all centroids before filtering
+    for (const auto &r : results)
+    {
+        debugContours_.push_back(r.contour);
+    }
+
     // outlier rejection
     // Note: if ROI was successful skip, since ROI already assumes
     // a grouping consistent with the previous successful run.
@@ -234,12 +240,6 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
     if (results.empty())
     {
         return results;
-    }
-
-    // DEBUG
-    for (const auto &r : results)
-    {
-        debugContours_.push_back(r.contour);
     }
 
     // --- Get brightest contours ---
@@ -410,8 +410,8 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         // Show the result
         if (debugVisualizeEnable)
         {
-            // drawDetectedContours(contours, videoFrame);
-            drawDetectedContours(debugContours_, videoFrame);
+            drawDetectedContours(debugContours_, videoFrame, cv::Scalar(255, 0, 0)); // red
+            drawDetectedContours(contours, videoFrame, cv::Scalar(0, 255, 0));       // green
 
             // draw the index of each detection on the mask
             for (size_t i = 0; i < detections.size(); ++i)
@@ -812,30 +812,16 @@ std::vector<Point2f> FaesslerLedMotionEstimator::calculateContourCentroids(std::
     return currentPoints;
 }
 
-void FaesslerLedMotionEstimator::drawDetectedContours(const std::vector<Contour> &contours, cv::Mat videoFrame) const
+void FaesslerLedMotionEstimator::drawDetectedContours(const std::vector<Contour> &contours, cv::Mat videoFrame,
+                                                      const cv::Scalar &color) const
 {
-    // for (size_t i = 0; i < contours.size(); i++)
-    // {
-    //     double area = cv::contourArea(contours[i]);
-    //     if (area > minimumContourArea_)
-    //     {
-    //         Point2f center;
-    //         float radius;
-    //         cv::minEnclosingCircle(contours[i], center, radius);
-    //         cv::circle(videoFrame, center, static_cast<int>(radius), cv::Scalar(0, 255, 0), 2);
-    //
-    //         // Draw a small filled red dot in the center
-    //         cv::circle(videoFrame, center, 3, cv::Scalar(0, 0, 255), -1);
-    //     }
-    // }
-    //
     for (size_t i = 0; i < contours.size(); i++)
     {
         double area = cv::contourArea(contours[i]);
         if (area > minimumContourArea_)
         {
             // Draw the contour itself
-            cv::drawContours(videoFrame, contours, static_cast<int>(i), cv::Scalar(0, 255, 0), 2);
+            cv::drawContours(videoFrame, contours, static_cast<int>(i), color, 2);
         }
     }
 }
