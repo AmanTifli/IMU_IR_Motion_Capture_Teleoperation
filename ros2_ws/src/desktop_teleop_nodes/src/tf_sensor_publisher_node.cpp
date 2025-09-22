@@ -212,8 +212,6 @@ class TfSensorPublisherNode : public rclcpp::Node
                                                    rclcpp::Duration::from_seconds(0.05));
 
             // world -> head_base (live IMU)
-            // auto Tw_h = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, timeStamp,
-            //                                       rclcpp::Duration::from_seconds(0.05));
             auto Tw_h = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, tf2::TimePointZero);
 
             // camera_optical -> controller (from LED pose)
@@ -224,8 +222,8 @@ class TfSensorPublisherNode : public rclcpp::Node
             Tco_ctl.transform.translation.x = teleopPose.pose.position.x;
             Tco_ctl.transform.translation.y = teleopPose.pose.position.y;
             Tco_ctl.transform.translation.z = teleopPose.pose.position.z;
-            Tco_ctl.transform.rotation = teleopPose.pose.orientation;
-            // fuseControllerOrientation(teleopPose.pose.orientation, controllerOrientationBeta_);
+            Tco_ctl.transform.rotation =
+                fuseControllerOrientation(teleopPose.pose.orientation, controllerOrientationBeta_);
 
             // Build RAW world pose
             auto Tw_ctl_raw =
@@ -363,10 +361,17 @@ class TfSensorPublisherNode : public rclcpp::Node
             Eigen::Quaterniond qLED(ledPoseOrientation.w, ledPoseOrientation.x, ledPoseOrientation.y,
                                     ledPoseOrientation.z);
 
-            // Complementary fusion: IMU dominates, LED slowly corrects
-            // Beta param: (0.0 = pure IMU, 1.0 = pure LED)
-            Eigen::Quaterniond qFused = qIMU.slerp(beta, qLED);
+            // Compute relative rotation between LED and IMU
+            // ΔR = R_LED^-1 * R_IMU
+            Eigen::Quaterniond qDelta = qLED.inverse() * qIMU;
+
+            // Interpolate identity -> delta
+            Eigen::Quaterniond deltaInterp = Eigen::Quaterniond::Identity().slerp(beta, qDelta);
+
+            // Apply correction in LED frame
+            Eigen::Quaterniond qFused = qLED * deltaInterp;
             qFused.normalize();
+
             auto fusedOrientation = tf2::Quaternion(qFused.x(), qFused.y(), qFused.z(), qFused.w());
             return tf2::toMsg(fusedOrientation);
         }
