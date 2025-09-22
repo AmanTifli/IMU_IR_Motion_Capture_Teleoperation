@@ -25,7 +25,7 @@ static std::vector<cv::Mat> DEBUG_RVECS;
 static Indices DEBUG_PROJECTED_LED_INDEX;
 static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
-const float MINIMUM_CONTOUR_CIRCULARITY = 0.0f;
+const float MINIMUM_CONTOUR_CIRCULARITY = 0.2f;
 
 } // namespace
 
@@ -174,7 +174,7 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
         }
     }
 
-    // Optional: outlier rejection
+    // outlier rejection
     // Note: if ROI was successful skip, since ROI already assumes
     // a grouping consistent with the previous successful run.
     if (!results.empty() && !usedRoi && results.size() >= 2)
@@ -192,12 +192,24 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
         for (auto &r : results)
         {
             float distance = cv::norm(r.centroid - mean);
-            if (distance < maxDist)
+
+            // --- circularity check ---
+            double area = cv::contourArea(r.contour);
+            double perimeter = cv::arcLength(r.contour, true);
+            double circularity = 0.0;
+            if (perimeter > 0.0)
+                circularity = 4.0 * CV_PI * area / (perimeter * perimeter);
+
+            if (distance < maxDist && circularity >= MINIMUM_CONTOUR_CIRCULARITY)
             {
-                RCLCPP_INFO(logger_, "Rejected distance: %f", distance);
                 filtered.push_back(std::move(r));
             }
+            else
+            {
+                RCLCPP_DEBUG(logger_, "Rejected contour: dist=%.2f, circ=%.3f", distance, circularity);
+            }
         }
+
         results.swap(filtered);
     }
 
