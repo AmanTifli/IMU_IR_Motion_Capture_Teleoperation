@@ -140,8 +140,6 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
         }
     }
 
-    debugContours_.insert(debugContours_.end(), contours.begin(), contours.end());
-
     // --- If not enough contours found, do normal scan ---
     if (contours.size() < MAX_TRACKED_POINTS)
     {
@@ -151,8 +149,6 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
     }
 
     profilingMetrics_.useROI = usedRoi;
-
-    debugContours_.insert(debugContours_.end(), contours.begin(), contours.end());
 
     // --- calculate centroids ---
     ContourResults results;
@@ -223,6 +219,8 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
     // Convert mask to grayscale intensity (same size as original input)
     cv::Mat grayFrame;
     cv::cvtColor(videoFrame, grayFrame, cv::COLOR_BGR2GRAY);
+
+    debugContours_.insert(debugContours_.end(), results.begin(), results.end());
 
     // Sort contours by mean brightness inside contour
     std::sort(results.begin(), results.end(), [&](const ContourResult &a, const ContourResult &b)
