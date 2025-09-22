@@ -215,12 +215,16 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
         return results;
     }
 
+    // DEBUG
+    for (const auto &r : results)
+    {
+        debugContours_.push_back(r.contour);
+    }
+
     // --- Get brightest contours ---
     // Convert mask to grayscale intensity (same size as original input)
     cv::Mat grayFrame;
     cv::cvtColor(videoFrame, grayFrame, cv::COLOR_BGR2GRAY);
-
-    debugContours_.insert(debugContours_.end(), results.begin(), results.end());
 
     // Sort contours by mean brightness inside contour
     std::sort(results.begin(), results.end(), [&](const ContourResult &a, const ContourResult &b)
