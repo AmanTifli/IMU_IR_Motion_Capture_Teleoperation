@@ -56,25 +56,24 @@ struct ProfilingMetrics
     std::optional<rclcpp::Time> startUpdateTime;
     std::optional<rclcpp::Time> maskProcessingTime;
     std::optional<rclcpp::Time> getContoursTime;
-    std::optional<rclcpp::Time> getCentroidsTime;
-    std::optional<rclcpp::Time> getCorrespondencesLKTime;
+    std::optional<rclcpp::Time> getCorrespondencesVelTime;
     std::optional<rclcpp::Time> getBruteForceCorrespondenceTime;
     std::optional<rclcpp::Time> afterCorrespondenceTime;
     std::optional<rclcpp::Time> solvePnpTime;
     std::optional<rclcpp::Time> endUpdateTime;
     bool useROI = false;
-    bool useLK = false;
+    bool useVel = false;
     bool useFaesslerCorr = false;
     bool pnpSuccess = false;
-    size_t detectionsThisUpdate = 0;
+    size_t contoursThisUpdate = 0;   //< before filtering
+    size_t detectionsThisUpdate = 0; //< after filtering
 
     void reset()
     {
         startUpdateTime = std::nullopt;
         maskProcessingTime = std::nullopt;
         getContoursTime = std::nullopt;
-        getCentroidsTime = std::nullopt;
-        getCorrespondencesLKTime = std::nullopt;
+        getCorrespondencesVelTime = std::nullopt;
         getBruteForceCorrespondenceTime = std::nullopt;
         afterCorrespondenceTime = std::nullopt;
         solvePnpTime = std::nullopt;
@@ -82,11 +81,12 @@ struct ProfilingMetrics
 
         // Reset flags
         useROI = false;
-        useLK = false;
+        useVel = false;
         useFaesslerCorr = false;
         pnpSuccess = false;
 
         // Reset counters
+        contoursThisUpdate = 0;
         detectionsThisUpdate = 0;
     }
 };

@@ -266,14 +266,11 @@ class RpiLedTrackingNode : public rclcpp::Node
         faesslerProfilingMsg.contours_ms =
             safeDurationMs(faesslerProfiling.getContoursTime, faesslerProfiling.maskProcessingTime);
 
-        faesslerProfilingMsg.centroids_ms =
-            safeDurationMs(faesslerProfiling.getCentroidsTime, faesslerProfiling.getContoursTime);
-
-        faesslerProfilingMsg.correspondences_lk_ms =
-            safeDurationMs(faesslerProfiling.getCorrespondencesLKTime, faesslerProfiling.getCentroidsTime);
+        faesslerProfilingMsg.correspondences_vel_ms =
+            safeDurationMs(faesslerProfiling.getCorrespondencesVelTime, faesslerProfiling.getContoursTime);
 
         faesslerProfilingMsg.brute_force_correspondence_ms =
-            safeDurationMs(faesslerProfiling.getBruteForceCorrespondenceTime, faesslerProfiling.getCentroidsTime);
+            safeDurationMs(faesslerProfiling.getBruteForceCorrespondenceTime, faesslerProfiling.getContoursTime);
 
         faesslerProfilingMsg.solve_pnp_ms =
             safeDurationMs(faesslerProfiling.solvePnpTime, faesslerProfiling.afterCorrespondenceTime);
@@ -283,7 +280,7 @@ class RpiLedTrackingNode : public rclcpp::Node
 
         // Flags
         faesslerProfilingMsg.use_roi = faesslerProfiling.useROI;
-        faesslerProfilingMsg.use_lk = faesslerProfiling.useLK;
+        faesslerProfilingMsg.use_lk = faesslerProfiling.useVel;
         faesslerProfilingMsg.use_faessler_corr = faesslerProfiling.useFaesslerCorr;
 
         // Counters

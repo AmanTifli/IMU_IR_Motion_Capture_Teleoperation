@@ -253,7 +253,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         float maskProcessingMs = msg->mask_processing_ms;
         float contoursMs = msg->contours_ms;
         float centroidsMs = msg->centroids_ms;
-        float correspondecesLkMs = msg->correspondences_lk_ms;
+        float correspondecesLkMs = msg->correspondences_vel_ms;
         float bruteForceCorrespondenceMs = msg->brute_force_correspondence_ms;
         float solvePnpMs = msg->solve_pnp_ms;
         float totalUpdateMs = msg->total_update_ms;

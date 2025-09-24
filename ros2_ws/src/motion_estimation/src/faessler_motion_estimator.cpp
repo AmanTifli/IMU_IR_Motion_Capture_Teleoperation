@@ -150,6 +150,7 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
         cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
     }
 
+    profilingMetrics_.contoursThisUpdate = contours.size();
     profilingMetrics_.useROI = usedRoi;
 
     // --- calculate centroids ---
@@ -291,8 +292,6 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     // carry out algorithm from the Faessler paper
     if (contourResults.size() >= MIN_NUMBER_DETECTIONS)
     {
-        profilingMetrics_.getCentroidsTime = clock_->now();
-
         std::optional<Correspondences> correspondences = std::nullopt;
 
         bool enoughVelocityData = !prevDetections_.empty() && !prevPrevDetections_.empty();
@@ -302,16 +301,16 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         {
             // RCLCPP_INFO(logger_, "Attempting velocity prediction...");
             // First step: attempt correspondences from velocity predictions
-            profilingMetrics_.useLK = true;
+            profilingMetrics_.useVel = true;
             correspondences = getCorrespondencesVelocity(detections, clock_->now());
-            profilingMetrics_.getCorrespondencesLKTime = clock_->now();
+            profilingMetrics_.getCorrespondencesVelTime = clock_->now();
         }
 
         // Second step: if velocity fails or this is the first time
         // we are running this algorithm then carry out brute force tracking
         if (!correspondences)
         {
-            profilingMetrics_.useLK = false;
+            profilingMetrics_.useVel = false;
             profilingMetrics_.useFaesslerCorr = true;
 
             RCLCPP_WARN(logger_, "Using brute force correspondence");
