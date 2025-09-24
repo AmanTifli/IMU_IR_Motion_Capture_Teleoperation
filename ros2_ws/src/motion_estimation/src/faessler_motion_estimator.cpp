@@ -171,12 +171,6 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
         }
     }
 
-    // DEBUG all centroids before filtering
-    for (const auto &r : results)
-    {
-        debugContours_.push_back(r.contour);
-    }
-
     // outlier rejection
     // Note 1: if ROI was successful skip, since ROI already assumes
     // a grouping consistent with the previous successful run.
@@ -236,6 +230,12 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
         {
             results.swap(circFiltered);
         }
+    }
+
+    // DEBUG
+    for (const auto &r : results)
+    {
+        debugContours_.push_back(r.contour);
     }
 
     // if empty then no valid contours
