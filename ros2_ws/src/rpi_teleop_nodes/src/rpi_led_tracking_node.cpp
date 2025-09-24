@@ -202,6 +202,8 @@ class RpiLedTrackingNode : public rclcpp::Node
                                  "LED Pose estimation failed for frame!");
         }
 
+        auto publishTime = this->now();
+
         if (imageDebug_)
         {
             if (trackingResult.debugVideoFrame)
@@ -218,7 +220,8 @@ class RpiLedTrackingNode : public rclcpp::Node
         // === LED Profiling output ===
         double readMs = (afterRead - frameStart).seconds() * 1000.0;
         double trackingMs = (afterTracking - afterRead).seconds() * 1000.0;
-        double totalMs = (afterTracking - frameStart).seconds() * 1000.0;
+        double publishMs = (publishTime - afterTracking).seconds() * 1000.0;
+        double totalMs = (publishTime - frameStart).seconds() * 1000.0;
 
         // create LED profiling message
         LedPoseProfilingMsg ledProfilingMsg;
@@ -226,6 +229,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         ledProfilingMsg.header.frame_id = PUBLISH_FRAME_ID;
         ledProfilingMsg.read_time_ms = readMs;
         ledProfilingMsg.tracking_time_ms = trackingMs;
+        ledProfilingMsg.publish_time_ms = publishMs;
         ledProfilingMsg.total_time_ms = totalMs;
 
         // === FPS counter ===
