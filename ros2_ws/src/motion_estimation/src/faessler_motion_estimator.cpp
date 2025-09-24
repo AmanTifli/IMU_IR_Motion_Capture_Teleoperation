@@ -26,6 +26,7 @@ static Indices DEBUG_PROJECTED_LED_INDEX;
 static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
 const float MINIMUM_CONTOUR_CIRCULARITY = 0.6f;
+const float MINIMUM_CONTOUR_SIZE_PX = 350.0f;
 
 } // namespace
 
@@ -189,9 +190,8 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
             if (perimeter > 0.0)
                 circularity = 4.0 * CV_PI * area / (perimeter * perimeter);
 
-            if (circularity >= MINIMUM_CONTOUR_CIRCULARITY)
+            if ((circularity >= MINIMUM_CONTOUR_CIRCULARITY) && (area > MINIMUM_CONTOUR_SIZE_PX))
             {
-                RCLCPP_INFO(logger_, "Contour Area: %f", area);
                 circFiltered.push_back(std::move(r));
             }
             else
