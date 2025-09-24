@@ -191,6 +191,7 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
 
             if (circularity >= MINIMUM_CONTOUR_CIRCULARITY)
             {
+                RCLCPP_INFO(logger_, "Contour Area: %f", area);
                 circFiltered.push_back(std::move(r));
             }
             else
