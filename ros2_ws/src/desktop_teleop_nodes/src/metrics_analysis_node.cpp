@@ -42,7 +42,8 @@ class MetricsAnalysisNode : public rclcpp::Node
     bool haveNeutral_{false};
     double neutralRawX_{0.0}, neutralRawY_{0.0}, neutralRawZ_{0.0};
     double neutralCompX_{0.0}, neutralCompY_{0.0}, neutralCompZ_{0.0};
-    double neutralRoll_{0.0}, neutralPitch_{0.0}, neutralYaw_{0.0};
+    double neutralHeadRoll_{0.0}, neutralHeadPitch_{0.0}, neutralHeadYaw_{0.0};
+    double neutralRawRoll_{0.0}, neutralCompRoll_{0.0};
 
     // services
     rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr resetNeutralSrv_;
@@ -140,26 +141,39 @@ class MetricsAnalysisNode : public rclcpp::Node
             auto comp = tfBuffer_->lookupTransform(worldFrame_, compFrame_, tf2::TimePointZero);
             auto headBase = tfBuffer_->lookupTransform(worldFrame_, headBaseFrame_, tf2::TimePointZero);
 
+            // --- controller orientation ---
+            tf2::Quaternion rawQ, compQ;
+            tf2::fromMsg(raw.transform.rotation, rawQ);
+            tf2::fromMsg(comp.transform.rotation, compQ);
+            tf2::Matrix3x3 rawM(rawQ), compM(compQ);
+            double rawR, rawP, rawY;
+            double compR, compP, compY;
+            rawM.getRPY(rawR, rawP, rawY);
+            compM.getRPY(compR, compP, compY);
+
+            // --- head orientation ---
             tf2::Quaternion headQ;
             tf2::fromMsg(headBase.transform.rotation, headQ);
 
             tf2::Matrix3x3 headRotationM(headQ);
-            double roll, pitch, yaw;
-            headRotationM.getRPY(roll, pitch, yaw);
+            double headRoll, headPitch, headYaw;
+            headRotationM.getRPY(headRoll, headPitch, headYaw);
 
             if (!haveNeutral_)
             {
                 neutralRawX_ = raw.transform.translation.x;
                 neutralRawY_ = raw.transform.translation.y;
                 neutralRawZ_ = raw.transform.translation.z;
+                neutralRawRoll_ = rawR;
 
                 neutralCompX_ = comp.transform.translation.x;
                 neutralCompY_ = comp.transform.translation.y;
                 neutralCompZ_ = comp.transform.translation.z;
+                neutralCompRoll_ = compR;
 
-                neutralRoll_ = roll;
-                neutralPitch_ = pitch;
-                neutralYaw_ = yaw;
+                neutralHeadRoll_ = headRoll;
+                neutralHeadPitch_ = headPitch;
+                neutralHeadYaw_ = headYaw;
 
                 haveNeutral_ = true;
                 RCLCPP_INFO(this->get_logger(), "Captured neutral positions: raw=%.3f, comp=%.3f", neutralRawX_,
@@ -171,7 +185,8 @@ class MetricsAnalysisNode : public rclcpp::Node
                             "  Comp   [X=%.3f, Y=%.3f, Z=%.3f]\n"
                             "  HeadRPY [Roll=%.2f°, Pitch=%.2f°, Yaw=%.2f°]",
                             neutralRawX_, neutralRawY_, neutralRawZ_, neutralCompX_, neutralCompY_, neutralCompZ_,
-                            neutralRoll_ * 180.0 / M_PI, neutralPitch_ * 180.0 / M_PI, neutralYaw_ * 180.0 / M_PI);
+                            neutralHeadRoll_ * 180.0 / M_PI, neutralHeadPitch_ * 180.0 / M_PI,
+                            neutralHeadYaw_ * 180.0 / M_PI);
                 return;
             }
 
@@ -179,20 +194,22 @@ class MetricsAnalysisNode : public rclcpp::Node
             double dxRaw = raw.transform.translation.x - neutralRawX_;
             double dyRaw = raw.transform.translation.y - neutralRawY_;
             double dzRaw = raw.transform.translation.z - neutralRawZ_;
+            double dRollRaw = rawR - neutralRawRoll_;
 
             // Comp deltas
             double dxComp = comp.transform.translation.x - neutralCompX_;
             double dyComp = comp.transform.translation.y - neutralCompY_;
             double dzComp = comp.transform.translation.z - neutralCompZ_;
+            double dRollComp = compR - neutralCompRoll_;
 
             // Norms (total displacement)
             double normRaw = std::sqrt(dxRaw * dxRaw + dyRaw * dyRaw + dzRaw * dzRaw);
             double normComp = std::sqrt(dxComp * dxComp + dyComp * dyComp + dzComp * dzComp);
 
             // neutral RPY
-            double dRoll = roll - neutralRoll_;
-            double dPitch = pitch - neutralPitch_;
-            double dYaw = yaw - neutralYaw_;
+            double dRoll = headRoll - neutralHeadRoll_;
+            double dPitch = headPitch - neutralHeadPitch_;
+            double dYaw = headYaw - neutralHeadYaw_;
 
             // Improvements
             auto improvement = [](double raw, double comp)
@@ -200,16 +217,23 @@ class MetricsAnalysisNode : public rclcpp::Node
             double impX = improvement(dxRaw, dxComp);
             double impY = improvement(dyRaw, dyComp);
             double impZ = improvement(dzRaw, dzComp);
+            double impRoll = improvement(dRollRaw, dRollComp);
             double impNorm = improvement(normRaw, normComp);
 
             RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 500,
                                  "Head [dR=%.2f dP=%.2f dY=%.2f deg] | "
+                                 "Ctrl Roll=%.2f deg | "
                                  "dX raw=%.3f comp=%.3f (%.1f%%) | "
                                  "dY raw=%.3f comp=%.3f (%.1f%%) | "
                                  "dZ raw=%.3f comp=%.3f (%.1f%%) | "
+                                 "Roll raw=%.2f comp=%.2f (%.1f%%) deg | "
                                  "Norm raw=%.3f comp=%.3f (%.1f%%)",
-                                 dRoll * 180.0 / M_PI, dPitch * 180.0 / M_PI, dYaw * 180.0 / M_PI, dxRaw, dxComp, impX,
-                                 dyRaw, dyComp, impY, dzRaw, dzComp, impZ, normRaw, normComp, impNorm);
+                                 dRoll * 180.0 / M_PI,     // head roll
+                                 dPitch * 180.0 / M_PI,    // head pitch
+                                 dYaw * 180.0 / M_PI,      // head yaw
+                                 dRollComp * 180.0 / M_PI, // <--- Ctrl Roll=%.2f deg
+                                 dxRaw, dxComp, impX, dyRaw, dyComp, impY, dzRaw, dzComp, impZ, dRollRaw * 180.0 / M_PI,
+                                 dRollComp * 180.0 / M_PI, impRoll, normRaw, normComp, impNorm);
         }
         else
         {
