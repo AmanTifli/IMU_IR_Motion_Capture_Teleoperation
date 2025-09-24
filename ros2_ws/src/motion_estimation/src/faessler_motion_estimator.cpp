@@ -103,11 +103,12 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
 {
     Contours contours;
     bool usedRoi = true;
+    bool lowReprojectionError = (lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR);
+
     debugContours_.clear();
 
     // --- search in ROI first ---
-    // do global scan instead when last pose failed
-    if (lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR)
+    if (lowReprojectionError) // do global search if pose failed
     {
         for (const auto &prev : prevDetections_)
         {
@@ -177,9 +178,10 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
     }
 
     // outlier rejection
-    // Note: if ROI was successful skip, since ROI already assumes
+    // Note 1: if ROI was successful skip, since ROI already assumes
     // a grouping consistent with the previous successful run.
-    if (!usedRoi && !results.empty() && results.size() >= 2)
+    // Note 2: always do filtering if last pose estimation failed.
+    if (!lowReprojectionError || (!usedRoi && !results.empty() && results.size() >= 2))
     {
         // --- Step 1: filter by circularity ---
         ContourResults circFiltered;
