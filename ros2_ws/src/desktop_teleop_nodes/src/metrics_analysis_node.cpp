@@ -222,16 +222,14 @@ class MetricsAnalysisNode : public rclcpp::Node
 
             RCLCPP_INFO_THROTTLE(this->get_logger(), *get_clock(), 500,
                                  "Head [dR=%.2f dP=%.2f dY=%.2f deg] | "
-                                 "Ctrl Roll=%.2f deg | "
                                  "dX raw=%.3f comp=%.3f (%.1f%%) | "
                                  "dY raw=%.3f comp=%.3f (%.1f%%) | "
                                  "dZ raw=%.3f comp=%.3f (%.1f%%) | "
                                  "Roll raw=%.2f comp=%.2f (%.1f%%) deg | "
                                  "Norm raw=%.3f comp=%.3f (%.1f%%)",
-                                 dRoll * 180.0 / M_PI,     // head roll
-                                 dPitch * 180.0 / M_PI,    // head pitch
-                                 dYaw * 180.0 / M_PI,      // head yaw
-                                 dRollComp * 180.0 / M_PI, // <--- Ctrl Roll=%.2f deg
+                                 dRoll * 180.0 / M_PI,  // head roll
+                                 dPitch * 180.0 / M_PI, // head pitch
+                                 dYaw * 180.0 / M_PI,   // head yaw
                                  dxRaw, dxComp, impX, dyRaw, dyComp, impY, dzRaw, dzComp, impZ, dRollRaw * 180.0 / M_PI,
                                  dRollComp * 180.0 / M_PI, impRoll, normRaw, normComp, impNorm);
         }
