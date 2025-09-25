@@ -5,6 +5,7 @@
 #include "tf2_ros/buffer.h"
 #include "tf2_ros/transform_listener.h"
 #include <geometry_msgs/msg/twist_stamped.hpp>
+#include <limits>
 #include <rclcpp/logging.hpp>
 #include <rclcpp/node.hpp>
 #include <rclcpp/rclcpp.hpp>
@@ -59,7 +60,6 @@ class MetricsAnalysisNode : public rclcpp::Node
     std::vector<float> publishTimeList_;
     std::vector<float> ledTotalTimeList_;
     std::vector<float> effectiveFpsList_;
-    std::vector<float> reprojectionErrorList_;
 
     // Faessler profiling
     std::vector<float> maskProcessingMsList_;
@@ -68,6 +68,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     std::vector<float> correspondenceBruteForceList_;
     std::vector<float> solvePnPMsList_;
     std::vector<float> totalUpdateMsList_;
+    std::vector<float> reprojectionErrorList_;
     size_t countUseRoi_;
     size_t countUseVel_;
     size_t countUseFaesslerCorr_;
@@ -94,13 +95,13 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr pnpSuccessPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr contoursCountPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr detectionsCountPub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprErrorAvgPub_;
     // Rpi LED Node
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr videoReadTimePub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr trackingTimePub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr publishTimePub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr ledTotalTimePub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr ledPoseFpsPub_;
-    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprErrorAvgPub_;
 
   public:
     MetricsAnalysisNode() : Node(NODE_NAME)
@@ -144,6 +145,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         useVelPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_vel_count", 10);
         useFaesslerCorrPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_faessler_corr_count", 10);
         pnpSuccessPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/pnp_success_count", 10);
+        reprErrorAvgPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/reprojection_err_avg", 10);
         contoursCountPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/contours_count_avg", 10);
         detectionsCountPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/detections_count_avg", 10);
         // led node pub
@@ -329,6 +331,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         bool useRoi = msg->use_roi;
         bool useVel = msg->use_vel;
         bool useFaesslerCorr = msg->use_faessler_corr;
+        float reprojError = msg->reprojection_error;
         bool pnpSuccess = msg->pnp_success;
         size_t contourCount = msg->contours_this_update;
         size_t detectionCount = msg->detections_this_update;
@@ -351,6 +354,9 @@ class MetricsAnalysisNode : public rclcpp::Node
 
         if (totalUpdateMs > 0.0f)
             totalUpdateMsList_.push_back(totalUpdateMs);
+
+        if (reprojError < std::numeric_limits<float>::infinity())
+            reprojectionErrorList_.push_back(reprojError);
 
         // always add to the list even if zero
         contoursCountList_.push_back(contourCount);
@@ -380,7 +386,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         publishAvg<std_msgs::msg::Float32>(correspondenceBruteForcePub_, correspondenceBruteForceList_);
         publishAvg<std_msgs::msg::Float32>(solvePnPPub_, solvePnPMsList_);
         publishAvg<std_msgs::msg::Float32>(totalUpdatePub_, totalUpdateMsList_);
-
+        publishAvg<std_msgs::msg::Float32>(reprErrorAvgPub_, reprojectionErrorList_);
         publishAvg<std_msgs::msg::Float32>(contoursCountPub_, contoursCountList_);
         publishAvg<std_msgs::msg::Float32>(detectionsCountPub_, detectionsCountList_);
 
