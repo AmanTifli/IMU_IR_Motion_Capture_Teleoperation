@@ -280,7 +280,7 @@ class RpiLedTrackingNode : public rclcpp::Node
 
         // Flags
         faesslerProfilingMsg.use_roi = faesslerProfiling.useROI;
-        faesslerProfilingMsg.use_lk = faesslerProfiling.useVel;
+        faesslerProfilingMsg.use_vel = faesslerProfiling.useVel;
         faesslerProfilingMsg.use_faessler_corr = faesslerProfiling.useFaesslerCorr;
 
         // Counters

@@ -1,4 +1,7 @@
+#include "std_msgs/msg/float32.hpp"
+#include "std_msgs/msg/u_int64.hpp"
 #include "teleop_messages/msg/faessler_profiling.hpp"
+#include "teleop_messages/msg/led_pose_profiling.hpp"
 #include "tf2_ros/buffer.h"
 #include "tf2_ros/transform_listener.h"
 #include <geometry_msgs/msg/twist_stamped.hpp>
@@ -23,6 +26,7 @@ static const std::string NODE_NAME = "metrics_analysis_node";
 namespace teleop_tracking
 {
 using std::placeholders::_1;
+using LedPoseProfilingMsg = teleop_messages::msg::LedPoseProfiling;
 using FaesslerProfilingMsg = teleop_messages::msg::FaesslerProfiling;
 
 class MetricsAnalysisNode : public rclcpp::Node
@@ -48,37 +52,53 @@ class MetricsAnalysisNode : public rclcpp::Node
     // services
     rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr resetNeutralSrv_;
 
-    // moving averages
-    std::vector<float> ledPoseFpsList_;
+    // ---- moving averages ----
+    // Led pose profiling
+    std::vector<float> readTimeList_;
+    std::vector<float> trackingTimeList_;
+    std::vector<float> publishTimeList_;
+    std::vector<float> ledTotalTimeList_;
+    std::vector<float> effectiveFpsList_;
+
+    // Faessler profiling
     std::vector<float> maskProcessingMsList_;
     std::vector<float> contoursMsList_;
-    std::vector<float> centroidsMsList_;
-    std::vector<float> correspondenceLKMsList_;
+    std::vector<float> correspondenceVelMsList_;
     std::vector<float> correspondenceBruteForceList_;
     std::vector<float> solvePnPMsList_;
     std::vector<float> totalUpdateMsList_;
     size_t countUseRoi_;
-    size_t countUseLk_;
+    size_t countUseVel_;
     size_t countUseFaesslerCorr_;
     size_t countPnPSuccess_;
+    std::vector<size_t> contoursCountList_;
+    std::vector<size_t> detectionsCountList_;
 
     // subscribers
+    rclcpp::Subscription<LedPoseProfilingMsg>::SharedPtr ledPoseProfilingSubscriber_;
     rclcpp::Subscription<FaesslerProfilingMsg>::SharedPtr faesslerProfilingSubscriber_;
 
     // publishers
-    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr ledPoseFpsPub_;
+    // Faessler
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr maskProcessingPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr contoursPub_;
-    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr centroidsPub_;
-    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr correspondenceLKPub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr correspondenceVelPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr correspondenceBruteForcePub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr correspondenceRatioPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr solvePnPPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr totalUpdatePub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr useRoiPub_;
-    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr useLkPub_;
+    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr useVelPub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr useFaesslerCorrPub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr pnpSuccessPub_;
+    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr contoursCountPub_;
+    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr detectionsCountPub_;
+    // Rpi LED Node
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr videoReadTimePub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr trackingTimePub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr publishTimePub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr ledTotalTimePub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr ledPoseFpsPub_;
 
   public:
     MetricsAnalysisNode() : Node(NODE_NAME)
@@ -105,23 +125,32 @@ class MetricsAnalysisNode : public rclcpp::Node
         // Subscribers
         faesslerProfilingSubscriber_ = this->create_subscription<FaesslerProfilingMsg>(
             "/rpi_faessler/profiling", 10, std::bind(&MetricsAnalysisNode::faesslerProfilingMsgCallback, this, _1));
+        ledPoseProfilingSubscriber_ = this->create_subscription<LedPoseProfilingMsg>(
+            "/rpi_led/profiling", 10, std::bind(&MetricsAnalysisNode::ledPoseProfilingMsgCallback, this, _1));
 
-        // Publishers
+        // --- Publishers ---
+        // Faessler metrics
         ledPoseFpsPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/led_pose_fps_avg", 10);
         maskProcessingPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/mask_processing_avg", 10);
         contoursPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/contours_avg", 10);
-        centroidsPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/centroids_avg", 10);
-        correspondenceLKPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/correspondence_lk_avg", 10);
+        correspondenceVelPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/correspondence_vel_avg", 10);
         correspondenceBruteForcePub_ =
             this->create_publisher<std_msgs::msg::Float32>("metrics/correspondence_bruteforce_avg", 10);
         correspondenceRatioPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/correspondence_ratio", 10);
         solvePnPPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/solve_pnp_avg", 10);
         totalUpdatePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/total_update_avg", 10);
-
         useRoiPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_roi_count", 10);
-        useLkPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_lk_count", 10);
+        useVelPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_lk_count", 10);
         useFaesslerCorrPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_faessler_corr_count", 10);
         pnpSuccessPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/pnp_success_count", 10);
+        contoursCountPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/contours_count_avg", 10);
+        detectionsCountPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/detections_count_avg", 10);
+        // led node pub
+        videoReadTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/video_read_avg", 10);
+        trackingTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/video_tracking_avg", 10);
+        publishTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/led_publish_time_avg", 10);
+        ledTotalTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/video_read_time", 10);
+        ledPoseFpsPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/video_read_time", 10);
     }
 
   private:
@@ -247,20 +276,59 @@ class MetricsAnalysisNode : public rclcpp::Node
         haveNeutral_ = false;
     }
 
+    void ledPoseProfilingMsgCallback(const LedPoseProfilingMsg::SharedPtr msg)
+    {
+        float readTimeMs = msg->read_time_ms;
+        float trackingTimeMs = msg->tracking_time_ms;
+        float publishTimeMs = msg->publish_time_ms;
+        float totalTimeMs = msg->total_time_ms;
+        float fps = msg->effective_fps;
+
+        // push to lists if valid
+        if (readTimeMs > 0.0f)
+            readTimeList_.push_back(readTimeMs);
+
+        if (trackingTimeMs > 0.0f)
+            trackingTimeList_.push_back(trackingTimeMs);
+
+        if (publishTimeMs > 0.0f)
+            publishTimeList_.push_back(publishTimeMs);
+
+        if (totalTimeMs > 0.0f)
+            ledTotalTimeList_.push_back(totalTimeMs);
+
+        if (fps > 0.0f)
+            effectiveFpsList_.push_back(fps);
+
+        publishLedPoseProfiling();
+    }
+
+    void publishLedPoseProfiling()
+    {
+        publishAvg<std_msgs::msg::Float32>(ledPoseFpsPub_, effectiveFpsList_);
+        publishAvg<std_msgs::msg::Float32>(maskProcessingPub_, readTimeList_);
+        publishAvg<std_msgs::msg::Float32>(contoursPub_, trackingTimeList_);
+        publishAvg<std_msgs::msg::Float32>(correspondenceVelPub_, publishTimeList_);
+        publishAvg<std_msgs::msg::Float32>(totalUpdatePub_, ledTotalTimeList_);
+
+        RCLCPP_INFO_ONCE(this->get_logger(), "Publishing LED Pose metrics...");
+    }
+
     void faesslerProfilingMsgCallback(const FaesslerProfilingMsg::SharedPtr msg)
     {
         // get data from msg
         float maskProcessingMs = msg->mask_processing_ms;
         float contoursMs = msg->contours_ms;
-        float centroidsMs = msg->centroids_ms;
         float correspondecesLkMs = msg->correspondences_vel_ms;
         float bruteForceCorrespondenceMs = msg->brute_force_correspondence_ms;
         float solvePnpMs = msg->solve_pnp_ms;
         float totalUpdateMs = msg->total_update_ms;
         bool useRoi = msg->use_roi;
-        bool useLk = msg->use_lk;
+        bool useVel = msg->use_vel;
         bool useFaesslerCorr = msg->use_faessler_corr;
         bool pnpSuccess = msg->pnp_success;
+        size_t contourCount = msg->contours_this_update;
+        size_t detectionCount = msg->detections_this_update;
 
         // push to lists if valid
         if (maskProcessingMs > 0.0f)
@@ -269,11 +337,8 @@ class MetricsAnalysisNode : public rclcpp::Node
         if (contoursMs > 0.0f)
             contoursMsList_.push_back(contoursMs);
 
-        if (centroidsMs > 0.0f)
-            centroidsMsList_.push_back(centroidsMs);
-
         if (correspondecesLkMs > 0.0f)
-            correspondenceLKMsList_.push_back(correspondecesLkMs);
+            correspondenceVelMsList_.push_back(correspondecesLkMs);
 
         if (bruteForceCorrespondenceMs > 0.0f)
             correspondenceBruteForceList_.push_back(bruteForceCorrespondenceMs);
@@ -284,12 +349,16 @@ class MetricsAnalysisNode : public rclcpp::Node
         if (totalUpdateMs > 0.0f)
             totalUpdateMsList_.push_back(totalUpdateMs);
 
+        // always add to the list even if zero
+        contoursCountList_.push_back(contourCount);
+        detectionsCountList_.push_back(detectionCount);
+
         // count booleans
         if (useRoi)
             ++countUseRoi_;
 
-        if (useLk)
-            ++countUseLk_;
+        if (useVel)
+            ++countUseVel_;
 
         if (useFaesslerCorr)
             ++countUseFaesslerCorr_;
@@ -302,47 +371,65 @@ class MetricsAnalysisNode : public rclcpp::Node
 
     void publishFaesslerProfiling()
     {
-        auto publishAvg = [](auto &pub, const std::vector<float> &data)
-        {
-            if (!data.empty())
-            {
-                float sum = std::accumulate(data.begin(), data.end(), 0.0f);
-                float avg = sum / static_cast<float>(data.size());
-                std_msgs::msg::Float32 msg;
-                msg.data = avg;
-                pub->publish(msg);
-            }
-        };
+        publishAvg<std_msgs::msg::Float32>(maskProcessingPub_, maskProcessingMsList_);
+        publishAvg<std_msgs::msg::Float32>(contoursPub_, contoursMsList_);
+        publishAvg<std_msgs::msg::Float32>(correspondenceVelPub_, correspondenceVelMsList_);
+        publishAvg<std_msgs::msg::Float32>(correspondenceBruteForcePub_, correspondenceBruteForceList_);
+        publishAvg<std_msgs::msg::Float32>(solvePnPPub_, solvePnPMsList_);
+        publishAvg<std_msgs::msg::Float32>(totalUpdatePub_, totalUpdateMsList_);
 
-        auto publishCount = [](auto &pub, size_t count)
-        {
-            std_msgs::msg::UInt64 msg;
-            msg.data = static_cast<uint64_t>(count);
-            pub->publish(msg);
-        };
-
-        publishAvg(ledPoseFpsPub_, ledPoseFpsList_);
-        publishAvg(maskProcessingPub_, maskProcessingMsList_);
-        publishAvg(contoursPub_, contoursMsList_);
-        publishAvg(centroidsPub_, centroidsMsList_);
-        publishAvg(correspondenceLKPub_, correspondenceLKMsList_);
-        publishAvg(correspondenceBruteForcePub_, correspondenceBruteForceList_);
-        publishAvg(solvePnPPub_, solvePnPMsList_);
-        publishAvg(totalUpdatePub_, totalUpdateMsList_);
+        publishAvg<std_msgs::msg::UInt64>(contoursCountPub_, contoursCountList_);
+        publishAvg<std_msgs::msg::UInt64>(detectionsCountPub_, detectionsCountList_);
 
         publishCount(useRoiPub_, countUseRoi_);
-        publishCount(useLkPub_, countUseLk_);
+        publishCount(useVelPub_, countUseVel_);
         publishCount(useFaesslerCorrPub_, countUseFaesslerCorr_);
         publishCount(pnpSuccessPub_, countPnPSuccess_);
 
         // publish ratios
         std_msgs::msg::Float32 msg;
-        float lk_vs_bruteforce = static_cast<float>(countUseLk_) /
-                                 (static_cast<float>(countUseLk_) + static_cast<float>(countUseFaesslerCorr_));
-        msg.data = lk_vs_bruteforce;
+        float vel_vs_bruteforce = static_cast<float>(countUseVel_) /
+                                  (static_cast<float>(countUseVel_) + static_cast<float>(countUseFaesslerCorr_));
+        msg.data = vel_vs_bruteforce;
         correspondenceRatioPub_->publish(msg);
 
         RCLCPP_INFO_ONCE(this->get_logger(), "Publishing Faessler metrics...");
+    }
+
+    // ---- helpers ----
+    template <typename MsgT, typename PublisherT, typename T>
+    void publishAvg(PublisherT &pub, const std::vector<T> &data)
+    {
+        if (data.empty())
+            return;
+
+        double sum = std::accumulate(data.begin(), data.end(), 0.0,
+                                     [](double acc, T val) { return acc + static_cast<double>(val); });
+
+        double avg = sum / static_cast<double>(data.size());
+
+        MsgT msg{};
+        if constexpr (std::is_same_v<MsgT, std_msgs::msg::Float32>)
+        {
+            msg.data = static_cast<float>(avg);
+        }
+        else if constexpr (std::is_same_v<MsgT, std_msgs::msg::UInt64>)
+        {
+            msg.data = static_cast<uint64_t>(avg);
+        }
+        else
+        {
+            static_assert(!std::is_same_v<MsgT, MsgT>, "Unsupported message type");
+        }
+
+        pub->publish(msg);
+    }
+
+    template <typename PublisherT> void publishCount(PublisherT &pub, size_t count)
+    {
+        std_msgs::msg::UInt64 msg;
+        msg.data = static_cast<uint64_t>(count);
+        pub->publish(msg);
     }
 };
 } // namespace teleop_tracking
