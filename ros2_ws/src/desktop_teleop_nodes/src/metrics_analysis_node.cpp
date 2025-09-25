@@ -59,6 +59,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     std::vector<float> publishTimeList_;
     std::vector<float> ledTotalTimeList_;
     std::vector<float> effectiveFpsList_;
+    std::vector<float> reprojectionErrorList_;
 
     // Faessler profiling
     std::vector<float> maskProcessingMsList_;
@@ -99,6 +100,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr publishTimePub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr ledTotalTimePub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr ledPoseFpsPub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprErrorAvgPub_;
 
   public:
     MetricsAnalysisNode() : Node(NODE_NAME)

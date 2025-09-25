@@ -5,6 +5,7 @@ float32 correspondences_vel_ms
 float32 brute_force_correspondence_ms
 float32 solve_pnp_ms
 float32 total_update_ms
+float32 reprojection_error
 
 bool use_roi
 bool use_vel

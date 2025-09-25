@@ -405,6 +405,8 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         }
         else
         {
+            result.reprojectionErr = std::numeric_limits<float>::infinity();
+            lastReprojectionError_ = std::numeric_limits<float>::infinity();
             profilingMetrics_.pnpSuccess = false;
             RCLCPP_WARN(logger_, "solvePnP failed!");
         }
@@ -463,9 +465,6 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     }
 
     profilingMetrics_.endUpdateTime = clock_->now();
-
-    if (!result.success)
-        lastReprojectionError_ = std::numeric_limits<float>::infinity();
 
     return result;
 }

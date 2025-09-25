@@ -287,6 +287,9 @@ class RpiLedTrackingNode : public rclcpp::Node
         faesslerProfilingMsg.contours_this_update = static_cast<uint32_t>(faesslerProfiling.contoursThisUpdate);
         faesslerProfilingMsg.detections_this_update = static_cast<uint32_t>(faesslerProfiling.detectionsThisUpdate);
 
+        // reprojection error
+        faesslerProfilingMsg.reprojection_error = trackingResult.reprojectionErr;
+
         faesslerProfilingPublisher_->publish(faesslerProfilingMsg);
     }
 
