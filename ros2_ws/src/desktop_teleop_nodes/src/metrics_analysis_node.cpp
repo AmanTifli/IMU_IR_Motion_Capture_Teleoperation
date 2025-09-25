@@ -130,9 +130,7 @@ class MetricsAnalysisNode : public rclcpp::Node
 
         // --- Publishers ---
         // Faessler metrics
-        ledPoseFpsPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/led_pose_fps_avg", 10);
         maskProcessingPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/mask_processing_avg", 10);
-        contoursPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/contours_avg", 10);
         correspondenceVelPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/correspondence_vel_avg", 10);
         correspondenceBruteForcePub_ =
             this->create_publisher<std_msgs::msg::Float32>("metrics/correspondence_bruteforce_avg", 10);
@@ -140,7 +138,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         solvePnPPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/solve_pnp_avg", 10);
         totalUpdatePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/total_update_avg", 10);
         useRoiPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_roi_count", 10);
-        useVelPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_lk_count", 10);
+        useVelPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_vel_count", 10);
         useFaesslerCorrPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_faessler_corr_count", 10);
         pnpSuccessPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/pnp_success_count", 10);
         contoursCountPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/contours_count_avg", 10);
@@ -150,7 +148,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         trackingTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/video_tracking_avg", 10);
         publishTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/led_publish_time_avg", 10);
         ledTotalTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/video_read_time", 10);
-        ledPoseFpsPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/video_read_time", 10);
+        ledPoseFpsPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/led_pose_fps_avg", 10);
     }
 
   private:
