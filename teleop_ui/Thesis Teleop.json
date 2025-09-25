@@ -155,7 +155,7 @@
       "diffMethod": "custom",
       "diffTopicPath": "",
       "showFullMessageForDiff": false,
-      "topicPath": "/metrics/centroids_avg.data",
+      "topicPath": "/metrics/contours_ms_avg.data",
       "fontSize": 12
     },
     "RawMessages!4aywz4o": {
@@ -163,7 +163,7 @@
       "diffMethod": "custom",
       "diffTopicPath": "",
       "showFullMessageForDiff": false,
-      "topicPath": "/metrics/contours_avg.data",
+      "topicPath": "/metrics/contours_count_avg.data",
       "fontSize": 12
     },
     "RawMessages!4csne2f": {
@@ -179,7 +179,7 @@
       "diffMethod": "custom",
       "diffTopicPath": "",
       "showFullMessageForDiff": false,
-      "topicPath": "/metrics/correspondence_lk_avg.data",
+      "topicPath": "/metrics/correspondence_vel_avg.data",
       "fontSize": 12
     },
     "RawMessages!26lc69a": {
@@ -206,6 +206,14 @@
       "topicPath": "/metrics/total_update_avg.data",
       "fontSize": 12
     },
+    "RawMessages!1yzu3tk": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/led_pose_fps_avg",
+      "fontSize": 12
+    },
     "RawMessages!1r1gc06": {
       "diffEnabled": false,
       "diffMethod": "custom",
@@ -227,7 +235,15 @@
       "diffMethod": "custom",
       "diffTopicPath": "",
       "showFullMessageForDiff": false,
-      "topicPath": "/metrics/use_lk_count",
+      "topicPath": "/metrics/use_vel_count",
+      "fontSize": 12
+    },
+    "RawMessages!42nsg7g": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/contours_count_avg",
       "fontSize": 12
     },
     "RawMessages!407bhp4": {
@@ -236,6 +252,22 @@
       "diffTopicPath": "",
       "showFullMessageForDiff": false,
       "topicPath": "/metrics/use_roi_count",
+      "fontSize": 12
+    },
+    "RawMessages!aplsa": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/reprojection_err_avg",
+      "fontSize": 12
+    },
+    "RawMessages!6h1mkj": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/detections_count_avg",
       "fontSize": 12
     },
     "Plot!3col5dw": {
@@ -259,7 +291,7 @@
       "sidebarDimension": 240
     },
     "Tab!7r3fjg": {
-      "activeTabIdx": 0,
+      "activeTabIdx": 2,
       "tabs": [
         {
           "title": "Teleop control",
@@ -290,7 +322,7 @@
           }
         },
         {
-          "title": "Faessler timing",
+          "title": "Timing",
           "layout": {
             "first": "RawMessages!4gctr16",
             "second": {
@@ -303,7 +335,12 @@
                     "first": "RawMessages!26lc69a",
                     "second": {
                       "first": "RawMessages!vjt8lh",
-                      "second": "RawMessages!1neb4cm",
+                      "second": {
+                        "first": "RawMessages!1neb4cm",
+                        "second": "RawMessages!1yzu3tk",
+                        "direction": "column",
+                        "splitPercentage": 50.204081632653065
+                      },
                       "direction": "column",
                       "splitPercentage": 27.514792899408302
                     },
@@ -332,12 +369,24 @@
               "direction": "row"
             },
             "second": {
-              "first": "RawMessages!3gyiicn",
+              "first": {
+                "first": "RawMessages!3gyiicn",
+                "second": "RawMessages!42nsg7g",
+                "direction": "row"
+              },
               "second": {
-                "first": "RawMessages!407bhp4",
+                "first": {
+                  "first": {
+                    "first": "RawMessages!407bhp4",
+                    "second": "RawMessages!aplsa",
+                    "direction": "column"
+                  },
+                  "second": "RawMessages!6h1mkj",
+                  "direction": "row"
+                },
                 "second": "Plot!3col5dw",
                 "direction": "column",
-                "splitPercentage": 19.568567026194142
+                "splitPercentage": 47.45762711864407
               },
               "direction": "column",
               "splitPercentage": 12.768817204301076
