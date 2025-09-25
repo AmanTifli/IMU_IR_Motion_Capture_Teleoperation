@@ -81,7 +81,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     // publishers
     // Faessler
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr maskProcessingPub_;
-    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr contoursPub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr contoursMsPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr correspondenceVelPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr correspondenceBruteForcePub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr correspondenceRatioPub_;
@@ -131,6 +131,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         // --- Publishers ---
         // Faessler metrics
         maskProcessingPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/mask_processing_avg", 10);
+        contoursMsPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/contours_ms_avg", 10);
         correspondenceVelPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/correspondence_vel_avg", 10);
         correspondenceBruteForcePub_ =
             this->create_publisher<std_msgs::msg::Float32>("metrics/correspondence_bruteforce_avg", 10);
@@ -149,6 +150,8 @@ class MetricsAnalysisNode : public rclcpp::Node
         publishTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/led_publish_time_avg", 10);
         ledTotalTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/video_read_time", 10);
         ledPoseFpsPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/led_pose_fps_avg", 10);
+
+        RCLCPP_INFO(this->get_logger(), "Metrics node initialized");
     }
 
   private:
@@ -305,7 +308,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     {
         publishAvg<std_msgs::msg::Float32>(ledPoseFpsPub_, effectiveFpsList_);
         publishAvg<std_msgs::msg::Float32>(maskProcessingPub_, readTimeList_);
-        publishAvg<std_msgs::msg::Float32>(contoursPub_, trackingTimeList_);
+        publishAvg<std_msgs::msg::Float32>(contoursMsPub_, trackingTimeList_);
         publishAvg<std_msgs::msg::Float32>(correspondenceVelPub_, publishTimeList_);
         publishAvg<std_msgs::msg::Float32>(totalUpdatePub_, ledTotalTimeList_);
 
@@ -370,7 +373,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     void publishFaesslerProfiling()
     {
         publishAvg<std_msgs::msg::Float32>(maskProcessingPub_, maskProcessingMsList_);
-        publishAvg<std_msgs::msg::Float32>(contoursPub_, contoursMsList_);
+        publishAvg<std_msgs::msg::Float32>(contoursMsPub_, contoursMsList_);
         publishAvg<std_msgs::msg::Float32>(correspondenceVelPub_, correspondenceVelMsList_);
         publishAvg<std_msgs::msg::Float32>(correspondenceBruteForcePub_, correspondenceBruteForceList_);
         publishAvg<std_msgs::msg::Float32>(solvePnPPub_, solvePnPMsList_);
