@@ -91,8 +91,8 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr useVelPub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr useFaesslerCorrPub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr pnpSuccessPub_;
-    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr contoursCountPub_;
-    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr detectionsCountPub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr contoursCountPub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr detectionsCountPub_;
     // Rpi LED Node
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr videoReadTimePub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr trackingTimePub_;
@@ -142,8 +142,8 @@ class MetricsAnalysisNode : public rclcpp::Node
         useVelPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_vel_count", 10);
         useFaesslerCorrPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_faessler_corr_count", 10);
         pnpSuccessPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/pnp_success_count", 10);
-        contoursCountPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/contours_count_avg", 10);
-        detectionsCountPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/detections_count_avg", 10);
+        contoursCountPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/contours_count_avg", 10);
+        detectionsCountPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/detections_count_avg", 10);
         // led node pub
         videoReadTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/video_read_avg", 10);
         trackingTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/video_tracking_avg", 10);
@@ -379,8 +379,8 @@ class MetricsAnalysisNode : public rclcpp::Node
         publishAvg<std_msgs::msg::Float32>(solvePnPPub_, solvePnPMsList_);
         publishAvg<std_msgs::msg::Float32>(totalUpdatePub_, totalUpdateMsList_);
 
-        publishAvg<std_msgs::msg::UInt64>(contoursCountPub_, contoursCountList_);
-        publishAvg<std_msgs::msg::UInt64>(detectionsCountPub_, detectionsCountList_);
+        publishAvg<std_msgs::msg::Float32>(contoursCountPub_, contoursCountList_);
+        publishAvg<std_msgs::msg::Float32>(detectionsCountPub_, detectionsCountList_);
 
         publishCount(useRoiPub_, countUseRoi_);
         publishCount(useVelPub_, countUseVel_);

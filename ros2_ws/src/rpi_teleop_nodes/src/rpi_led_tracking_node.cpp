@@ -284,6 +284,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         faesslerProfilingMsg.use_faessler_corr = faesslerProfiling.useFaesslerCorr;
 
         // Counters
+        faesslerProfilingMsg.contours_this_update = static_cast<uint32_t>(faesslerProfiling.contoursThisUpdate);
         faesslerProfilingMsg.detections_this_update = static_cast<uint32_t>(faesslerProfiling.detectionsThisUpdate);
 
         faesslerProfilingPublisher_->publish(faesslerProfilingMsg);
