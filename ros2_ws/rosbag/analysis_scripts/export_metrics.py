@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 import rosbag2_py
-import rclpy.serialization
 from rclpy.serialization import deserialize_message
 from rosidl_runtime_py.utilities import get_message
 import pandas as pd
@@ -39,9 +38,11 @@ def bag_to_dataframe(bag_path: str, topic_regex: str = r"^/metrics/.*$") -> pd.D
         msg = deserialize_message(data, msg_types[topic])
         row = {"timestamp": t * 1e-9, "topic": topic}  # ns → s
 
-        # Flatten message fields into columns
-        for field, value in msg.__dict__.items():
+        # Use __slots__ to get fields of the ROS2 message
+        for field in msg.__slots__:
+            value = getattr(msg, field)
             row[f"{topic}.{field}"] = value
+
 
         rows.append(row)
 
