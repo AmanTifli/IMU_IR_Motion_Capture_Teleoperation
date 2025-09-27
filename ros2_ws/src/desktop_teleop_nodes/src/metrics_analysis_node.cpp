@@ -4,6 +4,7 @@
 #include "teleop_messages/msg/faessler_profiling.hpp"
 #include "teleop_messages/msg/led_pose_profiling.hpp"
 #include "teleop_messages/msg/pose_rpy.hpp"
+#include "teleop_messages/msg/pose_stats.hpp"
 #include "tf2_ros/buffer.h"
 #include "tf2_ros/transform_listener.h"
 #include <geometry_msgs/msg/twist_stamped.hpp>
@@ -45,6 +46,7 @@ using LedPoseProfilingMsg = teleop_messages::msg::LedPoseProfiling;
 using FaesslerProfilingMsg = teleop_messages::msg::FaesslerProfiling;
 using ControllerPoseMsg = teleop_messages::msg::ControllerPose;
 using PoseRPYMsg = teleop_messages::msg::PoseRPY;
+using PoseStatsMsg = teleop_messages::msg::PoseStats;
 
 class MetricsAnalysisNode : public rclcpp::Node
 {
@@ -128,10 +130,8 @@ class MetricsAnalysisNode : public rclcpp::Node
     // poses
     rclcpp::Publisher<PoseRPYMsg>::SharedPtr opticalPosePub_;
     rclcpp::Publisher<PoseRPYMsg>::SharedPtr tfPosePub_;
-    rclcpp::Publisher<PoseRPYMsg>::SharedPtr opticalPoseAvgPub_;
-    rclcpp::Publisher<PoseRPYMsg>::SharedPtr opticalPoseStdPub_;
-    rclcpp::Publisher<PoseRPYMsg>::SharedPtr tfPoseAvgPub_;
-    rclcpp::Publisher<PoseRPYMsg>::SharedPtr tfPoseStdPub_;
+    rclcpp::Publisher<PoseStatsMsg>::SharedPtr opticalPoseStatsPub_;
+    rclcpp::Publisher<PoseStatsMsg>::SharedPtr tfPoseStatsPub_;
 
   public:
     MetricsAnalysisNode() : Node(NODE_NAME)
@@ -193,10 +193,8 @@ class MetricsAnalysisNode : public rclcpp::Node
         // poses
         opticalPosePub_ = this->create_publisher<PoseRPYMsg>("metrics/optical_pose_rpy", 10);
         tfPosePub_ = this->create_publisher<PoseRPYMsg>("metrics/tf_pose_rpy", 10);
-        opticalPoseAvgPub_ = this->create_publisher<PoseRPYMsg>("metrics/avg/optical_pose_rpy", 10);
-        tfPoseAvgPub_ = this->create_publisher<PoseRPYMsg>("metrics/avg/tf_pose_rpy", 10);
-        opticalPoseStdPub_ = this->create_publisher<PoseRPYMsg>("metrics/std_dev/optical_pose_rpy", 10);
-        tfPoseStdPub_ = this->create_publisher<PoseRPYMsg>("metrics/std_dev/tf_pose_rpy", 10);
+        opticalPoseStatsPub_ = this->create_publisher<PoseStatsMsg>("metrics/optical_pose_stats", 10);
+        tfPoseStatsPub_ = this->create_publisher<PoseStatsMsg>("metrics/tf_pose_stats", 10);
 
         RCLCPP_INFO(this->get_logger(), "Metrics node initialized");
     }
@@ -356,7 +354,7 @@ class MetricsAnalysisNode : public rclcpp::Node
             }
 
             PoseStats stats = computePoseStats(tfPoseHistory_);
-            publishPoseStats(tfPoseAvgPub_, tfPoseStdPub_, stats);
+            publishPoseStats(tfPoseStatsPub_, stats);
         }
         catch (const tf2::TransformException &ex)
         {
@@ -433,7 +431,7 @@ class MetricsAnalysisNode : public rclcpp::Node
             opticalPoseHistory_.erase(opticalPoseHistory_.begin());
         }
         PoseStats stats = computePoseStats(opticalPoseHistory_);
-        publishPoseStats(opticalPoseAvgPub_, opticalPoseStdPub_, stats);
+        publishPoseStats(opticalPoseStatsPub_, stats);
     }
 
     void ledPoseProfilingMsgCallback(const LedPoseProfilingMsg::SharedPtr msg)
@@ -684,8 +682,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         return stats;
     }
 
-    void publishPoseStats(rclcpp::Publisher<PoseRPYMsg>::SharedPtr pubMean,
-                          rclcpp::Publisher<PoseRPYMsg>::SharedPtr pubStd, const PoseStats &stats)
+    void publishPoseStats(rclcpp::Publisher<PoseStatsMsg>::SharedPtr pub, const PoseStats &stats)
     {
         // Mean pose message
         PoseRPYMsg meanMsg;
@@ -695,7 +692,6 @@ class MetricsAnalysisNode : public rclcpp::Node
         meanMsg.roll = stats.meanRoll;
         meanMsg.pitch = stats.meanPitch;
         meanMsg.yaw = stats.meanYaw;
-        pubMean->publish(meanMsg);
 
         // Stddev pose message
         PoseRPYMsg stdMsg;
@@ -705,7 +701,15 @@ class MetricsAnalysisNode : public rclcpp::Node
         stdMsg.roll = stats.stdRoll;
         stdMsg.pitch = stats.stdPitch;
         stdMsg.yaw = stats.stdYaw;
-        pubStd->publish(stdMsg);
+
+        PoseStatsMsg poseStatsMsg;
+        poseStatsMsg.header.stamp = this->now();
+        poseStatsMsg.mean = meanMsg;
+        poseStatsMsg.std_dev = stdMsg;
+        poseStatsMsg.std_dev_transl = stats.stdTranslation;
+        poseStatsMsg.std_dev_rot = stats.stdRotation;
+
+        pub->publish(poseStatsMsg);
     }
 
     template <typename PublisherT> void publishCount(PublisherT &pub, size_t count)
