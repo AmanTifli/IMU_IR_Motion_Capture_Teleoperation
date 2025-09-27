@@ -24,6 +24,7 @@ log/
 .ros/
 
 # Python virtual environments
+.venv/
 venv/
 env/
 ENV/
