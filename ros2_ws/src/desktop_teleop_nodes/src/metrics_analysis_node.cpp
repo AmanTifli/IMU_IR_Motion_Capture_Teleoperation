@@ -71,6 +71,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     // services
     rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr resetNeutralSrv_;
     rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr resetMetricsSrv_;
+    rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr stopRecordingMetricsSrv_;
 
     // ---- moving averages ----
     // Led pose profiling
@@ -133,6 +134,9 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Publisher<PoseStatsMsg>::SharedPtr opticalPoseStatsPub_;
     rclcpp::Publisher<PoseStatsMsg>::SharedPtr tfPoseStatsPub_;
 
+    // recording control
+    bool isRecording_ = true;
+
   public:
     MetricsAnalysisNode() : Node(NODE_NAME)
     {
@@ -156,6 +160,9 @@ class MetricsAnalysisNode : public rclcpp::Node
             std::bind(&MetricsAnalysisNode::handleResetNeutral, this, std::placeholders::_1, std::placeholders::_2));
         resetMetricsSrv_ = this->create_service<std_srvs::srv::Trigger>(
             "reset_metrics",
+            std::bind(&MetricsAnalysisNode::handleResetMetrics, this, std::placeholders::_1, std::placeholders::_2));
+        stopRecordingMetricsSrv_ = this->create_service<std_srvs::srv::Trigger>(
+            "stop_metrics",
             std::bind(&MetricsAnalysisNode::handleResetMetrics, this, std::placeholders::_1, std::placeholders::_2));
 
         // Subscribers
@@ -347,10 +354,13 @@ class MetricsAnalysisNode : public rclcpp::Node
             tfPosePub_->publish(poseMsg);
 
             // publish avg and std dev
-            tfPoseHistory_.push_back(poseMsg);               // add to buffer
-            if (tfPoseHistory_.size() > POSE_HISTORY_WINDOW) // use window
+            if (isRecording_)
             {
-                tfPoseHistory_.erase(tfPoseHistory_.begin());
+                tfPoseHistory_.push_back(poseMsg);               // add to buffer
+                if (tfPoseHistory_.size() > POSE_HISTORY_WINDOW) // use window
+                {
+                    tfPoseHistory_.erase(tfPoseHistory_.begin());
+                }
             }
 
             PoseStats stats = computePoseStats(tfPoseHistory_);
@@ -402,8 +412,17 @@ class MetricsAnalysisNode : public rclcpp::Node
         opticalPoseHistory_.clear();
         tfPoseHistory_.clear();
 
+        // start recording again
+        isRecording_ = true;
+
         resp->success = true;
         resp->message = "Metrics buffers reset!";
+    }
+
+    void handleStopRecording(const std::shared_ptr<std_srvs::srv::Trigger::Request>,
+                             std::shared_ptr<std_srvs::srv::Trigger::Response>)
+    {
+        isRecording_ = false;
     }
 
     void opticalPoseMsgCallback(const ControllerPoseMsg::SharedPtr msg)
@@ -425,10 +444,13 @@ class MetricsAnalysisNode : public rclcpp::Node
         opticalPosePub_->publish(rpyMsg);
 
         // publish avg and std dev
-        opticalPoseHistory_.push_back(rpyMsg);                // add to buffer
-        if (opticalPoseHistory_.size() > POSE_HISTORY_WINDOW) // use window
+        if (isRecording_)
         {
-            opticalPoseHistory_.erase(opticalPoseHistory_.begin());
+            opticalPoseHistory_.push_back(rpyMsg);                // add to buffer
+            if (opticalPoseHistory_.size() > POSE_HISTORY_WINDOW) // use window
+            {
+                opticalPoseHistory_.erase(opticalPoseHistory_.begin());
+            }
         }
         PoseStats stats = computePoseStats(opticalPoseHistory_);
         publishPoseStats(opticalPoseStatsPub_, stats);
@@ -443,20 +465,23 @@ class MetricsAnalysisNode : public rclcpp::Node
         float fps = msg->effective_fps;
 
         // push to lists if valid
-        if (readTimeMs > 0.0f)
-            readTimeList_.push_back(readTimeMs);
+        if (isRecording_)
+        {
+            if (readTimeMs > 0.0f)
+                readTimeList_.push_back(readTimeMs);
 
-        if (trackingTimeMs > 0.0f)
-            trackingTimeList_.push_back(trackingTimeMs);
+            if (trackingTimeMs > 0.0f)
+                trackingTimeList_.push_back(trackingTimeMs);
 
-        if (publishTimeMs > 0.0f)
-            publishTimeList_.push_back(publishTimeMs);
+            if (publishTimeMs > 0.0f)
+                publishTimeList_.push_back(publishTimeMs);
 
-        if (totalTimeMs > 0.0f)
-            ledTotalTimeList_.push_back(totalTimeMs);
+            if (totalTimeMs > 0.0f)
+                ledTotalTimeList_.push_back(totalTimeMs);
 
-        if (fps > 0.0f)
-            effectiveFpsList_.push_back(fps);
+            if (fps > 0.0f)
+                effectiveFpsList_.push_back(fps);
+        }
 
         publishLedPoseProfiling();
     }
@@ -490,43 +515,46 @@ class MetricsAnalysisNode : public rclcpp::Node
         size_t detectionCount = msg->detections_this_update;
 
         // push to lists if valid
-        if (maskProcessingMs > 0.0f)
-            maskProcessingMsList_.push_back(maskProcessingMs);
+        if (isRecording_)
+        {
+            if (maskProcessingMs > 0.0f)
+                maskProcessingMsList_.push_back(maskProcessingMs);
 
-        if (contoursMs > 0.0f)
-            contoursMsList_.push_back(contoursMs);
+            if (contoursMs > 0.0f)
+                contoursMsList_.push_back(contoursMs);
 
-        if (correspondecesLkMs > 0.0f)
-            correspondenceVelMsList_.push_back(correspondecesLkMs);
+            if (correspondecesLkMs > 0.0f)
+                correspondenceVelMsList_.push_back(correspondecesLkMs);
 
-        if (bruteForceCorrespondenceMs > 0.0f)
-            correspondenceBruteForceList_.push_back(bruteForceCorrespondenceMs);
+            if (bruteForceCorrespondenceMs > 0.0f)
+                correspondenceBruteForceList_.push_back(bruteForceCorrespondenceMs);
 
-        if (solvePnpMs > 0.0f)
-            solvePnPMsList_.push_back(solvePnpMs);
+            if (solvePnpMs > 0.0f)
+                solvePnPMsList_.push_back(solvePnpMs);
 
-        if (totalUpdateMs > 0.0f)
-            totalUpdateMsList_.push_back(totalUpdateMs);
+            if (totalUpdateMs > 0.0f)
+                totalUpdateMsList_.push_back(totalUpdateMs);
 
-        if (reprojError < std::numeric_limits<float>::infinity())
-            reprojectionErrorList_.push_back(reprojError);
+            if (reprojError < std::numeric_limits<float>::infinity())
+                reprojectionErrorList_.push_back(reprojError);
 
-        // always add to the list even if zero
-        contoursCountList_.push_back(contourCount);
-        detectionsCountList_.push_back(detectionCount);
+            // always add to the list even if zero
+            contoursCountList_.push_back(contourCount);
+            detectionsCountList_.push_back(detectionCount);
 
-        // count booleans
-        if (useRoi)
-            ++countUseRoi_;
+            // count booleans
+            if (useRoi)
+                ++countUseRoi_;
 
-        if (useVel)
-            ++countUseVel_;
+            if (useVel)
+                ++countUseVel_;
 
-        if (useFaesslerCorr)
-            ++countUseFaesslerCorr_;
+            if (useFaesslerCorr)
+                ++countUseFaesslerCorr_;
 
-        if (pnpSuccess)
-            ++countPnPSuccess_;
+            if (pnpSuccess)
+                ++countPnPSuccess_;
+        }
 
         publishFaesslerProfiling();
     }
