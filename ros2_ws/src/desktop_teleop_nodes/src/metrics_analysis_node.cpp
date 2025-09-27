@@ -25,7 +25,8 @@
 namespace
 {
 static const std::string NODE_NAME = "metrics_analysis_node";
-}
+const size_t POSE_HISTORY_WINDOW = 200;
+} // namespace
 
 namespace teleop_tracking
 {
@@ -348,7 +349,12 @@ class MetricsAnalysisNode : public rclcpp::Node
             tfPosePub_->publish(poseMsg);
 
             // publish avg and std dev
-            tfPoseHistory_.push_back(poseMsg);
+            tfPoseHistory_.push_back(poseMsg);               // add to buffer
+            if (tfPoseHistory_.size() > POSE_HISTORY_WINDOW) // use window
+            {
+                tfPoseHistory_.erase(tfPoseHistory_.begin());
+            }
+
             PoseStats stats = computePoseStats(tfPoseHistory_);
             publishPoseStats(tfPoseAvgPub_, tfPoseStdPub_, stats);
         }
@@ -421,7 +427,11 @@ class MetricsAnalysisNode : public rclcpp::Node
         opticalPosePub_->publish(rpyMsg);
 
         // publish avg and std dev
-        opticalPoseHistory_.push_back(rpyMsg);
+        opticalPoseHistory_.push_back(rpyMsg);                // add to buffer
+        if (opticalPoseHistory_.size() > POSE_HISTORY_WINDOW) // use window
+        {
+            opticalPoseHistory_.erase(opticalPoseHistory_.begin());
+        }
         PoseStats stats = computePoseStats(opticalPoseHistory_);
         publishPoseStats(opticalPoseAvgPub_, opticalPoseStdPub_, stats);
     }
