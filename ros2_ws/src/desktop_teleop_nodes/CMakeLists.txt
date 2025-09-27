@@ -25,24 +25,6 @@ find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 
-# ----- led_debug_node -----
-add_executable(led_debug_node src/led_debug_node.cpp)
-target_include_directories(
-  led_debug_node PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-                        $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
-
-target_link_libraries(led_debug_node)
-
-ament_target_dependencies(
-  led_debug_node
-  rclcpp
-  std_msgs
-  image_transport
-  OpenCV
-  cv_bridge
-  ament_index_cpp
-  motion_estimation)
-
 # ----- tf_sensor_publisher_node -----
 add_executable(tf_sensor_publisher_node src/tf_sensor_publisher_node.cpp)
 target_include_directories(
@@ -101,6 +83,15 @@ ament_target_dependencies(
   std_srvs
   moveit_msgs)
 
+# ----- gui data node -----
+add_executable(gui_data_node src/gui_data_node.cpp)
+target_include_directories(
+  gui_data_node PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+                       $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
+
+target_link_libraries(gui_data_node)
+ament_target_dependencies(gui_data_node rclcpp std_msgs moveit_msgs)
+
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights comment the
@@ -113,10 +104,10 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 endif()
 
-install(TARGETS led_debug_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS tf_sensor_publisher_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS teleop_control_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS metrics_analysis_node DESTINATION lib/${PROJECT_NAME})
+install(TARGETS gui_data_node DESTINATION lib/${PROJECT_NAME})
 install(FILES camera_calibration.yaml DESTINATION share/${PROJECT_NAME})
 
 ament_package()

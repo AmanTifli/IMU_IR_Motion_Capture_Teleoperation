@@ -12,8 +12,7 @@ find_package(rclcpp REQUIRED)
 find_package(OpenCV REQUIRED)
 
 # Library
-add_library(motion_estimation src/base_led_motion_estimator.cpp
-                              src/faessler_motion_estimator.cpp)
+add_library(motion_estimation src/faessler_motion_estimator.cpp)
 
 target_include_directories(
   motion_estimation

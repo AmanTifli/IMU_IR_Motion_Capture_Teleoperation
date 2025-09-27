@@ -5,7 +5,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch_param_builder import ParameterBuilder
 from moveit_configs_utils import MoveItConfigsBuilder
 from launch.event_handlers import OnProcessExit, OnProcessStart
-from launch.actions import RegisterEventHandler, TimerAction
+from launch.actions import RegisterEventHandler, TimerAction, LogInfo
 
 def generate_launch_description():
     moveit_config = (
@@ -102,7 +102,30 @@ def generate_launch_description():
                    ["/", 'controller_manager']],
     )
 
+    # Delay joint_state_broadcaster until after servo_node waits
     #
+    # This was the single most EVIL and WEIRD timing issue
+    # that caused me days of delayed work.
+    # I had to dig deep into the MoveIt2 source code
+    # to finally uncover this problem. It is not documented anywhere.
+    #
+    # The amount of panic, wasted hours, and sleepless nights this caused
+    # cannot be overstated.
+    #
+    # IMPORTANT: servo_node MUST reach "Waiting to receive robot state update..."
+    # before joint_state_broadcaster is spawned
+    delayed_joint_state_broadcaster = RegisterEventHandler(
+        OnProcessStart(
+            target_action=servo_node,
+            on_start=[
+                TimerAction(
+                    period=10.0,
+                    actions=[joint_state_broadcaster_spawner],
+                )
+            ],
+        )
+    )
+
     iiwa_arm_controller_spawner = launch_ros.actions.Node(
         package='controller_manager',
         executable='spawner',
@@ -116,14 +139,6 @@ def generate_launch_description():
         output="screen",
         parameters=[moveit_config.robot_description],
     )
-
-    # ensure servo node only starts after joint state broadcaster
-    # servo_after_jsb = RegisterEventHandler(
-    #     event_handler=OnProcessExit(
-    #         target_action=joint_state_broadcaster_spawner,
-    #         on_exit=[servo_node],
-    #     )
-    # )
 
     tf_sensor_publisher_node = launch_ros.actions.Node(
         package="desktop_teleop_nodes",
@@ -152,15 +167,42 @@ def generate_launch_description():
         }],
     )
 
+    # Start teleop_control_node after joint_state_broadcaster_spawner exits.
+    # Important since this calls the set switch command mode service!
+    teleopctrl_after_jsb = RegisterEventHandler(
+        OnProcessExit(
+            target_action=joint_state_broadcaster_spawner,
+            on_exit=[teleop_control_node],
+        )
+    )
+
+    # Log after teleop_control_node starts
+    log_after_teleop_start = RegisterEventHandler(
+        OnProcessStart(
+            target_action=teleop_control_node,
+            on_start=[
+                LogInfo(msg="############################# All teleoperation systems ready! ############################# ")
+            ],
+        )
+    )
+
+    gui_data_node = launch_ros.actions.Node(
+        package="desktop_teleop_nodes",
+        executable="gui_data_node",
+        name="gui_data_node",
+        output="screen",
+    )
+
     return launch.LaunchDescription([
         rviz_node,
         ros2_control_node,
-        joint_state_broadcaster_spawner,
+        delayed_joint_state_broadcaster,
         iiwa_arm_controller_spawner,
         servo_node,
-        # servo_after_jsb,
         robot_state_publisher_node,
         tf_sensors_after_rsb,
-        teleop_control_node
+        teleopctrl_after_jsb,
+        log_after_teleop_start,
+        gui_data_node
     ])
 

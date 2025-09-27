@@ -1,4 +1,5 @@
 #include "geometry_msgs/msg/pose_stamped.hpp"
+#include "geometry_msgs/msg/quaternion.hpp"
 #include "geometry_msgs/msg/transform_stamped.hpp"
 #include "rcl_interfaces/msg/set_parameters_result.hpp"
 #include "sensor_msgs/msg/imu.hpp"
@@ -6,8 +7,10 @@
 #include "teleop_messages/msg/controller_pressed.hpp"
 #include <Eigen/Geometry>
 #include <Eigen/src/Core/util/IndexedViewHelper.h>
+#include <Eigen/src/Geometry/Quaternion.h>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <rclcpp/logging.hpp>
 #include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
@@ -33,18 +36,21 @@ using std::placeholders::_1;
 using ControllerPoseMsg = teleop_messages::msg::ControllerPose;
 using PoseMsg = geometry_msgs::msg::Pose;
 using ControllerPressedMsg = teleop_messages::msg::ControllerPressed;
+using QuaternionMsg = geometry_msgs::msg::Quaternion;
 
 class TfSensorPublisherNode : public rclcpp::Node
 {
   private:
     // subscribers
     rclcpp::Subscription<ControllerPoseMsg>::SharedPtr controllerPoseSubscriber_;
-    rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr imuMessageSubscriber_;
+    rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr headImuMessageSubscriber_;
     rclcpp::Subscription<ControllerPressedMsg>::SharedPtr controllerPressedSubscriber_;
+    rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr controllerImuMessageSubscriber_;
 
     // subscribed topics
     std::string rpiPoseTopic_;
-    std::string rpiHatImuTopic;
+    std::string rpiHatImuTopic_;
+    std::string rpiControllerImuTopic_;
     std::string rpiControllerPressedTopic_;
 
     // TF
@@ -57,6 +63,7 @@ class TfSensorPublisherNode : public rclcpp::Node
     std::string tfCameraFrameName_;
     std::string tfCameraOpticalFrameName_;
     std::string tfControllerFrameName_;
+    std::string tfControllerImuFrameName_;
 
     // composed transform
     tf2_ros::Buffer tfBuffer_{this->get_clock()};
@@ -74,16 +81,21 @@ class TfSensorPublisherNode : public rclcpp::Node
     PoseStamped::SharedPtr lastPredictedPose_ = nullptr;
     double emaAlpha_;
     double cameraFps_;
+    double controllerOrientationBeta_;
 
     // controller button logic
     bool lastButtonState_ = false;
+
+    // controller rotation fusion
+    std::optional<tf2::Quaternion> imuControllerOrientation_ = std::nullopt;
 
   public:
     TfSensorPublisherNode() : rclcpp::Node(NODE_NAME)
     {
         // subscribed topics
         rpiPoseTopic_ = this->declare_parameter<std::string>("controller_pose_topic", "/rpi_led/pose");
-        rpiHatImuTopic = this->declare_parameter<std::string>("hat_imu_topic", "/rpi_imu/hat");
+        rpiHatImuTopic_ = this->declare_parameter<std::string>("hat_imu_topic", "/rpi_imu/hat");
+        rpiControllerImuTopic_ = this->declare_parameter<std::string>("controller_imu_topic", "/rpi_imu/controller");
         rpiControllerPressedTopic_ =
             this->declare_parameter<std::string>("controller_pressed_topic", "/rpi_button/pressed");
 
@@ -94,19 +106,23 @@ class TfSensorPublisherNode : public rclcpp::Node
         tfCameraOpticalFrameName_ =
             this->declare_parameter<std::string>("camera_optical_frame", "camera_optical_frame");
         tfControllerFrameName_ = this->declare_parameter<std::string>("controller_frame", "controller_frame");
+        tfControllerImuFrameName_ =
+            this->declare_parameter<std::string>("controller_imu_frame", "controller_imu_frame");
 
         RCLCPP_INFO(this->get_logger(),
                     "Frames:\n  world_frame=%s\n  head_frame=%s\n  camera_frame=%s\n  camera_optical_frame=%s\n  "
-                    "controller_frame=%s",
+                    "controller_frame=%s\n"
+                    "controller_imu_frame=%s",
                     tfWorldFrameName_.c_str(), tfHeadImuFrameName_.c_str(), tfCameraFrameName_.c_str(),
-                    tfCameraOpticalFrameName_.c_str(), tfControllerFrameName_.c_str());
+                    tfCameraOpticalFrameName_.c_str(), tfControllerFrameName_.c_str(),
+                    tfControllerImuFrameName_.c_str());
 
         // IMU->camera extrinsics
         camImuTx_ = this->declare_parameter<double>("imu_to_camera.tx", 0.16);
         camImuTy_ = this->declare_parameter<double>("imu_to_camera.ty", -0.095);
         camImuTz_ = this->declare_parameter<double>("imu_to_camera.tz", 0.025);
-        camImuRollDeg_ = this->declare_parameter<double>("imu_to_camera.roll_deg", 0.0);
-        camImuPitchDeg_ = this->declare_parameter<double>("imu_to_camera.pitch_deg", 0.0);
+        camImuRollDeg_ = this->declare_parameter<double>("imu_to_camera.roll_deg", 10.0);
+        camImuPitchDeg_ = this->declare_parameter<double>("imu_to_camera.pitch_deg", 48.0);
         camImuYawDeg_ = this->declare_parameter<double>("imu_to_camera.yaw_deg", 68.0);
 
         // imu mount angle trim
@@ -118,6 +134,9 @@ class TfSensorPublisherNode : public rclcpp::Node
         emaAlpha_ = this->declare_parameter<double>("ema_alpha", 0.2);
         cameraFps_ = this->declare_parameter<double>("cam_fps", 43.0);
 
+        // controller orientation fusion
+        controllerOrientationBeta_ = this->declare_parameter<double>("orientation_fusion_beta", 0.02);
+
         RCLCPP_INFO(this->get_logger(),
                     "IMU->Camera extrinsics:\n"
                     "  tx=%.3f, ty=%.3f, tz=%.3f\n"
@@ -128,8 +147,11 @@ class TfSensorPublisherNode : public rclcpp::Node
         controllerPoseSubscriber_ = create_subscription<ControllerPoseMsg>(
             rpiPoseTopic_, rclcpp::SensorDataQoS(),
             std::bind(&TfSensorPublisherNode::controllerPoseMsgCallback, this, _1));
-        imuMessageSubscriber_ = create_subscription<sensor_msgs::msg::Imu>(
-            rpiHatImuTopic, rclcpp::SensorDataQoS(), std::bind(&TfSensorPublisherNode::imuHatMSgCallback, this, _1));
+        headImuMessageSubscriber_ = create_subscription<sensor_msgs::msg::Imu>(
+            rpiHatImuTopic_, rclcpp::SensorDataQoS(), std::bind(&TfSensorPublisherNode::imuHatMSgCallback, this, _1));
+        controllerImuMessageSubscriber_ = create_subscription<sensor_msgs::msg::Imu>(
+            rpiControllerImuTopic_, rclcpp::SensorDataQoS(),
+            std::bind(&TfSensorPublisherNode::imuControllerMSgCallback, this, _1));
         controllerPressedSubscriber_ = create_subscription<ControllerPressedMsg>(
             rpiControllerPressedTopic_, rclcpp::SensorDataQoS(),
             std::bind(&TfSensorPublisherNode::controllerPressedCallback, this, _1));
@@ -190,8 +212,6 @@ class TfSensorPublisherNode : public rclcpp::Node
                                                    rclcpp::Duration::from_seconds(0.05));
 
             // world -> head_base (live IMU)
-            // auto Tw_h = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, timeStamp,
-            //                                       rclcpp::Duration::from_seconds(0.05));
             auto Tw_h = tfBuffer_.lookupTransform(tfWorldFrameName_, tfHeadImuFrameName_, tf2::TimePointZero);
 
             // camera_optical -> controller (from LED pose)
@@ -202,7 +222,8 @@ class TfSensorPublisherNode : public rclcpp::Node
             Tco_ctl.transform.translation.x = teleopPose.pose.position.x;
             Tco_ctl.transform.translation.y = teleopPose.pose.position.y;
             Tco_ctl.transform.translation.z = teleopPose.pose.position.z;
-            Tco_ctl.transform.rotation = teleopPose.pose.orientation;
+            Tco_ctl.transform.rotation =
+                fuseControllerOrientation(teleopPose.pose.orientation, controllerOrientationBeta_);
 
             // Build RAW world pose
             auto Tw_ctl_raw =
@@ -330,6 +351,36 @@ class TfSensorPublisherNode : public rclcpp::Node
         // return predictedPose;
     }
 
+    QuaternionMsg fuseControllerOrientation(const QuaternionMsg &ledPoseOrientation, const double beta)
+    {
+        if (imuControllerOrientation_)
+        {
+            Eigen::Quaterniond qIMU(imuControllerOrientation_->w(), imuControllerOrientation_->x(),
+                                    imuControllerOrientation_->y(), imuControllerOrientation_->z());
+
+            Eigen::Quaterniond qLED(ledPoseOrientation.w, ledPoseOrientation.x, ledPoseOrientation.y,
+                                    ledPoseOrientation.z);
+
+            // Compute relative rotation between LED and IMU
+            // ΔR = R_LED^-1 * R_IMU
+            Eigen::Quaterniond qDelta = qLED.inverse() * qIMU;
+
+            // Interpolate identity -> delta
+            Eigen::Quaterniond deltaInterp = Eigen::Quaterniond::Identity().slerp(beta, qDelta);
+
+            // Apply correction in LED frame
+            Eigen::Quaterniond qFused = qLED * deltaInterp;
+            qFused.normalize();
+
+            auto fusedOrientation = tf2::Quaternion(qFused.x(), qFused.y(), qFused.z(), qFused.w());
+            return tf2::toMsg(fusedOrientation);
+        }
+        else
+        {
+            return ledPoseOrientation;
+        }
+    }
+
     PoseStamped predictPose(const PoseStamped &curr, const PoseStamped &prev, double horizon)
     {
         PoseStamped pred = curr;
@@ -415,7 +466,7 @@ class TfSensorPublisherNode : public rclcpp::Node
         geometry_msgs::msg::TransformStamped t;
         t.header.stamp = msg->header.stamp;
         t.header.frame_id = tfWorldFrameName_;
-        t.child_frame_id = tfHeadImuFrameName_; // set this param to "head_base"
+        t.child_frame_id = tfHeadImuFrameName_;
         t.transform.translation.x = 0.0;
         t.transform.translation.y = 0.0;
         t.transform.translation.z = 0.0;
@@ -429,6 +480,39 @@ class TfSensorPublisherNode : public rclcpp::Node
         // tf2::Matrix3x3(qHead).getRPY(r, p, y);
         // RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), 5000, "head_base RPY [deg]  roll=%.2f  pitch=%.2f yaw=%.2f",
         //                      r * 180.0 / M_PI, p * 180.0 / M_PI, y * 180.0 / M_PI);
+    }
+
+    void imuControllerMSgCallback(const sensor_msgs::msg::Imu::SharedPtr msg)
+    {
+        // raw IMU -> sensor quaternion
+        tf2::Quaternion qSensor;
+        tf2::fromMsg(msg->orientation, qSensor);
+        qSensor.normalize();
+
+        // Convert to Eigen for axis remap
+        Eigen::Quaterniond qEig(qSensor.w(), qSensor.x(), qSensor.y(), qSensor.z());
+        Eigen::Matrix3d R_A = qEig.toRotationMatrix();
+
+        // Axis permutation (swap X and Y to match controller)
+        // Rotation matrix:
+        // 0 1 0
+        // 1 0 0
+        // 0 0 1
+        Eigen::Matrix3d M;
+        M << 0, 1, 0, 1, 0, 0, 0, 0, 1;
+
+        // Apply remap
+        Eigen::Matrix3d R_B = M * R_A * M.transpose();
+        Eigen::Quaterniond qEigB(R_B);
+
+        // Convert back to tf2
+        tf2::Quaternion qRemap(qEigB.x(), qEigB.y(), qEigB.z(), qEigB.w());
+        qRemap.normalize();
+
+        // cache orientation for controller fusion
+        imuControllerOrientation_ = qRemap;
+
+        RCLCPP_INFO_ONCE(this->get_logger(), "Receiving controller imu data...");
     }
 
     void controllerPressedCallback(const ControllerPressedMsg::SharedPtr msg)

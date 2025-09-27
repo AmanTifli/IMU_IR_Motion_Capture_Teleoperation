@@ -61,10 +61,10 @@ class MouseButtonNode : public rclcpp::Node
     {
         buttonPressed_ = isButtonPressed();
 
-        // only print info if state changed
+        // only print if state changed
         if (buttonPressed_ != lastState_)
         {
-            RCLCPP_INFO(this->get_logger(), "Button state changed: %d", buttonPressed_);
+            RCLCPP_DEBUG(this->get_logger(), "Button state changed: %d", buttonPressed_);
         }
         teleop_messages::msg::ControllerPressed msg;
         msg.header.stamp = this->now();

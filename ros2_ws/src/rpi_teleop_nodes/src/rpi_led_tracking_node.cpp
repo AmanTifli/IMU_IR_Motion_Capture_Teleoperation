@@ -1,6 +1,7 @@
 #include "ament_index_cpp/get_package_share_directory.hpp"
 #include "sensor_msgs/msg/image.hpp"
 #include "teleop_messages/msg/controller_pose.hpp"
+#include "teleop_messages/msg/faessler_profiling.hpp"
 #include "teleop_messages/msg/led_pose_profiling.hpp"
 #include <Eigen/Dense>
 #include <chrono>
@@ -11,9 +12,7 @@
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <image_transport/image_transport.hpp>
 #include <memory>
-#include <motion_estimation/base_led_motion_estimator.hpp>
 #include <motion_estimation/faessler_motion_estimator.hpp>
-#include <motion_estimation/led_motion_estimator_interface.hpp>
 #include <opencv2/core/eigen.hpp>
 #include <opencv2/videoio.hpp>
 #include <rclcpp/executors.hpp>
@@ -21,7 +20,6 @@
 #include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp/utilities.hpp>
-#include <teleop_messages/msg/controller_pose.hpp>
 
 namespace
 {
@@ -32,7 +30,8 @@ static const std::string VIDEO_PIPELINE =
     "libcamerasrc ! video/x-raw,format=BGR,width=1280,height=960,framerate=43/1 ! appsink";
 
 const std::string PUBLISH_FRAME_ID = "camera_optical_frame";
-const std::string PROFILING_TOPIC_NAME = "/rpi_led/profiling";
+const std::string LED_PROFILING_TOPIC_NAME = "/rpi_led/profiling";
+const std::string FAESSLER_PROFILING_TOPIC_NAME = "/rpi_faessler/profiling";
 
 }; // namespace
 
@@ -40,14 +39,16 @@ namespace teleop_tracking
 {
 using ControllerPoseMsg = teleop_messages::msg::ControllerPose;
 using LedPoseProfilingMsg = teleop_messages::msg::LedPoseProfiling;
+using FaesslerProfilingMsg = teleop_messages::msg::FaesslerProfiling;
 
 class RpiLedTrackingNode : public rclcpp::Node
 {
   private:
     rclcpp::Publisher<ControllerPoseMsg>::SharedPtr posePublisher_;
-    rclcpp::Publisher<LedPoseProfilingMsg>::SharedPtr profilingPublisher_;
+    rclcpp::Publisher<LedPoseProfilingMsg>::SharedPtr ledProfilingPublisher_;
+    rclcpp::Publisher<FaesslerProfilingMsg>::SharedPtr faesslerProfilingPublisher_;
     image_transport::Publisher debugImagePublisher_;
-    std::unique_ptr<ILedMotionEstimator> ledMotionEstimator_;
+    std::unique_ptr<FaesslerLedMotionEstimator> faesslerMotionEstimator_;
     rclcpp::TimerBase::SharedPtr videoUpdateTimer_;
     rclcpp::TimerBase::SharedPtr debugImageTimer_;
     cv::VideoCapture video_;
@@ -63,7 +64,6 @@ class RpiLedTrackingNode : public rclcpp::Node
     {
         // params
         this->declare_parameter<std::string>("led_tracker", "base"); // default is "base"
-        std::string ledTrackerAlgo = this->get_parameter("led_tracker").as_string();
         imageDebug_ = this->declare_parameter<bool>("image_debug", true);
         reprojectionErrorMaximum_ = this->declare_parameter<double>("reproj_err_max", 5.0);
 
@@ -82,25 +82,12 @@ class RpiLedTrackingNode : public rclcpp::Node
         std::string calibFilePath = packagePath + "/camera_calibration.yaml";
         config.calibrationParametersPath = calibFilePath;
 
-        // initialize selected LED tracker
-        if (ledTrackerAlgo == "base")
-        {
-            ledMotionEstimator_ = std::make_unique<BaseLedMotionEstimator>(config, this->get_logger());
-        }
-        else if (ledTrackerAlgo == "faessler")
-        {
-            ledMotionEstimator_ = std::make_unique<FaesslerLedMotionEstimator>(config, this->get_logger());
-        }
-        else
-        {
-            RCLCPP_ERROR(this->get_logger(), "Unrecognized LED tracking algorithm: %s", ledTrackerAlgo.c_str());
-            rclcpp::shutdown();
-        }
-        RCLCPP_INFO(this->get_logger(), "Using LED tracking algorithm: %s", ledTrackerAlgo.c_str());
+        faesslerMotionEstimator_ = std::make_unique<FaesslerLedMotionEstimator>(config, this->get_logger());
 
         // define publishers
         posePublisher_ = this->create_publisher<ControllerPoseMsg>("/rpi_led/pose", rclcpp::SensorDataQoS());
-        profilingPublisher_ = this->create_publisher<LedPoseProfilingMsg>(PROFILING_TOPIC_NAME, 10);
+        ledProfilingPublisher_ = this->create_publisher<LedPoseProfilingMsg>(LED_PROFILING_TOPIC_NAME, 10);
+        faesslerProfilingPublisher_ = this->create_publisher<FaesslerProfilingMsg>(FAESSLER_PROFILING_TOPIC_NAME, 10);
 
         RCLCPP_INFO(this->get_logger(), "TeleopTrackingNode successfully initialized.");
 
@@ -111,12 +98,6 @@ class RpiLedTrackingNode : public rclcpp::Node
             rclcpp::shutdown();
         }
         RCLCPP_INFO(this->get_logger(), "Video pipeline: %s", VIDEO_PIPELINE.c_str());
-
-        // // Timer for updating video stream at given Hz
-        // double targetFps = 43.0;
-        // int periodMs = static_cast<int>(1000.0 / targetFps);
-        // videoUpdateTimer_ = this->create_wall_timer(std::chrono::milliseconds(periodMs),
-        //                                             std::bind(&RpiLedTrackingNode::onVideoUpdate, this));
 
         RCLCPP_INFO(this->get_logger(), "Waiting for first video frame...");
     }
@@ -158,7 +139,9 @@ class RpiLedTrackingNode : public rclcpp::Node
         // immediately get timestamp after video read
         auto timestamp = this->now();
 
-        TrackingResult trackingResult = ledMotionEstimator_->update(flippedFrame, imageDebug_);
+        TrackingResult trackingResult = faesslerMotionEstimator_->update(flippedFrame, imageDebug_);
+        const auto faesslerProfiling = faesslerMotionEstimator_->getProfilingMetrics();
+
         auto afterTracking = this->now();
         if (trackingResult.success)
         {
@@ -178,8 +161,8 @@ class RpiLedTrackingNode : public rclcpp::Node
             }
             else
             {
-                const cv::Mat translation = ledMotionEstimator_->getTranslation();
-                const cv::Mat rotation = ledMotionEstimator_->getRotation();
+                const cv::Mat translation = faesslerMotionEstimator_->getTranslation();
+                const cv::Mat rotation = faesslerMotionEstimator_->getRotation();
 
                 // Rotation: use Q_oc (object->camera) directly
                 Eigen::Quaterniond Q_oc = rvecToQuaternion(rotation);
@@ -206,17 +189,20 @@ class RpiLedTrackingNode : public rclcpp::Node
                 controllerPoseMsg.pose = poseMsg;
 
                 posePublisher_->publish(controllerPoseMsg);
+                RCLCPP_INFO_ONCE(this->get_logger(), "Publishing controller pose msg...");
 
-                RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
-                                     "Publishing pose estimate with mean reprojection error: %f px",
-                                     trackingResult.reprojectionErr);
+                // RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
+                //                      "Publishing pose estimate with mean reprojection error: %f px",
+                //                      trackingResult.reprojectionErr);
             }
         }
         else if (!trackingResult.success)
         {
-            RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
+            RCLCPP_WARN_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
                                  "LED Pose estimation failed for frame!");
         }
+
+        auto publishTime = this->now();
 
         if (imageDebug_)
         {
@@ -231,21 +217,20 @@ class RpiLedTrackingNode : public rclcpp::Node
             }
         }
 
-        // === Profiling output ===
+        // === LED Profiling output ===
         double readMs = (afterRead - frameStart).seconds() * 1000.0;
         double trackingMs = (afterTracking - afterRead).seconds() * 1000.0;
-        double totalMs = (afterTracking - frameStart).seconds() * 1000.0;
+        double publishMs = (publishTime - afterTracking).seconds() * 1000.0;
+        double totalMs = (publishTime - frameStart).seconds() * 1000.0;
 
-        // create profiling message
-        LedPoseProfilingMsg profilingMsg;
-        profilingMsg.header.stamp = timestamp;
-        profilingMsg.header.frame_id = PUBLISH_FRAME_ID;
-        profilingMsg.read_time_ms = readMs;
-        profilingMsg.tracking_time_ms = trackingMs;
-        profilingMsg.total_time_ms = totalMs;
-
-        // RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000,
-        //                      "Timing: read=%.2f ms, tracking=%.2f ms, total=%.2f ms", readMs, trackingMs, totalMs);
+        // create LED profiling message
+        LedPoseProfilingMsg ledProfilingMsg;
+        ledProfilingMsg.header.stamp = timestamp;
+        ledProfilingMsg.header.frame_id = PUBLISH_FRAME_ID;
+        ledProfilingMsg.read_time_ms = readMs;
+        ledProfilingMsg.tracking_time_ms = trackingMs;
+        ledProfilingMsg.publish_time_ms = publishMs;
+        ledProfilingMsg.total_time_ms = totalMs;
 
         // === FPS counter ===
         frameCount_++;
@@ -257,19 +242,55 @@ class RpiLedTrackingNode : public rclcpp::Node
         if ((now - lastFpsTime_).seconds() >= 1.0)
         {
             double fps = frameCount_ / (now - lastFpsTime_).seconds();
-            // RCLCPP_INFO(this->get_logger(), "Effective FPS: %.2f (frame time avg %.2f ms)", fps, 1000.0 / fps);
             frameCount_ = 0;
             lastFpsTime_ = now;
 
-            profilingMsg.effective_fps = fps;
+            ledProfilingMsg.effective_fps = fps;
             lastEffectiveFps_ = fps;
         }
         else
         {
-            profilingMsg.effective_fps = lastEffectiveFps_;
+            ledProfilingMsg.effective_fps = lastEffectiveFps_;
         }
 
-        profilingPublisher_->publish(profilingMsg);
+        ledProfilingPublisher_->publish(ledProfilingMsg);
+
+        // === Faessler profiling output ===
+        FaesslerProfilingMsg faesslerProfilingMsg;
+
+        // Durations in ms
+        // // Durations in ms
+        faesslerProfilingMsg.mask_processing_ms =
+            safeDurationMs(faesslerProfiling.maskProcessingTime, faesslerProfiling.startUpdateTime);
+
+        faesslerProfilingMsg.contours_ms =
+            safeDurationMs(faesslerProfiling.getContoursTime, faesslerProfiling.maskProcessingTime);
+
+        faesslerProfilingMsg.correspondences_vel_ms =
+            safeDurationMs(faesslerProfiling.getCorrespondencesVelTime, faesslerProfiling.getContoursTime);
+
+        faesslerProfilingMsg.brute_force_correspondence_ms =
+            safeDurationMs(faesslerProfiling.getBruteForceCorrespondenceTime, faesslerProfiling.getContoursTime);
+
+        faesslerProfilingMsg.solve_pnp_ms =
+            safeDurationMs(faesslerProfiling.solvePnpTime, faesslerProfiling.afterCorrespondenceTime);
+
+        faesslerProfilingMsg.total_update_ms =
+            safeDurationMs(faesslerProfiling.endUpdateTime, faesslerProfiling.startUpdateTime);
+
+        // Flags
+        faesslerProfilingMsg.use_roi = faesslerProfiling.useROI;
+        faesslerProfilingMsg.use_vel = faesslerProfiling.useVel;
+        faesslerProfilingMsg.use_faessler_corr = faesslerProfiling.useFaesslerCorr;
+
+        // Counters
+        faesslerProfilingMsg.contours_this_update = static_cast<uint32_t>(faesslerProfiling.contoursThisUpdate);
+        faesslerProfilingMsg.detections_this_update = static_cast<uint32_t>(faesslerProfiling.detectionsThisUpdate);
+
+        // reprojection error
+        faesslerProfilingMsg.reprojection_error = trackingResult.reprojectionErr;
+
+        faesslerProfilingPublisher_->publish(faesslerProfilingMsg);
     }
 
   private:
@@ -294,6 +315,15 @@ class RpiLedTrackingNode : public rclcpp::Node
         return q;
     }
 
+    inline float safeDurationMs(const std::optional<rclcpp::Time> &end, const std::optional<rclcpp::Time> &start)
+    {
+        if (end.has_value() && start.has_value() && end->get_clock_type() == start->get_clock_type())
+        {
+            return static_cast<float>((*end - *start).seconds() * 1000.0);
+        }
+        return 0.0f; // default if unset or mismatched
+    }
+
 }; // namespace teleop_tracking
 }; // namespace teleop_tracking
 
@@ -303,6 +333,9 @@ int main(int argc, char **argv)
     auto node = std::make_shared<teleop_tracking::RpiLedTrackingNode>();
     node->initialize();
 
+    // run with while loop instead of spin.
+    // this ensures the loop goes as fast
+    // as it can.
     while (rclcpp::ok())
     {
         node->runTracking();

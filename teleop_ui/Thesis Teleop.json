@@ -1,0 +1,548 @@
+{
+  "configById": {
+    "Tab!427ssa0": {
+      "activeTabIdx": 0,
+      "tabs": [
+        {
+          "title": "Optical",
+          "layout": "RawMessages!2wp0m0d"
+        },
+        {
+          "title": "Comp",
+          "layout": "RawMessages!1d4kl17"
+        }
+      ]
+    },
+    "Image!1bzwpyz": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/rpi_led/debug_image/compressed"
+      }
+    },
+    "Indicator!3a07dny": {
+      "path": "/rpi_button/pressed.is_pressed",
+      "style": "background",
+      "fontSize": 36,
+      "fallbackColor": "#a0a0a0",
+      "fallbackLabel": "Teleop OFF",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "true",
+          "color": "#68e24a",
+          "label": "Teleop ON"
+        }
+      ],
+      "foxglovePanelTitle": "Teleop ON"
+    },
+    "Indicator!3w74dz4": {
+      "path": "/teleop/status_filtered.data",
+      "style": "background",
+      "fontSize": 36,
+      "fallbackColor": "#ff0000",
+      "fallbackLabel": "Status UNKNOWN",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#68e24a",
+          "label": "Robot OK"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ff7800",
+          "label": "Near Singularity - DECELERATING"
+        },
+        {
+          "operator": "=",
+          "rawValue": "2",
+          "color": "#ff7800",
+          "label": "Singularity - HALTED"
+        },
+        {
+          "operator": "=",
+          "rawValue": "3",
+          "color": "#ff7800",
+          "label": "Near Singularity - DECELERATING"
+        },
+        {
+          "operator": "=",
+          "rawValue": "4",
+          "color": "#ff7800",
+          "label": "Approaching Collision - DECELERATING"
+        },
+        {
+          "operator": "=",
+          "rawValue": "5",
+          "color": "#ff7800",
+          "label": "COLLISION detected - HALTED"
+        },
+        {
+          "operator": "=",
+          "rawValue": "6",
+          "color": "#ff7800",
+          "label": "Near Joint Limit - DECELERATING"
+        }
+      ],
+      "foxglovePanelTitle": "System Status"
+    },
+    "GlobalVariableSliderPanel!3banvjv": {
+      "sliderProps": {
+        "min": 0,
+        "max": 10,
+        "step": 1
+      },
+      "globalVariableName": "globalVariable",
+      "foxglovePanelTitle": "Teleop gain"
+    },
+    "Plot!2hkjtnv": {
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/rpi_led/pose.reprojection_error",
+          "enabled": true,
+          "color": "#bf0404"
+        }
+      ],
+      "minYValue": 0,
+      "maxYValue": 5,
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240,
+      "foxglovePanelTitle": "Reprojection error"
+    },
+    "RawMessages!2wp0m0d": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/optical_pose_stats",
+      "fontSize": 12,
+      "expansion": {
+        "header": "e",
+        "stamp~header": "e",
+        "mean": "e",
+        "header~mean": "e",
+        "stamp~header~mean": "e",
+        "std_dev": "c",
+        "header~std_dev": "e",
+        "stamp~header~std_dev": "e"
+      }
+    },
+    "RawMessages!1d4kl17": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/tf_pose_stats",
+      "fontSize": 12,
+      "expansion": {
+        "header": "e",
+        "stamp~header": "e",
+        "mean": "e",
+        "header~mean": "c",
+        "stamp~header~mean": "e",
+        "std_dev": "c",
+        "header~std_dev": "e",
+        "stamp~header~std_dev": "e"
+      }
+    },
+    "RawMessages!4gctr16": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/contours_ms_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!48rbgzz": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/video_read_avg",
+      "fontSize": 12
+    },
+    "RawMessages!4aywz4o": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/contours_count_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!3k716as": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/video_tracking_avg",
+      "fontSize": 12
+    },
+    "RawMessages!4csne2f": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/correspondence_bruteforce_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!2va8iap": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/led_publish_time_avg",
+      "fontSize": 12
+    },
+    "RawMessages!2i6zuch": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/correspondence_vel_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!1pnt3yp": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/video_read_time",
+      "fontSize": 12
+    },
+    "RawMessages!26lc69a": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/mask_processing_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!vjt8lh": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/solve_pnp_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!1neb4cm": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/total_update_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!1yzu3tk": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/led_pose_fps_avg",
+      "fontSize": 12
+    },
+    "RawMessages!1r1gc06": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/use_faessler_corr_count",
+      "fontSize": 12
+    },
+    "RawMessages!2wruuod": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/correspondence_ratio.data",
+      "fontSize": 12
+    },
+    "RawMessages!3gyiicn": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/use_vel_count",
+      "fontSize": 12
+    },
+    "RawMessages!42nsg7g": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/contours_count_avg",
+      "fontSize": 12
+    },
+    "RawMessages!407bhp4": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/use_roi_count",
+      "fontSize": 12
+    },
+    "RawMessages!aplsa": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/reprojection_err_avg",
+      "fontSize": 12
+    },
+    "RawMessages!4t5i76": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/reprojection_err_std_dev",
+      "fontSize": 12
+    },
+    "RawMessages!6h1mkj": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/detections_count_avg",
+      "fontSize": 12
+    },
+    "RawMessages!4k77991": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/pnp_success_count",
+      "fontSize": 12
+    },
+    "Plot!3col5dw": {
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/rpi_led/pose.reprojection_error",
+          "enabled": true,
+          "color": "#ff0000"
+        }
+      ],
+      "minYValue": 0,
+      "maxYValue": 5,
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
+    "Plot!fk47vk": {
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/reprojection_err_std_dev.data",
+          "enabled": true,
+          "color": "#ff0000"
+        }
+      ],
+      "minYValue": 0,
+      "maxYValue": 1,
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
+    "Tab!7r3fjg": {
+      "activeTabIdx": 0,
+      "tabs": [
+        {
+          "title": "Teleop control",
+          "layout": {
+            "first": {
+              "first": "Tab!427ssa0",
+              "second": "Image!1bzwpyz",
+              "direction": "column",
+              "splitPercentage": 64.41281138790036
+            },
+            "second": {
+              "first": {
+                "first": "Indicator!3a07dny",
+                "second": "Indicator!3w74dz4",
+                "direction": "column",
+                "splitPercentage": 47.330960854092524
+              },
+              "second": {
+                "first": "GlobalVariableSliderPanel!3banvjv",
+                "second": "Plot!2hkjtnv",
+                "direction": "column"
+              },
+              "direction": "row",
+              "splitPercentage": 64
+            },
+            "direction": "row",
+            "splitPercentage": 32.154006243496355
+          }
+        },
+        {
+          "title": "Timing",
+          "layout": {
+            "first": {
+              "first": "RawMessages!4gctr16",
+              "second": "RawMessages!48rbgzz",
+              "direction": "row"
+            },
+            "second": {
+              "first": {
+                "first": "RawMessages!4aywz4o",
+                "second": "RawMessages!3k716as",
+                "direction": "row"
+              },
+              "second": {
+                "first": {
+                  "first": "RawMessages!4csne2f",
+                  "second": "RawMessages!2va8iap",
+                  "direction": "row"
+                },
+                "second": {
+                  "first": {
+                    "first": "RawMessages!2i6zuch",
+                    "second": "RawMessages!1pnt3yp",
+                    "direction": "row"
+                  },
+                  "second": {
+                    "first": "RawMessages!26lc69a",
+                    "second": {
+                      "first": "RawMessages!vjt8lh",
+                      "second": {
+                        "first": "RawMessages!1neb4cm",
+                        "second": "RawMessages!1yzu3tk",
+                        "direction": "column",
+                        "splitPercentage": 50.204081632653065
+                      },
+                      "direction": "column",
+                      "splitPercentage": 27.514792899408302
+                    },
+                    "direction": "column",
+                    "splitPercentage": 24.721603563474375
+                  },
+                  "direction": "column",
+                  "splitPercentage": 20.811287477954146
+                },
+                "direction": "column",
+                "splitPercentage": 13.30275229357798
+              },
+              "direction": "column",
+              "splitPercentage": 12.683578104138851
+            },
+            "direction": "column",
+            "splitPercentage": 11.150652431791222
+          }
+        },
+        {
+          "title": "Faessler counts",
+          "layout": {
+            "first": {
+              "first": "RawMessages!1r1gc06",
+              "second": "RawMessages!2wruuod",
+              "direction": "row"
+            },
+            "second": {
+              "first": {
+                "first": "RawMessages!3gyiicn",
+                "second": "RawMessages!42nsg7g",
+                "direction": "row"
+              },
+              "second": {
+                "first": {
+                  "first": {
+                    "first": "RawMessages!407bhp4",
+                    "second": {
+                      "first": "RawMessages!aplsa",
+                      "second": "RawMessages!4t5i76",
+                      "direction": "column"
+                    },
+                    "direction": "column",
+                    "splitPercentage": 28.57142857142856
+                  },
+                  "second": {
+                    "first": "RawMessages!6h1mkj",
+                    "second": "RawMessages!4k77991",
+                    "direction": "column"
+                  },
+                  "direction": "row"
+                },
+                "second": {
+                  "first": "Plot!3col5dw",
+                  "second": "Plot!fk47vk",
+                  "direction": "row"
+                },
+                "direction": "column",
+                "splitPercentage": 47.45762711864407
+              },
+              "direction": "column",
+              "splitPercentage": 12.768817204301076
+            },
+            "direction": "column",
+            "splitPercentage": 11.743772241992882
+          }
+        }
+      ]
+    }
+  },
+  "globalVariables": {
+    "": "",
+    "globalVariable": 0
+  },
+  "userNodes": {},
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": "Tab!7r3fjg"
+}

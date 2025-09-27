@@ -1,10 +1,11 @@
 #pragma once
-#include "led_motion_estimator_interface.hpp"
 #include <cstddef>
 #include <opencv2/core/types.hpp>
 #include <opencv2/opencv.hpp>
 #include <optional>
+#include <rclcpp/clock.hpp>
 #include <rclcpp/logger.hpp>
+#include <rclcpp/time.hpp>
 
 namespace teleop_tracking
 {
@@ -33,6 +34,63 @@ struct PnpPose
     cv::Mat tvec;
 };
 
+struct TrackingResult
+{
+    bool success = false;
+    double reprojectionErr = 0;
+    std::optional<cv::Mat> debugVideoFrame = std::nullopt;
+    std::optional<cv::Mat> debugMaskFrame = std::nullopt;
+};
+
+struct LedMotionEstimatorConfig
+{
+    cv::Scalar hsvLowerBound{};
+    cv::Scalar hsvUpperBound{};
+    float minimumContourArea = 0.0f;
+    std::vector<cv::Point3f> ledCoords{};
+    std::string calibrationParametersPath{};
+};
+
+struct ProfilingMetrics
+{
+    std::optional<rclcpp::Time> startUpdateTime;
+    std::optional<rclcpp::Time> maskProcessingTime;
+    std::optional<rclcpp::Time> getContoursTime;
+    std::optional<rclcpp::Time> getCorrespondencesVelTime;
+    std::optional<rclcpp::Time> getBruteForceCorrespondenceTime;
+    std::optional<rclcpp::Time> afterCorrespondenceTime;
+    std::optional<rclcpp::Time> solvePnpTime;
+    std::optional<rclcpp::Time> endUpdateTime;
+    bool useROI = false;
+    bool useVel = false;
+    bool useFaesslerCorr = false;
+    bool pnpSuccess = false;
+    size_t contoursThisUpdate = 0;   //< before filtering
+    size_t detectionsThisUpdate = 0; //< after filtering
+
+    void reset()
+    {
+        startUpdateTime = std::nullopt;
+        maskProcessingTime = std::nullopt;
+        getContoursTime = std::nullopt;
+        getCorrespondencesVelTime = std::nullopt;
+        getBruteForceCorrespondenceTime = std::nullopt;
+        afterCorrespondenceTime = std::nullopt;
+        solvePnpTime = std::nullopt;
+        endUpdateTime = std::nullopt;
+
+        // Reset flags
+        useROI = false;
+        useVel = false;
+        useFaesslerCorr = false;
+        pnpSuccess = false;
+
+        // Reset counters
+        contoursThisUpdate = 0;
+        detectionsThisUpdate = 0;
+    }
+};
+
 // aliases
 using Contour = std::vector<cv::Point>;
 using Contours = std::vector<Contour>;
@@ -42,7 +100,20 @@ using Correspondences = std::vector<LedCorrespondence>;
 using Indices = std::vector<size_t>;
 using Histogram = std::vector<Indices>;
 
-class FaesslerLedMotionEstimator : public ILedMotionEstimator
+struct ContourResult
+{
+    Contour contour;
+    cv::Point2f centroid;
+};
+using ContourResults = std::vector<ContourResult>;
+
+struct SplitContours
+{
+    Contours contours;
+    std::vector<cv::Point2f> centroids;
+};
+
+class FaesslerLedMotionEstimator
 {
   private:
     // constants
@@ -64,14 +135,17 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     const float SQUARED_CORRESPONDANCE_THRESHOLD = CORRESPONDANCE_THRESHOLD * CORRESPONDANCE_THRESHOLD;
 
     // Lucas Kanade variables
-    cv::Mat prevVideoFrame_;
-    std::vector<Point2f> prevDetections;
+
+    // velocity prediction variables
     std::vector<LedCorrespondence> prevCorrespondences_;
+    cv::Mat prevVideoFrame_;
+    std::vector<Point2f> prevDetections_;     //< detections from last frame
+    std::vector<Point2f> prevPrevDetections_; //< detections from two frames ago
+    const float VELOCITY_EUCLIDEAN_DISTANCE_LIMIT = 15.0f;
+    rclcpp::Time prevTime_;
+    rclcpp::Time prevPrevTime_;
+    const float LK_MAXIMUM_PROJECTION_ERROR = 8.0f; //< if reprojection error last time was too high recalculate
     float lastReprojectionError_ = std::numeric_limits<float>::infinity();
-    const float LK_EUCLIDEAN_DISTANCE_LIMIT = 10.0f; //< if LK results are above limit, correspondence is calculated
-                                                     // again
-    const float LK_MAXIMUM_PROJECTION_ERROR = 8.0f;  //< if reprojection error last time was too high recalculate
-                                                     // correspondences
 
     // pose estimation
     cv::Mat translation_ = cv::Mat::zeros(3, 1, CV_64F);
@@ -82,33 +156,35 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
     // logging
     const rclcpp::Logger logger_;
 
+    // performance metrics
+    const rclcpp::Clock::SharedPtr clock_;
+    ProfilingMetrics profilingMetrics_;
+
+    std::vector<Contour> debugContours_;
+
   public:
     FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger);
     ~FaesslerLedMotionEstimator();
-    TrackingResult update(const cv::Mat &videoFrame, bool debugVisualizeEnable) override;
-    const cv::Mat &getTranslation() const override;
-    const cv::Mat &getRotation() const override;
-    const cv::Mat &getTranslationDelta() const override;
-    const cv::Mat &getRotationDelta() const override;
+    TrackingResult update(const cv::Mat &videoFrame, bool debugVisualizeEnable);
+    const cv::Mat &getTranslation() const;
+    const cv::Mat &getRotation() const;
+    const cv::Mat &getTranslationDelta() const;
+    const cv::Mat &getRotationDelta() const;
+    const ProfilingMetrics &getProfilingMetrics() const { return profilingMetrics_; }
 
   private:
     void loadCalibrationMatrices();
     void initialize();
     cv::Mat getBoundsMask(const cv::Mat &hsvFrame);
-    std::vector<Contour> getContours(const cv::Mat &mask, const unsigned long maximumContourCount);
-    std::vector<Contour> getContours(const cv::Mat &videoFrame, const cv::Mat &mask,
-                                     const unsigned long maximumContourCount);
+    ContourResults getContours(const cv::Mat &videoFrame, const cv::Mat &mask, int roiSize);
     std::vector<Point2f> calculateContourCentroids(std::vector<Contour> contours);
     double calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec, const Correspondences &correspondences,
                                       const std::vector<Point2f> &detections) const;
 
-    void drawDetectedContours(std::vector<Contour> &contours, cv::Mat videoFrame);
+    void drawDetectedContours(const std::vector<Contour> &contours, cv::Mat videoFrame, const cv::Scalar &color) const;
     void drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<Point2f> &centroids,
                          const std::vector<Point2f> &nextPoints, const std::vector<uchar> &status);
-    std::vector<Point2f> predictLucasKanade(const cv::Mat &videoFrame, const std::vector<Point2f> &detections);
 
-    std::optional<Correspondences> getCorrespondencesLucasKanade(const cv::Mat &videoFrame,
-                                                                 const std::vector<Point2f> &detections);
     Correspondences getCorrespondencesBruteForce(const std::vector<Point2f> &detections) const;
     Correspondences selectBestHistogramMatches(const Histogram &histogram, const size_t numLEDs,
                                                const size_t numDetections) const;
@@ -119,6 +195,11 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
 
     std::vector<std::size_t> getMissingIndices(std::array<std::size_t, 3> usedIndices, size_t N) const;
 
+    // velocity prediction like in the Faessler paper
+    std::vector<cv::Point2f> predictVelocity(const rclcpp::Time &now);
+    std::optional<Correspondences> getCorrespondencesVelocity(const std::vector<Point2f> &detections,
+                                                              const rclcpp::Time &now);
+
     template <typename T, typename Container, typename IndexContainer>
     std::vector<T> extractVecByIndices(const Container &source, const IndexContainer &indices) const
     {
@@ -127,6 +208,23 @@ class FaesslerLedMotionEstimator : public ILedMotionEstimator
         for (size_t i = 0; i < indices.size(); ++i)
             result.push_back(static_cast<T>(source[indices[i]]));
         return result;
+    }
+
+    // only exists to avoid refactoring to much in the main update()
+    // function since after the contours it relies on separate
+    // contours and centroids.
+    inline SplitContours splitContours(const ContourResults &results)
+    {
+        SplitContours out;
+        out.contours.reserve(results.size());
+        out.centroids.reserve(results.size());
+
+        for (auto &r : results)
+        {
+            out.contours.push_back(r.contour);
+            out.centroids.push_back(r.centroid);
+        }
+        return out;
     }
 };
 } // namespace teleop_tracking

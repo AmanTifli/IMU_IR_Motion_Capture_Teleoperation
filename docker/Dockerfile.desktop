@@ -27,8 +27,7 @@ RUN apt-get update && \
 
 # Build the workspace
 RUN . /opt/ros/$ROS_DISTRO/setup.sh && \
-    colcon build --symlink-install --packages-up-to desktop_teleop_nodes
-
+    colcon build --symlink-install --packages-skip rpi_teleop_nodes
 
 # Source setup files automatically
 RUN echo "source /opt/ros/$ROS_DISTRO/setup.bash" >> /root/.bashrc && \

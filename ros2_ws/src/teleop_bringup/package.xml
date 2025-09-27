@@ -14,7 +14,6 @@
     <exec_depend>launch_ros</exec_depend>
 
     <!-- Nodes this bringup starts -->
-    <exec_depend>desktop_teleop_nodes</exec_depend>
     <exec_depend>motion_estimation</exec_depend>
     <exec_depend>teleop_messages</exec_depend>
 
