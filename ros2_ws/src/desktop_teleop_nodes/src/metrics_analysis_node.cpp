@@ -103,6 +103,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr contoursCountPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr detectionsCountPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprErrorAvgPub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprErrorStdDevPub_;
     // Rpi LED Node
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr videoReadTimePub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr trackingTimePub_;
@@ -161,6 +162,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         useFaesslerCorrPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_faessler_corr_count", 10);
         pnpSuccessPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/pnp_success_count", 10);
         reprErrorAvgPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/reprojection_err_avg", 10);
+        reprErrorStdDevPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/reprojection_err_std_dev", 10);
         contoursCountPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/contours_count_avg", 10);
         detectionsCountPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/detections_count_avg", 10);
         // led node pub
@@ -338,7 +340,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     }
 
     void handleResetMetrics(const std::shared_ptr<std_srvs::srv::Trigger::Request>,
-                            std::shared_ptr<std_srvs::srv::Trigger::Response> resp)
+                            std::shared_ptr<std_srvs::srv::Trigger::Response>)
     {
         // Clear float vectors
         readTimeList_.clear();
@@ -365,7 +367,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         contoursCountList_.clear();
         detectionsCountList_.clear();
 
-        resp->message = "Metrics cleared!";
+        RCLCPP_INFO(this->get_logger(), "Metrics reset!");
     }
 
     void opticalPoseMsgCallback(const ControllerPoseMsg::SharedPtr msg)
@@ -492,7 +494,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         publishAvg<std_msgs::msg::Float32>(correspondenceBruteForcePub_, correspondenceBruteForceList_);
         publishAvg<std_msgs::msg::Float32>(solvePnPPub_, solvePnPMsList_);
         publishAvg<std_msgs::msg::Float32>(totalUpdatePub_, totalUpdateMsList_);
-        publishAvg<std_msgs::msg::Float32>(reprErrorAvgPub_, reprojectionErrorList_);
+        publishAvgAndStd<std_msgs::msg::Float32>(reprErrorAvgPub_, reprErrorStdDevPub_, reprojectionErrorList_);
         publishAvg<std_msgs::msg::Float32>(contoursCountPub_, contoursCountList_);
         publishAvg<std_msgs::msg::Float32>(detectionsCountPub_, detectionsCountList_);
 
@@ -538,6 +540,61 @@ class MetricsAnalysisNode : public rclcpp::Node
         }
 
         pub->publish(msg);
+    }
+
+    // ---- helpers ----
+    template <typename MsgT, typename PublisherMeanT, typename PublisherStdT, typename T>
+    void publishAvgAndStd(PublisherMeanT &pubMean, PublisherStdT &pubStd, const std::vector<T> &data)
+    {
+        if (data.empty())
+            return;
+
+        // Mean
+        double sum = std::accumulate(data.begin(), data.end(), 0.0,
+                                     [](double acc, T val) { return acc + static_cast<double>(val); });
+        double mean = sum / static_cast<double>(data.size());
+
+        // Stddev (population)
+        double accum = 0.0;
+        for (auto val : data)
+        {
+            double diff = static_cast<double>(val) - mean;
+            accum += diff * diff;
+        }
+        double variance = accum / static_cast<double>(data.size());
+        double stddev = std::sqrt(variance);
+
+        // Mean msg
+        MsgT meanMsg{};
+        if constexpr (std::is_same_v<MsgT, std_msgs::msg::Float32>)
+        {
+            meanMsg.data = static_cast<float>(mean);
+        }
+        else if constexpr (std::is_same_v<MsgT, std_msgs::msg::UInt64>)
+        {
+            meanMsg.data = static_cast<uint64_t>(mean);
+        }
+        else
+        {
+            static_assert(!std::is_same_v<MsgT, MsgT>, "Unsupported message type for mean");
+        }
+        pubMean->publish(meanMsg);
+
+        // Stddev msg
+        MsgT stdMsg{};
+        if constexpr (std::is_same_v<MsgT, std_msgs::msg::Float32>)
+        {
+            stdMsg.data = static_cast<float>(stddev);
+        }
+        else if constexpr (std::is_same_v<MsgT, std_msgs::msg::UInt64>)
+        {
+            stdMsg.data = static_cast<uint64_t>(stddev);
+        }
+        else
+        {
+            static_assert(!std::is_same_v<MsgT, MsgT>, "Unsupported message type for stddev");
+        }
+        pubStd->publish(stdMsg);
     }
 
     template <typename PublisherT> void publishCount(PublisherT &pub, size_t count)
