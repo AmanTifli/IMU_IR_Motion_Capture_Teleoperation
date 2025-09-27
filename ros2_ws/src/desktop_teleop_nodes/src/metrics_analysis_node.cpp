@@ -1,13 +1,16 @@
 #include "std_msgs/msg/float32.hpp"
 #include "std_msgs/msg/u_int64.hpp"
+#include "teleop_messages/msg/controller_pose.hpp"
 #include "teleop_messages/msg/faessler_profiling.hpp"
 #include "teleop_messages/msg/led_pose_profiling.hpp"
+#include "teleop_messages/msg/pose_rpy.hpp"
 #include "tf2_ros/buffer.h"
 #include "tf2_ros/transform_listener.h"
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <limits>
 #include <rclcpp/logging.hpp>
 #include <rclcpp/node.hpp>
+#include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/float32.hpp>
 #include <std_msgs/msg/u_int64.hpp>
@@ -29,6 +32,8 @@ namespace teleop_tracking
 using std::placeholders::_1;
 using LedPoseProfilingMsg = teleop_messages::msg::LedPoseProfiling;
 using FaesslerProfilingMsg = teleop_messages::msg::FaesslerProfiling;
+using ControllerPoseMsg = teleop_messages::msg::ControllerPose;
+using PoseRPYMsg = teleop_messages::msg::PoseRPY;
 
 class MetricsAnalysisNode : public rclcpp::Node
 {
@@ -79,6 +84,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     // subscribers
     rclcpp::Subscription<LedPoseProfilingMsg>::SharedPtr ledPoseProfilingSubscriber_;
     rclcpp::Subscription<FaesslerProfilingMsg>::SharedPtr faesslerProfilingSubscriber_;
+    rclcpp::Subscription<ControllerPoseMsg>::SharedPtr opticalPoseSubscriber_; //< raw pose from rpi node
 
     // publishers
     // Faessler
@@ -102,6 +108,9 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr publishTimePub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr ledTotalTimePub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr ledPoseFpsPub_;
+    // poses
+    rclcpp::Publisher<PoseRPYMsg>::SharedPtr opticalPosePub_;
+    rclcpp::Publisher<PoseRPYMsg>::SharedPtr tfPosePub_;
 
   public:
     MetricsAnalysisNode() : Node(NODE_NAME)
@@ -130,6 +139,8 @@ class MetricsAnalysisNode : public rclcpp::Node
             "/rpi_faessler/profiling", 10, std::bind(&MetricsAnalysisNode::faesslerProfilingMsgCallback, this, _1));
         ledPoseProfilingSubscriber_ = this->create_subscription<LedPoseProfilingMsg>(
             "/rpi_led/profiling", 10, std::bind(&MetricsAnalysisNode::ledPoseProfilingMsgCallback, this, _1));
+        opticalPoseSubscriber_ = this->create_subscription<ControllerPoseMsg>(
+            "rpi_led/pose", rclcpp::SensorDataQoS(), std::bind(&MetricsAnalysisNode::opticalPoseMsgCallback, this, _1));
 
         // --- Publishers ---
         // Faessler metrics
@@ -154,12 +165,19 @@ class MetricsAnalysisNode : public rclcpp::Node
         publishTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/led_publish_time_avg", 10);
         ledTotalTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/video_read_time", 10);
         ledPoseFpsPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/led_pose_fps_avg", 10);
+        // poses
+        opticalPosePub_ = this->create_publisher<PoseRPYMsg>("metrics/optical_pose_rpy", 10);
+        tfPosePub_ = this->create_publisher<PoseRPYMsg>("metrics/tf_pose_rpy", 10);
 
         RCLCPP_INFO(this->get_logger(), "Metrics node initialized");
     }
 
   private:
-    void timerCallback() { printImuHatTuning(); }
+    void timerCallback()
+    {
+        printImuHatTuning();
+        retransmitControllerTfPose();
+    }
 
     void printImuHatTuning()
     {
@@ -274,11 +292,62 @@ class MetricsAnalysisNode : public rclcpp::Node
         }
     }
 
+    void retransmitControllerTfPose()
+    {
+        geometry_msgs::msg::TransformStamped tfStamped;
+
+        try
+        {
+            tfStamped = tfBuffer_->lookupTransform("controller_comp_frame", "operator_world",
+                                                   tf2::TimePointZero); // get latest available transform
+
+            PoseRPYMsg poseMsg;
+            poseMsg.header = tfStamped.header;
+            poseMsg.x = tfStamped.transform.translation.x;
+            poseMsg.y = tfStamped.transform.translation.y;
+            poseMsg.z = tfStamped.transform.translation.z;
+
+            tf2::Quaternion q;
+            tf2::fromMsg(tfStamped.transform.rotation, q);
+            double roll, pitch, yaw;
+            tf2::Matrix3x3(q).getRPY(roll, pitch, yaw);
+            poseMsg.roll = roll;
+            poseMsg.pitch = pitch;
+            poseMsg.yaw = yaw;
+
+            tfPosePub_->publish(poseMsg);
+        }
+        catch (const tf2::TransformException &ex)
+        {
+            RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5000, "Could not transform %s to %s: %s",
+                                 "operator_world", "controller_comp_frame", ex.what());
+        }
+    };
+
     // ros2 service call /reset_neutral std_srvs/srv/Trigger {}
     void handleResetNeutral(const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                             std::shared_ptr<std_srvs::srv::Trigger::Response>)
     {
         haveNeutral_ = false;
+    }
+
+    void opticalPoseMsgCallback(const ControllerPoseMsg::SharedPtr msg)
+    {
+        tf2::Quaternion q;
+        tf2::fromMsg(msg->pose.orientation, q);
+
+        double roll, pitch, yaw;
+        tf2::Matrix3x3(q).getRPY(roll, pitch, yaw);
+
+        PoseRPYMsg rpyMsg;
+        rpyMsg.x = msg->pose.position.x;
+        rpyMsg.y = msg->pose.position.y;
+        rpyMsg.z = msg->pose.position.z;
+        rpyMsg.roll = roll;
+        rpyMsg.pitch = pitch;
+        rpyMsg.yaw = yaw;
+
+        opticalPosePub_->publish(rpyMsg);
     }
 
     void ledPoseProfilingMsgCallback(const LedPoseProfilingMsg::SharedPtr msg)
