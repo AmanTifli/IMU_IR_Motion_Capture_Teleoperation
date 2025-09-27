@@ -417,10 +417,10 @@ class MetricsAnalysisNode : public rclcpp::Node
     void publishLedPoseProfiling()
     {
         publishAvg<std_msgs::msg::Float32>(ledPoseFpsPub_, effectiveFpsList_);
-        publishAvg<std_msgs::msg::Float32>(maskProcessingPub_, readTimeList_);
-        publishAvg<std_msgs::msg::Float32>(contoursMsPub_, trackingTimeList_);
-        publishAvg<std_msgs::msg::Float32>(correspondenceVelPub_, publishTimeList_);
-        publishAvg<std_msgs::msg::Float32>(totalUpdatePub_, ledTotalTimeList_);
+        publishAvg<std_msgs::msg::Float32>(videoReadTimePub_, readTimeList_);
+        publishAvg<std_msgs::msg::Float32>(trackingTimePub_, trackingTimeList_);
+        publishAvg<std_msgs::msg::Float32>(publishTimePub_, publishTimeList_);
+        publishAvg<std_msgs::msg::Float32>(ledTotalTimePub_, ledTotalTimeList_);
 
         RCLCPP_INFO_ONCE(this->get_logger(), "Publishing LED Pose metrics...");
     }
