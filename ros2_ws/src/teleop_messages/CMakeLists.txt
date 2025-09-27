@@ -20,6 +20,7 @@ rosidl_generate_interfaces(
   "msg/ControllerPressed.msg"
   "msg/FaesslerProfiling.msg"
   "msg/PoseRPY.msg"
+  "msg/PoseStats.msg"
   DEPENDENCIES
   builtin_interfaces
   std_msgs
