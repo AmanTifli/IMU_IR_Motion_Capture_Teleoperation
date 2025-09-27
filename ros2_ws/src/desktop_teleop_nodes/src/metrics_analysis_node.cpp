@@ -29,6 +29,16 @@ static const std::string NODE_NAME = "metrics_analysis_node";
 
 namespace teleop_tracking
 {
+
+struct PoseStats
+{
+    float meanX, meanY, meanZ;
+    float meanRoll, meanPitch, meanYaw;
+    float stdX, stdY, stdZ;
+    float stdRoll, stdPitch, stdYaw;
+    float stdTranslation, stdRotation;
+};
+
 using std::placeholders::_1;
 using LedPoseProfilingMsg = teleop_messages::msg::LedPoseProfiling;
 using FaesslerProfilingMsg = teleop_messages::msg::FaesslerProfiling;
@@ -82,12 +92,16 @@ class MetricsAnalysisNode : public rclcpp::Node
     std::vector<size_t> contoursCountList_;
     std::vector<size_t> detectionsCountList_;
 
-    // subscribers
+    // pose
+    std::vector<PoseRPYMsg> opticalPoseHistory_;
+    std::vector<PoseRPYMsg> tfPoseHistory_;
+
+    // ---- subscribers ----
     rclcpp::Subscription<LedPoseProfilingMsg>::SharedPtr ledPoseProfilingSubscriber_;
     rclcpp::Subscription<FaesslerProfilingMsg>::SharedPtr faesslerProfilingSubscriber_;
     rclcpp::Subscription<ControllerPoseMsg>::SharedPtr opticalPoseSubscriber_; //< raw pose from rpi node
 
-    // publishers
+    // ---- publishers ----
     // Faessler
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr maskProcessingPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr contoursMsPub_;
@@ -113,6 +127,10 @@ class MetricsAnalysisNode : public rclcpp::Node
     // poses
     rclcpp::Publisher<PoseRPYMsg>::SharedPtr opticalPosePub_;
     rclcpp::Publisher<PoseRPYMsg>::SharedPtr tfPosePub_;
+    rclcpp::Publisher<PoseRPYMsg>::SharedPtr opticalPoseAvgPub_;
+    rclcpp::Publisher<PoseRPYMsg>::SharedPtr opticalPoseStdPub_;
+    rclcpp::Publisher<PoseRPYMsg>::SharedPtr tfPoseAvgPub_;
+    rclcpp::Publisher<PoseRPYMsg>::SharedPtr tfPoseStdPub_;
 
   public:
     MetricsAnalysisNode() : Node(NODE_NAME)
@@ -174,6 +192,10 @@ class MetricsAnalysisNode : public rclcpp::Node
         // poses
         opticalPosePub_ = this->create_publisher<PoseRPYMsg>("metrics/optical_pose_rpy", 10);
         tfPosePub_ = this->create_publisher<PoseRPYMsg>("metrics/tf_pose_rpy", 10);
+        opticalPoseAvgPub_ = this->create_publisher<PoseRPYMsg>("metrics/avg/optical_pose_rpy", 10);
+        tfPoseAvgPub_ = this->create_publisher<PoseRPYMsg>("metrics/avg/tf_pose_rpy", 10);
+        opticalPoseStdPub_ = this->create_publisher<PoseRPYMsg>("metrics/std_dev/optical_pose_rpy", 10);
+        tfPoseStdPub_ = this->create_publisher<PoseRPYMsg>("metrics/std_dev/tf_pose_rpy", 10);
 
         RCLCPP_INFO(this->get_logger(), "Metrics node initialized");
     }
@@ -324,6 +346,11 @@ class MetricsAnalysisNode : public rclcpp::Node
             poseMsg.yaw = rad2deg(yaw);
 
             tfPosePub_->publish(poseMsg);
+
+            // publish avg and std dev
+            tfPoseHistory_.push_back(poseMsg);
+            PoseStats stats = computePoseStats(tfPoseHistory_);
+            publishPoseStats(tfPoseAvgPub_, tfPoseStdPub_, stats);
         }
         catch (const tf2::TransformException &ex)
         {
@@ -340,7 +367,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     }
 
     void handleResetMetrics(const std::shared_ptr<std_srvs::srv::Trigger::Request>,
-                            std::shared_ptr<std_srvs::srv::Trigger::Response>)
+                            std::shared_ptr<std_srvs::srv::Trigger::Response> resp)
     {
         // Clear float vectors
         readTimeList_.clear();
@@ -367,7 +394,12 @@ class MetricsAnalysisNode : public rclcpp::Node
         contoursCountList_.clear();
         detectionsCountList_.clear();
 
-        RCLCPP_INFO(this->get_logger(), "Metrics reset!");
+        // clear pose buffers
+        opticalPoseHistory_.clear();
+        tfPoseHistory_.clear();
+
+        resp->success = true;
+        resp->message = "Metrics buffers reset!";
     }
 
     void opticalPoseMsgCallback(const ControllerPoseMsg::SharedPtr msg)
@@ -387,6 +419,11 @@ class MetricsAnalysisNode : public rclcpp::Node
         rpyMsg.yaw = rad2deg(yaw);
 
         opticalPosePub_->publish(rpyMsg);
+
+        // publish avg and std dev
+        opticalPoseHistory_.push_back(rpyMsg);
+        PoseStats stats = computePoseStats(opticalPoseHistory_);
+        publishPoseStats(opticalPoseAvgPub_, opticalPoseStdPub_, stats);
     }
 
     void ledPoseProfilingMsgCallback(const LedPoseProfilingMsg::SharedPtr msg)
@@ -542,7 +579,6 @@ class MetricsAnalysisNode : public rclcpp::Node
         pub->publish(msg);
     }
 
-    // ---- helpers ----
     template <typename MsgT, typename PublisherMeanT, typename PublisherStdT, typename T>
     void publishAvgAndStd(PublisherMeanT &pubMean, PublisherStdT &pubStd, const std::vector<T> &data)
     {
@@ -594,6 +630,71 @@ class MetricsAnalysisNode : public rclcpp::Node
         {
             static_assert(!std::is_same_v<MsgT, MsgT>, "Unsupported message type for stddev");
         }
+        pubStd->publish(stdMsg);
+    }
+
+    PoseStats computePoseStats(const std::vector<PoseRPYMsg> &data)
+    {
+        PoseStats stats{};
+        if (data.empty())
+            return stats;
+
+        auto compute = [&](auto getter)
+        {
+            double sum = 0.0;
+            for (const auto &p : data)
+                sum += getter(p);
+            double mean = sum / data.size();
+
+            double accum = 0.0;
+            for (const auto &p : data)
+            {
+                double diff = getter(p) - mean;
+                accum += diff * diff;
+            }
+            double stddev = std::sqrt(accum / data.size());
+            return std::pair<float, float>{static_cast<float>(mean), static_cast<float>(stddev)};
+        };
+
+        // per-axis
+        std::tie(stats.meanX, stats.stdX) = compute([](auto &p) { return p.x; });
+        std::tie(stats.meanY, stats.stdY) = compute([](auto &p) { return p.y; });
+        std::tie(stats.meanZ, stats.stdZ) = compute([](auto &p) { return p.z; });
+        std::tie(stats.meanRoll, stats.stdRoll) = compute([](auto &p) { return p.roll; });
+        std::tie(stats.meanPitch, stats.stdPitch) = compute([](auto &p) { return p.pitch; });
+        std::tie(stats.meanYaw, stats.stdYaw) = compute([](auto &p) { return p.yaw; });
+
+        // aggregate stddevs
+        stats.stdTranslation =
+            std::sqrt((stats.stdX * stats.stdX + stats.stdY * stats.stdY + stats.stdZ * stats.stdZ) / 3.0);
+
+        stats.stdRotation = std::sqrt(
+            (stats.stdRoll * stats.stdRoll + stats.stdPitch * stats.stdPitch + stats.stdYaw * stats.stdYaw) / 3.0);
+
+        return stats;
+    }
+
+    void publishPoseStats(rclcpp::Publisher<PoseRPYMsg>::SharedPtr pubMean,
+                          rclcpp::Publisher<PoseRPYMsg>::SharedPtr pubStd, const PoseStats &stats)
+    {
+        // Mean pose message
+        PoseRPYMsg meanMsg;
+        meanMsg.x = stats.meanX;
+        meanMsg.y = stats.meanY;
+        meanMsg.z = stats.meanZ;
+        meanMsg.roll = stats.meanRoll;
+        meanMsg.pitch = stats.meanPitch;
+        meanMsg.yaw = stats.meanYaw;
+        pubMean->publish(meanMsg);
+
+        // Stddev pose message
+        PoseRPYMsg stdMsg;
+        stdMsg.x = stats.stdX;
+        stdMsg.y = stats.stdY;
+        stdMsg.z = stats.stdZ;
+        stdMsg.roll = stats.stdRoll;
+        stdMsg.pitch = stats.stdPitch;
+        stdMsg.yaw = stats.stdYaw;
         pubStd->publish(stdMsg);
     }
 
