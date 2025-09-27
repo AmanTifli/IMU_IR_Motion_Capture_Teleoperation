@@ -420,9 +420,12 @@ class MetricsAnalysisNode : public rclcpp::Node
     }
 
     void handleStopRecording(const std::shared_ptr<std_srvs::srv::Trigger::Request>,
-                             std::shared_ptr<std_srvs::srv::Trigger::Response>)
+                             std::shared_ptr<std_srvs::srv::Trigger::Response> resp)
     {
         isRecording_ = false;
+
+        resp->success = true;
+        resp->message = "Recording stopped";
     }
 
     void opticalPoseMsgCallback(const ControllerPoseMsg::SharedPtr msg)
