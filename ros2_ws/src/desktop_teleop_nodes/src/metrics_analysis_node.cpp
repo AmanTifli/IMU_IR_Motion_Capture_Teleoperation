@@ -57,6 +57,7 @@ class MetricsAnalysisNode : public rclcpp::Node
 
     // services
     rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr resetNeutralSrv_;
+    rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr resetMetricsSrv_;
 
     // ---- moving averages ----
     // Led pose profiling
@@ -133,6 +134,9 @@ class MetricsAnalysisNode : public rclcpp::Node
         resetNeutralSrv_ = this->create_service<std_srvs::srv::Trigger>(
             "reset_neutral",
             std::bind(&MetricsAnalysisNode::handleResetNeutral, this, std::placeholders::_1, std::placeholders::_2));
+        resetMetricsSrv_ = this->create_service<std_srvs::srv::Trigger>(
+            "reset_metrics",
+            std::bind(&MetricsAnalysisNode::handleResetMetrics, this, std::placeholders::_1, std::placeholders::_2));
 
         // Subscribers
         faesslerProfilingSubscriber_ = this->create_subscription<FaesslerProfilingMsg>(
@@ -292,6 +296,8 @@ class MetricsAnalysisNode : public rclcpp::Node
         }
     }
 
+    inline float rad2deg(float rad) { return rad * 180.0f / static_cast<float>(M_PI); }
+
     void retransmitControllerTfPose()
     {
         geometry_msgs::msg::TransformStamped tfStamped;
@@ -311,9 +317,9 @@ class MetricsAnalysisNode : public rclcpp::Node
             tf2::fromMsg(tfStamped.transform.rotation, q);
             double roll, pitch, yaw;
             tf2::Matrix3x3(q).getRPY(roll, pitch, yaw);
-            poseMsg.roll = roll;
-            poseMsg.pitch = pitch;
-            poseMsg.yaw = yaw;
+            poseMsg.roll = rad2deg(roll);
+            poseMsg.pitch = rad2deg(pitch);
+            poseMsg.yaw = rad2deg(yaw);
 
             tfPosePub_->publish(poseMsg);
         }
@@ -331,6 +337,37 @@ class MetricsAnalysisNode : public rclcpp::Node
         haveNeutral_ = false;
     }
 
+    void handleResetMetrics(const std::shared_ptr<std_srvs::srv::Trigger::Request>,
+                            std::shared_ptr<std_srvs::srv::Trigger::Response> resp)
+    {
+        // Clear float vectors
+        readTimeList_.clear();
+        trackingTimeList_.clear();
+        publishTimeList_.clear();
+        ledTotalTimeList_.clear();
+        effectiveFpsList_.clear();
+
+        maskProcessingMsList_.clear();
+        contoursMsList_.clear();
+        correspondenceVelMsList_.clear();
+        correspondenceBruteForceList_.clear();
+        solvePnPMsList_.clear();
+        totalUpdateMsList_.clear();
+        reprojectionErrorList_.clear();
+
+        // Reset counters
+        countUseRoi_ = 0;
+        countUseVel_ = 0;
+        countUseFaesslerCorr_ = 0;
+        countPnPSuccess_ = 0;
+
+        // Clear size_t vectors
+        contoursCountList_.clear();
+        detectionsCountList_.clear();
+
+        resp->message = "Metrics cleared!";
+    }
+
     void opticalPoseMsgCallback(const ControllerPoseMsg::SharedPtr msg)
     {
         tf2::Quaternion q;
@@ -343,9 +380,9 @@ class MetricsAnalysisNode : public rclcpp::Node
         rpyMsg.x = msg->pose.position.x;
         rpyMsg.y = msg->pose.position.y;
         rpyMsg.z = msg->pose.position.z;
-        rpyMsg.roll = roll;
-        rpyMsg.pitch = pitch;
-        rpyMsg.yaw = yaw;
+        rpyMsg.roll = rad2deg(roll);
+        rpyMsg.pitch = rad2deg(pitch);
+        rpyMsg.yaw = rad2deg(yaw);
 
         opticalPosePub_->publish(rpyMsg);
     }
