@@ -195,7 +195,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         videoReadTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/video_read_avg", 10);
         trackingTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/video_tracking_avg", 10);
         publishTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/led_publish_time_avg", 10);
-        ledTotalTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/video_read_time", 10);
+        ledTotalTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/led_read_time", 10);
         ledPoseFpsPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/led_pose_fps_avg", 10);
         // poses
         opticalPosePub_ = this->create_publisher<PoseRPYMsg>("metrics/optical_pose_rpy", 10);
