@@ -8,6 +8,22 @@
       "topicPath": "/rpi_led/profiling",
       "fontSize": 12
     },
+    "RawMessages!2bkvw4n": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/optical_pose_rpy",
+      "fontSize": 12
+    },
+    "RawMessages!1posgug": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/tf_pose_rpy",
+      "fontSize": 12
+    },
     "Image!1bzwpyz": {
       "cameraState": {
         "distance": 20,
@@ -158,12 +174,28 @@
       "topicPath": "/metrics/contours_ms_avg.data",
       "fontSize": 12
     },
+    "RawMessages!48rbgzz": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/video_read_avg",
+      "fontSize": 12
+    },
     "RawMessages!4aywz4o": {
       "diffEnabled": false,
       "diffMethod": "custom",
       "diffTopicPath": "",
       "showFullMessageForDiff": false,
       "topicPath": "/metrics/contours_count_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!3k716as": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/video_tracking_avg",
       "fontSize": 12
     },
     "RawMessages!4csne2f": {
@@ -174,12 +206,28 @@
       "topicPath": "/metrics/correspondence_bruteforce_avg.data",
       "fontSize": 12
     },
+    "RawMessages!2va8iap": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/led_publish_time_avg",
+      "fontSize": 12
+    },
     "RawMessages!2i6zuch": {
       "diffEnabled": false,
       "diffMethod": "custom",
       "diffTopicPath": "",
       "showFullMessageForDiff": false,
       "topicPath": "/metrics/correspondence_vel_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!1pnt3yp": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/video_read_time",
       "fontSize": 12
     },
     "RawMessages!26lc69a": {
@@ -262,12 +310,28 @@
       "topicPath": "/metrics/reprojection_err_avg",
       "fontSize": 12
     },
+    "RawMessages!4t5i76": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/reprojection_err_std_dev",
+      "fontSize": 12
+    },
     "RawMessages!6h1mkj": {
       "diffEnabled": false,
       "diffMethod": "custom",
       "diffTopicPath": "",
       "showFullMessageForDiff": false,
       "topicPath": "/metrics/detections_count_avg",
+      "fontSize": 12
+    },
+    "RawMessages!4k77991": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/pnp_success_count",
       "fontSize": 12
     },
     "Plot!3col5dw": {
@@ -290,17 +354,45 @@
       "xAxisVal": "timestamp",
       "sidebarDimension": 240
     },
+    "Plot!fk47vk": {
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/reprojection_err_std_dev.data",
+          "enabled": true,
+          "color": "#ff0000"
+        }
+      ],
+      "minYValue": 0,
+      "maxYValue": 1,
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
     "Tab!7r3fjg": {
-      "activeTabIdx": 2,
+      "activeTabIdx": 0,
       "tabs": [
         {
           "title": "Teleop control",
           "layout": {
             "first": {
-              "first": "RawMessages!24eba6m",
+              "first": {
+                "first": "RawMessages!24eba6m",
+                "second": {
+                  "first": "RawMessages!2bkvw4n",
+                  "second": "RawMessages!1posgug",
+                  "direction": "row"
+                },
+                "direction": "column"
+              },
               "second": "Image!1bzwpyz",
               "direction": "column",
-              "splitPercentage": 53.97390272835113
+              "splitPercentage": 64.41281138790036
             },
             "second": {
               "first": {
@@ -318,19 +410,35 @@
               "splitPercentage": 64
             },
             "direction": "row",
-            "splitPercentage": 28.87617065556712
+            "splitPercentage": 32.154006243496355
           }
         },
         {
           "title": "Timing",
           "layout": {
-            "first": "RawMessages!4gctr16",
+            "first": {
+              "first": "RawMessages!4gctr16",
+              "second": "RawMessages!48rbgzz",
+              "direction": "row"
+            },
             "second": {
-              "first": "RawMessages!4aywz4o",
+              "first": {
+                "first": "RawMessages!4aywz4o",
+                "second": "RawMessages!3k716as",
+                "direction": "row"
+              },
               "second": {
-                "first": "RawMessages!4csne2f",
+                "first": {
+                  "first": "RawMessages!4csne2f",
+                  "second": "RawMessages!2va8iap",
+                  "direction": "row"
+                },
                 "second": {
-                  "first": "RawMessages!2i6zuch",
+                  "first": {
+                    "first": "RawMessages!2i6zuch",
+                    "second": "RawMessages!1pnt3yp",
+                    "direction": "row"
+                  },
                   "second": {
                     "first": "RawMessages!26lc69a",
                     "second": {
@@ -378,13 +486,26 @@
                 "first": {
                   "first": {
                     "first": "RawMessages!407bhp4",
-                    "second": "RawMessages!aplsa",
+                    "second": {
+                      "first": "RawMessages!aplsa",
+                      "second": "RawMessages!4t5i76",
+                      "direction": "column"
+                    },
+                    "direction": "column",
+                    "splitPercentage": 28.57142857142856
+                  },
+                  "second": {
+                    "first": "RawMessages!6h1mkj",
+                    "second": "RawMessages!4k77991",
                     "direction": "column"
                   },
-                  "second": "RawMessages!6h1mkj",
                   "direction": "row"
                 },
-                "second": "Plot!3col5dw",
+                "second": {
+                  "first": "Plot!3col5dw",
+                  "second": "Plot!fk47vk",
+                  "direction": "row"
+                },
                 "direction": "column",
                 "splitPercentage": 47.45762711864407
               },
