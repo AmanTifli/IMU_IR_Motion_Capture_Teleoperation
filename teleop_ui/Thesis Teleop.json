@@ -125,14 +125,13 @@
       ],
       "foxglovePanelTitle": "System Status"
     },
-    "GlobalVariableSliderPanel!3banvjv": {
-      "sliderProps": {
-        "min": 0,
-        "max": 10,
-        "step": 1
-      },
-      "globalVariableName": "globalVariable",
-      "foxglovePanelTitle": "Teleop gain"
+    "RawMessages!3xn0j8m": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/optical_pose_rpy",
+      "fontSize": 12
     },
     "Plot!2hkjtnv": {
       "paths": [
@@ -263,20 +262,20 @@
       "topicPath": "/metrics/mask_processing_avg.data",
       "fontSize": 12
     },
+    "RawMessages!3xagrrm": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/total_update_avg",
+      "fontSize": 12
+    },
     "RawMessages!vjt8lh": {
       "diffEnabled": false,
       "diffMethod": "custom",
       "diffTopicPath": "",
       "showFullMessageForDiff": false,
       "topicPath": "/metrics/solve_pnp_avg.data",
-      "fontSize": 12
-    },
-    "RawMessages!1neb4cm": {
-      "diffEnabled": false,
-      "diffMethod": "custom",
-      "diffTopicPath": "",
-      "showFullMessageForDiff": false,
-      "topicPath": "/metrics/total_update_avg.data",
       "fontSize": 12
     },
     "RawMessages!1yzu3tk": {
@@ -419,7 +418,7 @@
                 "splitPercentage": 47.330960854092524
               },
               "second": {
-                "first": "GlobalVariableSliderPanel!3banvjv",
+                "first": "RawMessages!3xn0j8m",
                 "second": "Plot!2hkjtnv",
                 "direction": "column"
               },
@@ -457,15 +456,14 @@
                     "direction": "row"
                   },
                   "second": {
-                    "first": "RawMessages!26lc69a",
+                    "first": {
+                      "first": "RawMessages!26lc69a",
+                      "second": "RawMessages!3xagrrm",
+                      "direction": "row"
+                    },
                     "second": {
                       "first": "RawMessages!vjt8lh",
-                      "second": {
-                        "first": "RawMessages!1neb4cm",
-                        "second": "RawMessages!1yzu3tk",
-                        "direction": "column",
-                        "splitPercentage": 50.204081632653065
-                      },
+                      "second": "RawMessages!1yzu3tk",
                       "direction": "column",
                       "splitPercentage": 27.514792899408302
                     },
