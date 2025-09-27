@@ -163,7 +163,7 @@ class MetricsAnalysisNode : public rclcpp::Node
             std::bind(&MetricsAnalysisNode::handleResetMetrics, this, std::placeholders::_1, std::placeholders::_2));
         stopRecordingMetricsSrv_ = this->create_service<std_srvs::srv::Trigger>(
             "stop_metrics",
-            std::bind(&MetricsAnalysisNode::handleResetMetrics, this, std::placeholders::_1, std::placeholders::_2));
+            std::bind(&MetricsAnalysisNode::handleStopRecording, this, std::placeholders::_1, std::placeholders::_2));
 
         // Subscribers
         faesslerProfilingSubscriber_ = this->create_subscription<FaesslerProfilingMsg>(
