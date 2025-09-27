@@ -1,28 +1,17 @@
 {
   "configById": {
-    "RawMessages!24eba6m": {
-      "diffEnabled": false,
-      "diffMethod": "custom",
-      "diffTopicPath": "",
-      "showFullMessageForDiff": false,
-      "topicPath": "/rpi_led/profiling",
-      "fontSize": 12
-    },
-    "RawMessages!2bkvw4n": {
-      "diffEnabled": false,
-      "diffMethod": "custom",
-      "diffTopicPath": "",
-      "showFullMessageForDiff": false,
-      "topicPath": "/metrics/optical_pose_rpy",
-      "fontSize": 12
-    },
-    "RawMessages!1posgug": {
-      "diffEnabled": false,
-      "diffMethod": "custom",
-      "diffTopicPath": "",
-      "showFullMessageForDiff": false,
-      "topicPath": "/metrics/tf_pose_rpy",
-      "fontSize": 12
+    "Tab!427ssa0": {
+      "activeTabIdx": 0,
+      "tabs": [
+        {
+          "title": "Optical",
+          "layout": "RawMessages!2wp0m0d"
+        },
+        {
+          "title": "Comp",
+          "layout": "RawMessages!1d4kl17"
+        }
+      ]
     },
     "Image!1bzwpyz": {
       "cameraState": {
@@ -165,6 +154,42 @@
       "xAxisVal": "timestamp",
       "sidebarDimension": 240,
       "foxglovePanelTitle": "Reprojection error"
+    },
+    "RawMessages!2wp0m0d": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/optical_pose_stats",
+      "fontSize": 12,
+      "expansion": {
+        "header": "e",
+        "stamp~header": "e",
+        "mean": "e",
+        "header~mean": "e",
+        "stamp~header~mean": "e",
+        "std_dev": "c",
+        "header~std_dev": "e",
+        "stamp~header~std_dev": "e"
+      }
+    },
+    "RawMessages!1d4kl17": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/tf_pose_stats",
+      "fontSize": 12,
+      "expansion": {
+        "header": "e",
+        "stamp~header": "e",
+        "mean": "e",
+        "header~mean": "c",
+        "stamp~header~mean": "e",
+        "std_dev": "c",
+        "header~std_dev": "e",
+        "stamp~header~std_dev": "e"
+      }
     },
     "RawMessages!4gctr16": {
       "diffEnabled": false,
@@ -381,15 +406,7 @@
           "title": "Teleop control",
           "layout": {
             "first": {
-              "first": {
-                "first": "RawMessages!24eba6m",
-                "second": {
-                  "first": "RawMessages!2bkvw4n",
-                  "second": "RawMessages!1posgug",
-                  "direction": "row"
-                },
-                "direction": "column"
-              },
+              "first": "Tab!427ssa0",
               "second": "Image!1bzwpyz",
               "direction": "column",
               "splitPercentage": 64.41281138790036
