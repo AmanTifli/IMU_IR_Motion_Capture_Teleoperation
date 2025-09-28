@@ -281,10 +281,12 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     profilingMetrics_.startUpdateTime = clock_->now();
 
     // Convert the frame from BGR to HSV color space
-    cv::Mat hsvFrame;
-    cv::cvtColor(videoFrame, hsvFrame, cv::COLOR_BGR2HSV);
+    // cv::Mat hsvFrame;
+    // cv::cvtColor(videoFrame, hsvFrame, cv::COLOR_BGR2HSV);
+    cv::Mat grayFrame;
+    cv::cvtColor(videoFrame, grayFrame, cv::COLOR_BGR2GRAY); // if your camera delivers BGR
 
-    cv::Mat mask = getBoundsMask(hsvFrame);
+    cv::Mat mask = getBoundsMask(grayFrame);
 
     profilingMetrics_.maskProcessingTime = clock_->now();
 
@@ -779,10 +781,11 @@ double FaesslerLedMotionEstimator::calculateReprojectionError(const cv::Mat &rve
     return meanReprojectionError;
 }
 
-cv::Mat FaesslerLedMotionEstimator::getBoundsMask(const cv::Mat &hsvFrame)
+cv::Mat FaesslerLedMotionEstimator::getBoundsMask(const cv::Mat &grayFrame)
 {
     cv::Mat mask;
-    cv::inRange(hsvFrame, config_.hsvLowerBound, config_.hsvUpperBound, mask);
+    cv::threshold(grayFrame, mask, 100, 255, cv::THRESH_BINARY);
+    // cv::inRange(hsvFrame, config_.hsvLowerBound, config_.hsvUpperBound, mask);
 
     // Apply Gaussian blur before morphology
     // As done in the Faessler paper
