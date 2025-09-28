@@ -58,7 +58,8 @@ class MetricsAnalysisNode : public rclcpp::Node
     std::unique_ptr<tf2_ros::Buffer> tfBuffer_;
 
     // Timer
-    rclcpp::TimerBase::SharedPtr timer_;
+    rclcpp::TimerBase::SharedPtr timer100Ms_;
+    rclcpp::TimerBase::SharedPtr timer23Ms_;
 
     // Frames
     std::string worldFrame_, rawFrame_, compFrame_, headBaseFrame_;
@@ -157,8 +158,10 @@ class MetricsAnalysisNode : public rclcpp::Node
         compFrame_ = this->declare_parameter<std::string>("comp_frame", "controller_comp_frame");
         headBaseFrame_ = this->declare_parameter<std::string>("head_base_frame", "head_base");
 
-        timer_ = this->create_wall_timer(std::chrono::milliseconds(100),
-                                         std::bind(&MetricsAnalysisNode::timerCallback, this));
+        timer100Ms_ = this->create_wall_timer(std::chrono::milliseconds(100),
+                                              std::bind(&MetricsAnalysisNode::timer100MsCallback, this));
+        timer23Ms_ = this->create_wall_timer(std::chrono::milliseconds(23),
+                                             std::bind(&MetricsAnalysisNode::timer23MsCallback, this));
 
         RCLCPP_INFO(this->get_logger(), "%s successfully initialized", NODE_NAME.c_str());
 
@@ -216,11 +219,9 @@ class MetricsAnalysisNode : public rclcpp::Node
     }
 
   private:
-    void timerCallback()
-    {
-        printImuHatTuning();
-        retransmitControllerTfPose();
-    }
+    void timer100MsCallback() { printImuHatTuning(); }
+
+    void timer23MsCallback() { retransmitControllerTfPose(); }
 
     void printImuHatTuning()
     {

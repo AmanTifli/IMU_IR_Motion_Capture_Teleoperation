@@ -76,9 +76,8 @@ class TfSensorPublisherNode : public rclcpp::Node
     double imuTrimRoll_, imuTrimPitch_, imuTrimYaw_;
     OnSetParametersCallbackHandle::SharedPtr callbackHandle_;
 
-    // EMA filter and velocity predictions
+    // EMA filter
     PoseStamped::SharedPtr lastSmoothedPose_ = nullptr;
-    PoseStamped::SharedPtr lastPredictedPose_ = nullptr;
     double emaAlpha_;
     double cameraFps_;
     double controllerOrientationBeta_;
@@ -336,19 +335,6 @@ class TfSensorPublisherNode : public rclcpp::Node
         lastSmoothedPose_ = std::make_shared<PoseStamped>(smoothedPose);
 
         return smoothedPose;
-
-        // PoseStamped predictedPose = smoothedPose;
-        //
-        // if (lastSmoothedPose_)
-        // {
-        //     double horizon = 1.0 / cameraFps_; // predict half a frame ahead (tuneable)
-        //     predictedPose = predictPose(smoothedPose, *lastSmoothedPose_, horizon);
-        // }
-        //
-        // // update buffer
-        // lastSmoothedPose_ = std::make_shared<PoseStamped>(smoothedPose);
-        //
-        // return predictedPose;
     }
 
     QuaternionMsg fuseControllerOrientation(const QuaternionMsg &ledPoseOrientation, const double beta)
@@ -379,47 +365,6 @@ class TfSensorPublisherNode : public rclcpp::Node
         {
             return ledPoseOrientation;
         }
-    }
-
-    PoseStamped predictPose(const PoseStamped &curr, const PoseStamped &prev, double horizon)
-    {
-        PoseStamped pred = curr;
-        rclcpp::Time t_curr(curr.header.stamp);
-        rclcpp::Time t_prev(prev.header.stamp);
-        double dt = (t_curr - t_prev).seconds();
-
-        if (dt <= 0.0)
-        {
-            RCLCPP_WARN(this->get_logger(), "Pose prediction: Previous and current timestamps are the same!");
-            return curr;
-        }
-
-        // Translation prediction
-        Eigen::Vector3d p_curr(curr.pose.position.x, curr.pose.position.y, curr.pose.position.z);
-        Eigen::Vector3d p_prev(prev.pose.position.x, prev.pose.position.y, prev.pose.position.z);
-        Eigen::Vector3d v = (p_curr - p_prev) / dt;
-        Eigen::Vector3d p_pred = p_curr + v * horizon;
-
-        pred.pose.position.x = p_pred.x();
-        pred.pose.position.y = p_pred.y();
-        pred.pose.position.z = p_pred.z();
-
-        // Orientation prediction
-        Eigen::Quaterniond q_curr(curr.pose.orientation.w, curr.pose.orientation.x, curr.pose.orientation.y,
-                                  curr.pose.orientation.z);
-        Eigen::Quaterniond q_prev(prev.pose.orientation.w, prev.pose.orientation.x, prev.pose.orientation.y,
-                                  prev.pose.orientation.z);
-
-        Eigen::Quaterniond delta = q_prev.inverse() * q_curr;
-        Eigen::Quaterniond q_pred = q_curr * delta;
-
-        pred.pose.orientation.w = q_pred.w();
-        pred.pose.orientation.x = q_pred.x();
-        pred.pose.orientation.y = q_pred.y();
-        pred.pose.orientation.z = q_pred.z();
-
-        pred.header.stamp = curr.header.stamp + rclcpp::Duration::from_seconds(horizon);
-        return pred;
     }
 
     void imuHatMSgCallback(const sensor_msgs::msg::Imu::SharedPtr msg)
