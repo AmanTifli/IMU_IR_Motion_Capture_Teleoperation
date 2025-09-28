@@ -784,7 +784,7 @@ double FaesslerLedMotionEstimator::calculateReprojectionError(const cv::Mat &rve
 cv::Mat FaesslerLedMotionEstimator::getBoundsMask(const cv::Mat &grayFrame)
 {
     cv::Mat mask;
-    cv::threshold(grayFrame, mask, 100, 255, cv::THRESH_BINARY);
+    cv::threshold(grayFrame, mask, 180, 255, cv::THRESH_BINARY);
     // cv::inRange(hsvFrame, config_.hsvLowerBound, config_.hsvUpperBound, mask);
 
     // Apply Gaussian blur before morphology
