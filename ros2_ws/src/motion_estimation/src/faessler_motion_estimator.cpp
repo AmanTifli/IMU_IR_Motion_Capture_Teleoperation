@@ -99,7 +99,7 @@ double getContourBrightness(const cv::Mat &grayFrame, const Contour &contour)
 }
 
 double FaesslerLedMotionEstimator::computeAdaptiveThreshold(const cv::Mat &grayFrame, double percentile = 0.95,
-                                                            double minThresh = 50.0, double maxThresh = 220.0)
+                                                            double minThresh = 180.0, double maxThresh = 220.0)
 {
     cv::Mat flat = grayFrame.reshape(1, 1);
 
