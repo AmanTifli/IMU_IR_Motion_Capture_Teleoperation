@@ -155,10 +155,10 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
     profilingMetrics_.useROI = usedRoi;
 
     // DEBUG
-    for (auto &c : contours)
-    {
-        preFilterContours_.push_back(c);
-    }
+    // for (auto &c : contours)
+    // {
+    //     preFilterContours_.push_back(c);
+    // }
 
     // --- calculate centroids ---
     ContourResults results;
@@ -242,10 +242,10 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
     }
 
     // DEBUG
-    for (const auto &r : results)
-    {
-        postFilterContours_.push_back(r.contour);
-    }
+    // for (const auto &r : results)
+    // {
+    //     postFilterContours_.push_back(r.contour);
+    // }
 
     // if empty then no valid contours
     if (results.empty())
