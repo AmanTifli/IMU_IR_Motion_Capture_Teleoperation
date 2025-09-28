@@ -805,7 +805,10 @@ double FaesslerLedMotionEstimator::computeCachedAdaptiveThreshold(const cv::Mat 
         cv::Scalar meanVal = cv::mean(topSlice);
         double thresholdValue = meanVal[0] * config_.adaptiveThresholdFactor;
 
+        // save values
         lastAdaptiveThresholdUpdate_ = now;
+        lastAdaptiveThreshold_ = thresholdValue;
+
         return std::clamp(thresholdValue, minThresh, maxThresh);
     }
     else
