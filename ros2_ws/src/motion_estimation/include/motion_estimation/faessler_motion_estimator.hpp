@@ -68,7 +68,7 @@ struct ProfilingMetrics
     bool pnpSuccess = false;
     size_t contoursThisUpdate = 0;   //< before filtering
     size_t detectionsThisUpdate = 0; //< after filtering
-    double adaptiveThreshold = 0;
+    double adaptiveThresholdVal = 0;
 
     void reset()
     {
@@ -92,7 +92,7 @@ struct ProfilingMetrics
         detectionsThisUpdate = 0;
 
         // reset values
-        adaptiveThreshold = 0;
+        adaptiveThresholdVal = 0;
     }
 };
 

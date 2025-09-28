@@ -802,7 +802,7 @@ cv::Mat FaesslerLedMotionEstimator::getBoundsMask(const cv::Mat &grayFrame)
     cv::Mat mask;
     double threshold = computeAdaptiveThreshold(grayFrame);
     cv::threshold(grayFrame, mask, threshold, 255.0, cv::THRESH_BINARY);
-    profilingMetrics_.adaptiveThreshold = threshold;
+    profilingMetrics_.adaptiveThresholdVal = threshold;
 
     // Apply Gaussian blur before morphology
     // As done in the Faessler paper

@@ -14,3 +14,5 @@ bool pnp_success
 
 uint32 contours_this_update
 uint32 detections_this_update
+
+float64 adaptive_threshold_value
