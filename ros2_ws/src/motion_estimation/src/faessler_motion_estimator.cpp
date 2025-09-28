@@ -98,16 +98,22 @@ double getContourBrightness(const cv::Mat &grayFrame, const Contour &contour)
     return maxVal;
 }
 
-double FaesslerLedMotionEstimator::computeAdaptiveThreshold(const cv::Mat &grayFrame, double percentile = 0.95,
-                                                            double minThresh = 180.0, double maxThresh = 220.0)
+double FaesslerLedMotionEstimator::computeAdaptiveThreshold(const cv::Mat &grayFrame, double minThresh = 80.0,
+                                                            double maxThresh = 220.0)
 {
+    // Flatten to 1D
     cv::Mat flat = grayFrame.reshape(1, 1);
 
+    // Sort descending (brightest first)
     cv::Mat sorted;
-    cv::sort(flat, sorted, cv::SORT_ASCENDING);
+    cv::sort(flat, sorted, cv::SORT_DESCENDING);
 
-    int idx = static_cast<int>(percentile * (sorted.cols - 1));
-    double thresholdValue = static_cast<double>(sorted.at<uchar>(0, idx));
+    // Take the mean of the top 0.1% brightest pixels
+    int n = std::max(1, static_cast<int>(0.001 * sorted.cols));
+    cv::Mat topSlice = sorted.colRange(0, n);
+
+    cv::Scalar meanVal = cv::mean(topSlice);
+    double thresholdValue = meanVal[0] * 0.8; // be slightly below mean brightness
 
     return std::clamp(thresholdValue, minThresh, maxThresh);
 }
@@ -167,10 +173,10 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
     profilingMetrics_.useROI = usedRoi;
 
     // DEBUG
-    // for (auto &c : contours)
-    // {
-    //     preFilterContours_.push_back(c);
-    // }
+    for (auto &c : contours)
+    {
+        preFilterContours_.push_back(c);
+    }
 
     // --- calculate centroids ---
     ContourResults results;
@@ -254,10 +260,10 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
     }
 
     // DEBUG
-    // for (const auto &r : results)
-    // {
-    //     postFilterContours_.push_back(r.contour);
-    // }
+    for (const auto &r : results)
+    {
+        postFilterContours_.push_back(r.contour);
+    }
 
     // if empty then no valid contours
     if (results.empty())

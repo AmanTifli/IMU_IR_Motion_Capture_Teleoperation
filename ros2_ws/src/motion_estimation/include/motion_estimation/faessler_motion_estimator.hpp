@@ -178,7 +178,7 @@ class FaesslerLedMotionEstimator
     void loadCalibrationMatrices();
     void initialize();
     cv::Mat getBoundsMask(const cv::Mat &hsvFrame);
-    double computeAdaptiveThreshold(const cv::Mat &grayFrame, double percentile, double minThresh, double maxThresh);
+    double computeAdaptiveThreshold(const cv::Mat &grayFrame, double minThresh, double maxThresh);
 
     ContourResults getContours(const cv::Mat &videoFrame, const cv::Mat &mask, int roiSize);
 
