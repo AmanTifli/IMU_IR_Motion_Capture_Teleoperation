@@ -134,12 +134,12 @@ class FaesslerLedMotionEstimator
     size_t minimumHistogramVoteLimit_;
     const FaesslerConfig config_;
     size_t lastNumberDetections_ = 0;
+    rclcpp::Time lastAdaptiveThresholdUpdate_;
+    double lastAdaptiveThreshold_ = std::numeric_limits<double>::infinity();
 
     // faessler paper
     const float CORRESPONDANCE_THRESHOLD = 7.0f;
     const float SQUARED_CORRESPONDANCE_THRESHOLD = CORRESPONDANCE_THRESHOLD * CORRESPONDANCE_THRESHOLD;
-
-    // Lucas Kanade variables
 
     // velocity prediction variables
     std::vector<LedCorrespondence> prevCorrespondences_;
@@ -182,7 +182,7 @@ class FaesslerLedMotionEstimator
     void loadCalibrationMatrices();
     void initialize();
     cv::Mat getBoundsMask(const cv::Mat &hsvFrame);
-    double computeAdaptiveThreshold(const cv::Mat &grayFrame, double minThresh, double maxThresh);
+    double computeCachedAdaptiveThreshold(const cv::Mat &grayFrame, double minThresh, double maxThresh);
 
     ContourResults getContours(const cv::Mat &videoFrame, const cv::Mat &mask, int roiSize);
 

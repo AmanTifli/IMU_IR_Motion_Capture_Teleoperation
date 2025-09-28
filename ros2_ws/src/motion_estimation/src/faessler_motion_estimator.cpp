@@ -25,6 +25,7 @@ static std::vector<cv::Mat> DEBUG_RVECS;
 static Indices DEBUG_PROJECTED_LED_INDEX;
 static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
+static double ADAPTIVE_THRESHOLD_PERIOD_SECS = 60.0;
 
 } // namespace
 
@@ -36,6 +37,9 @@ FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(const FaesslerConfig conf
 
 void FaesslerLedMotionEstimator::initialize()
 {
+    // initialize timestamp (avoids clock type error)
+    lastAdaptiveThresholdUpdate_ = clock_->now();
+
     // camera calibration
     loadCalibrationMatrices();
 
@@ -777,30 +781,43 @@ double FaesslerLedMotionEstimator::calculateReprojectionError(const cv::Mat &rve
     return meanReprojectionError;
 }
 
-double FaesslerLedMotionEstimator::computeAdaptiveThreshold(const cv::Mat &grayFrame, double minThresh = 100.0,
-                                                            double maxThresh = 220.0)
+double FaesslerLedMotionEstimator::computeCachedAdaptiveThreshold(const cv::Mat &grayFrame, double minThresh = 100.0,
+                                                                  double maxThresh = 220.0)
 {
-    // Flatten to 1D
-    cv::Mat flat = grayFrame.reshape(1, 1);
+    auto now = clock_->now();
+    auto duration = (now - lastAdaptiveThresholdUpdate_).seconds();
 
-    // Sort descending (brightest first)
-    cv::Mat sorted;
-    cv::sort(flat, sorted, cv::SORT_DESCENDING);
+    bool firstThresholdSet = lastAdaptiveThreshold_ != std::numeric_limits<double>::infinity();
+    bool exceeded_duration = duration > ADAPTIVE_THRESHOLD_PERIOD_SECS;
+    if (!firstThresholdSet || exceeded_duration)
+    {
+        // Flatten to 1D
+        cv::Mat flat = grayFrame.reshape(1, 1);
 
-    // Take the mean of the top 0.1% brightest pixels
-    int n = std::max(1, static_cast<int>(config_.adaptiveTopFraction * sorted.cols));
-    cv::Mat topSlice = sorted.colRange(0, n);
+        // Sort descending (brightest first)
+        cv::Mat sorted;
+        cv::sort(flat, sorted, cv::SORT_DESCENDING);
 
-    cv::Scalar meanVal = cv::mean(topSlice);
-    double thresholdValue = meanVal[0] * config_.adaptiveThresholdFactor;
+        // Take the mean of the top 0.1% brightest pixels
+        int n = std::max(1, static_cast<int>(config_.adaptiveTopFraction * sorted.cols));
+        cv::Mat topSlice = sorted.colRange(0, n);
 
-    return std::clamp(thresholdValue, minThresh, maxThresh);
+        cv::Scalar meanVal = cv::mean(topSlice);
+        double thresholdValue = meanVal[0] * config_.adaptiveThresholdFactor;
+
+        lastAdaptiveThresholdUpdate_ = now;
+        return std::clamp(thresholdValue, minThresh, maxThresh);
+    }
+    else
+    {
+        return lastAdaptiveThreshold_;
+    }
 }
 
 cv::Mat FaesslerLedMotionEstimator::getBoundsMask(const cv::Mat &grayFrame)
 {
     cv::Mat mask;
-    double threshold = computeAdaptiveThreshold(grayFrame);
+    double threshold = computeCachedAdaptiveThreshold(grayFrame);
     cv::threshold(grayFrame, mask, threshold, 255.0, cv::THRESH_BINARY);
     profilingMetrics_.adaptiveThresholdVal = threshold;
 
