@@ -106,7 +106,8 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
     bool usedRoi = true;
     bool lowReprojectionError = (lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR);
 
-    debugContours_.clear();
+    preFilterContours_.clear();
+    postFilterContours_.clear();
 
     // --- search in ROI first ---
     if (lowReprojectionError) // do global search if pose failed
@@ -152,6 +153,11 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
 
     profilingMetrics_.contoursThisUpdate = contours.size();
     profilingMetrics_.useROI = usedRoi;
+
+    for (auto &c : contours)
+    {
+        preFilterContours_.push_back(c);
+    }
 
     // --- calculate centroids ---
     ContourResults results;
@@ -237,7 +243,7 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
     // DEBUG
     for (const auto &r : results)
     {
-        debugContours_.push_back(r.contour);
+        postFilterContours_.push_back(r.contour);
     }
 
     // if empty then no valid contours
@@ -414,8 +420,9 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         // Show the result
         if (debugVisualizeEnable)
         {
-            drawDetectedContours(debugContours_, videoFrame, cv::Scalar(0, 0, 255)); // red
-            drawDetectedContours(contours, videoFrame, cv::Scalar(0, 255, 0));       // green
+            drawDetectedContours(preFilterContours_, videoFrame, cv::Scalar(255, 0, 0));  // blue
+            drawDetectedContours(postFilterContours_, videoFrame, cv::Scalar(0, 0, 255)); // red
+            drawDetectedContours(contours, videoFrame, cv::Scalar(0, 255, 0));            // green
 
             // draw the index of each detection on the mask
             for (size_t i = 0; i < detections.size(); ++i)
