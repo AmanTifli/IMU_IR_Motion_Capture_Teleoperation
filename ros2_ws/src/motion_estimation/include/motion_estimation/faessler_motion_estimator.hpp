@@ -178,7 +178,10 @@ class FaesslerLedMotionEstimator
     void loadCalibrationMatrices();
     void initialize();
     cv::Mat getBoundsMask(const cv::Mat &hsvFrame);
+    double computeAdaptiveThreshold(const cv::Mat &grayFrame, double percentile, double minThresh, double maxThresh);
+
     ContourResults getContours(const cv::Mat &videoFrame, const cv::Mat &mask, int roiSize);
+
     std::vector<Point2f> calculateContourCentroids(std::vector<Contour> contours);
     double calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec, const Correspondences &correspondences,
                                       const std::vector<Point2f> &detections) const;

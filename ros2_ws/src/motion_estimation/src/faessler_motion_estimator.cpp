@@ -98,6 +98,20 @@ double getContourBrightness(const cv::Mat &grayFrame, const Contour &contour)
     return maxVal;
 }
 
+double FaesslerLedMotionEstimator::computeAdaptiveThreshold(const cv::Mat &grayFrame, double percentile = 0.90,
+                                                            double minThresh = 50.0, double maxThresh = 220.0)
+{
+    cv::Mat flat = grayFrame.reshape(1, 1);
+
+    cv::Mat sorted;
+    cv::sort(flat, sorted, cv::SORT_ASCENDING);
+
+    int idx = static_cast<int>(percentile * (sorted.cols - 1));
+    double thresholdValue = static_cast<double>(sorted.at<uchar>(0, idx));
+
+    return std::clamp(thresholdValue, minThresh, maxThresh);
+}
+
 ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, const cv::Mat &mask, int roiSize = 60)
 {
     Contours contours;
@@ -780,7 +794,8 @@ double FaesslerLedMotionEstimator::calculateReprojectionError(const cv::Mat &rve
 cv::Mat FaesslerLedMotionEstimator::getBoundsMask(const cv::Mat &grayFrame)
 {
     cv::Mat mask;
-    cv::threshold(grayFrame, mask, config_.threshold, config_.maxval, cv::THRESH_BINARY);
+    double threshold = computeAdaptiveThreshold(grayFrame);
+    cv::threshold(grayFrame, mask, threshold, 255.0, cv::THRESH_BINARY);
 
     // Apply Gaussian blur before morphology
     // As done in the Faessler paper
