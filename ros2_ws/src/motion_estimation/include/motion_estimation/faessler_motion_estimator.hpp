@@ -44,8 +44,8 @@ struct TrackingResult
 
 struct FaesslerConfig
 {
-    double threshold = 0.0;
-    double maxval = 0.0;
+    double adaptiveTopFraction = 0.0;
+    double adaptiveThresholdFactor = 0.0;
     float minContourAreaPx = 0.0f;
     float minCircularity = 0.0f;
     std::vector<cv::Point3f> ledCoords{};
@@ -68,6 +68,7 @@ struct ProfilingMetrics
     bool pnpSuccess = false;
     size_t contoursThisUpdate = 0;   //< before filtering
     size_t detectionsThisUpdate = 0; //< after filtering
+    double adaptiveThreshold = 0;
 
     void reset()
     {
@@ -89,6 +90,9 @@ struct ProfilingMetrics
         // Reset counters
         contoursThisUpdate = 0;
         detectionsThisUpdate = 0;
+
+        // reset values
+        adaptiveThreshold = 0;
     }
 };
 

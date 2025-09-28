@@ -68,8 +68,8 @@ class RpiLedTrackingNode : public rclcpp::Node
         reprojectionErrorMaximum_ = this->declare_parameter<double>("reproj_err_max", 5.0);
 
         FaesslerConfig config;
-        config.threshold = 180.0;
-        config.maxval = 255.0;
+        config.adaptiveTopFraction = 0.001;
+        config.adaptiveThresholdFactor = 0.8;
         config.minCircularity = 0.7f;
         config.minContourAreaPx = 350.0f;
         config.ledCoords = {

@@ -98,26 +98,6 @@ double getContourBrightness(const cv::Mat &grayFrame, const Contour &contour)
     return maxVal;
 }
 
-double FaesslerLedMotionEstimator::computeAdaptiveThreshold(const cv::Mat &grayFrame, double minThresh = 80.0,
-                                                            double maxThresh = 220.0)
-{
-    // Flatten to 1D
-    cv::Mat flat = grayFrame.reshape(1, 1);
-
-    // Sort descending (brightest first)
-    cv::Mat sorted;
-    cv::sort(flat, sorted, cv::SORT_DESCENDING);
-
-    // Take the mean of the top 0.1% brightest pixels
-    int n = std::max(1, static_cast<int>(0.001 * sorted.cols));
-    cv::Mat topSlice = sorted.colRange(0, n);
-
-    cv::Scalar meanVal = cv::mean(topSlice);
-    double thresholdValue = meanVal[0] * 0.8; // be slightly below mean brightness
-
-    return std::clamp(thresholdValue, minThresh, maxThresh);
-}
-
 ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, const cv::Mat &mask, int roiSize = 60)
 {
     Contours contours;
@@ -797,13 +777,32 @@ double FaesslerLedMotionEstimator::calculateReprojectionError(const cv::Mat &rve
     return meanReprojectionError;
 }
 
+double FaesslerLedMotionEstimator::computeAdaptiveThreshold(const cv::Mat &grayFrame, double minThresh = 100.0,
+                                                            double maxThresh = 220.0)
+{
+    // Flatten to 1D
+    cv::Mat flat = grayFrame.reshape(1, 1);
+
+    // Sort descending (brightest first)
+    cv::Mat sorted;
+    cv::sort(flat, sorted, cv::SORT_DESCENDING);
+
+    // Take the mean of the top 0.1% brightest pixels
+    int n = std::max(1, static_cast<int>(config_.adaptiveTopFraction * sorted.cols));
+    cv::Mat topSlice = sorted.colRange(0, n);
+
+    cv::Scalar meanVal = cv::mean(topSlice);
+    double thresholdValue = meanVal[0] * config_.adaptiveThresholdFactor;
+
+    return std::clamp(thresholdValue, minThresh, maxThresh);
+}
+
 cv::Mat FaesslerLedMotionEstimator::getBoundsMask(const cv::Mat &grayFrame)
 {
     cv::Mat mask;
     double threshold = computeAdaptiveThreshold(grayFrame);
     cv::threshold(grayFrame, mask, threshold, 255.0, cv::THRESH_BINARY);
-
-    RCLCPP_INFO_THROTTLE(logger_, *(this->clock_), 2000, "Adaptive threshold: %f", threshold);
+    profilingMetrics_.adaptiveThreshold = threshold;
 
     // Apply Gaussian blur before morphology
     // As done in the Faessler paper
