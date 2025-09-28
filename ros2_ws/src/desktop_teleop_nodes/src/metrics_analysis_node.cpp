@@ -102,6 +102,10 @@ class MetricsAnalysisNode : public rclcpp::Node
     // pose
     std::vector<PoseRPYMsg> opticalPoseHistory_;
     std::vector<PoseRPYMsg> tfPoseHistory_;
+    std::vector<float> ledStdDevTranslHistory_;
+    std::vector<float> ledStdDevRotationHistory_;
+    std::vector<float> tfStdDevTranslHistory_;
+    std::vector<float> tfStdDevRotationHistory_;
 
     // ---- subscribers ----
     rclcpp::Subscription<LedPoseProfilingMsg>::SharedPtr ledPoseProfilingSubscriber_;
@@ -369,7 +373,14 @@ class MetricsAnalysisNode : public rclcpp::Node
             }
 
             PoseStats stats = computePoseStats(tfPoseHistory_);
-            publishPoseStats(tfPoseStatsPub_, stats);
+
+            if (isRecording_)
+            {
+                tfStdDevTranslHistory_.push_back(stats.stdTranslation);
+                tfStdDevRotationHistory_.push_back(stats.stdRotation);
+            }
+
+            publishPoseStats(tfPoseStatsPub_, tfStdDevTranslHistory_, tfStdDevRotationHistory_, stats);
         }
         catch (const tf2::TransformException &ex)
         {
@@ -417,6 +428,10 @@ class MetricsAnalysisNode : public rclcpp::Node
         // clear pose buffers
         opticalPoseHistory_.clear();
         tfPoseHistory_.clear();
+        ledStdDevTranslHistory_.clear();
+        ledStdDevRotationHistory_.clear();
+        tfStdDevTranslHistory_.clear();
+        tfStdDevRotationHistory_.clear();
 
         // start recording again
         isRecording_ = true;
@@ -462,7 +477,14 @@ class MetricsAnalysisNode : public rclcpp::Node
             }
         }
         PoseStats stats = computePoseStats(opticalPoseHistory_);
-        publishPoseStats(opticalPoseStatsPub_, stats);
+
+        if (isRecording_)
+        {
+            ledStdDevTranslHistory_.push_back(stats.stdTranslation);
+            ledStdDevRotationHistory_.push_back(stats.stdRotation);
+        }
+
+        publishPoseStats(opticalPoseStatsPub_, ledStdDevTranslHistory_, ledStdDevRotationHistory_, stats);
     }
 
     void ledPoseProfilingMsgCallback(const LedPoseProfilingMsg::SharedPtr msg)
@@ -728,8 +750,21 @@ class MetricsAnalysisNode : public rclcpp::Node
         return stats;
     }
 
-    void publishPoseStats(rclcpp::Publisher<PoseStatsMsg>::SharedPtr pub, const PoseStats &stats)
+    void publishPoseStats(rclcpp::Publisher<PoseStatsMsg>::SharedPtr pub, const std ::vector<float> &stdTransHistory,
+                          const std::vector<float> &stdRotationHistory, const PoseStats &stats)
     {
+        // --- Compute running averages ---
+        auto avg = [](const std::vector<float> &vec) -> double
+        {
+            if (vec.empty())
+                return 0.0;
+            double sum = std::accumulate(vec.begin(), vec.end(), 0.0);
+            return sum / static_cast<double>(vec.size());
+        };
+
+        double avgStdTransl = avg(stdTransHistory);
+        double avgStdRot = avg(stdRotationHistory);
+
         // Mean pose message
         PoseRPYMsg meanMsg;
         meanMsg.x = stats.meanX;
@@ -752,8 +787,8 @@ class MetricsAnalysisNode : public rclcpp::Node
         poseStatsMsg.header.stamp = this->now();
         poseStatsMsg.mean = meanMsg;
         poseStatsMsg.std_dev = stdMsg;
-        poseStatsMsg.std_dev_transl = stats.stdTranslation;
-        poseStatsMsg.std_dev_rot = stats.stdRotation;
+        poseStatsMsg.std_dev_transl = avgStdTransl;
+        poseStatsMsg.std_dev_rot = avgStdRot;
 
         pub->publish(poseStatsMsg);
     }
