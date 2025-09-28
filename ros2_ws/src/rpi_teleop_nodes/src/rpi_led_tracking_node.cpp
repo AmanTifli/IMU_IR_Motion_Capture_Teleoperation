@@ -292,6 +292,9 @@ class RpiLedTrackingNode : public rclcpp::Node
         // reprojection error
         faesslerProfilingMsg.reprojection_error = trackingResult.reprojectionErr;
 
+        // adaptive threshold value
+        faesslerProfilingMsg.adaptive_threshold_value = faesslerProfiling.adaptiveThresholdVal;
+
         faesslerProfilingPublisher_->publish(faesslerProfilingMsg);
     }
 
