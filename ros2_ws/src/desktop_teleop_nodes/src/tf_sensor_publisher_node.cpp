@@ -135,7 +135,7 @@ class TfSensorPublisherNode : public rclcpp::Node
         cameraFps_ = this->declare_parameter<double>("cam_fps", 43.0);
 
         // controller orientation fusion
-        controllerOrientationBeta_ = this->declare_parameter<double>("orientation_fusion_beta", 0.02);
+        controllerOrientationBeta_ = this->declare_parameter<double>("orientation_fusion_beta", 0.6);
 
         RCLCPP_INFO(this->get_logger(),
                     "IMU->Camera extrinsics:\n"
