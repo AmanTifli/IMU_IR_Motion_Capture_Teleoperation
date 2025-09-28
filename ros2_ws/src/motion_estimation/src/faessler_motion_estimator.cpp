@@ -25,12 +25,10 @@ static std::vector<cv::Mat> DEBUG_RVECS;
 static Indices DEBUG_PROJECTED_LED_INDEX;
 static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
-const float MINIMUM_CONTOUR_CIRCULARITY = 0.7f;
-const float MINIMUM_CONTOUR_SIZE_PX = 350.0f;
 
 } // namespace
 
-FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger)
+FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(const FaesslerConfig config, rclcpp::Logger logger)
     : config_(config), logger_(logger), clock_(std::make_shared<rclcpp::Clock>(RCL_STEADY_TIME))
 {
     initialize();
@@ -198,7 +196,7 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
             if (perimeter > 0.0)
                 circularity = 4.0 * CV_PI * area / (perimeter * perimeter);
 
-            if ((circularity >= MINIMUM_CONTOUR_CIRCULARITY) && (area > MINIMUM_CONTOUR_SIZE_PX))
+            if ((circularity >= config_.minCircularity) && (area > config_.minContourAreaPx))
             {
                 circFiltered.push_back(std::move(r));
             }
@@ -281,8 +279,6 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     profilingMetrics_.startUpdateTime = clock_->now();
 
     // Convert the frame from BGR to HSV color space
-    // cv::Mat hsvFrame;
-    // cv::cvtColor(videoFrame, hsvFrame, cv::COLOR_BGR2HSV);
     cv::Mat grayFrame;
     cv::cvtColor(videoFrame, grayFrame, cv::COLOR_BGR2GRAY); // if your camera delivers BGR
 
@@ -784,8 +780,7 @@ double FaesslerLedMotionEstimator::calculateReprojectionError(const cv::Mat &rve
 cv::Mat FaesslerLedMotionEstimator::getBoundsMask(const cv::Mat &grayFrame)
 {
     cv::Mat mask;
-    cv::threshold(grayFrame, mask, 180, 255, cv::THRESH_BINARY);
-    // cv::inRange(hsvFrame, config_.hsvLowerBound, config_.hsvUpperBound, mask);
+    cv::threshold(grayFrame, mask, config_.threshold, config_.maxval, cv::THRESH_BINARY);
 
     // Apply Gaussian blur before morphology
     // As done in the Faessler paper

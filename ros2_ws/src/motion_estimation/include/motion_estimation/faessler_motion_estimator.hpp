@@ -42,11 +42,12 @@ struct TrackingResult
     std::optional<cv::Mat> debugMaskFrame = std::nullopt;
 };
 
-struct LedMotionEstimatorConfig
+struct FaesslerConfig
 {
-    cv::Scalar hsvLowerBound{};
-    cv::Scalar hsvUpperBound{};
-    float minimumContourArea = 0.0f;
+    double threshold = 0.0;
+    double maxval = 0.0;
+    float minContourAreaPx = 0.0f;
+    float minCircularity = 0.0f;
     std::vector<cv::Point3f> ledCoords{};
     std::string calibrationParametersPath{};
 };
@@ -127,7 +128,7 @@ class FaesslerLedMotionEstimator
     std::vector<Led3dCombo> ledWorldCoordsPermutations_;
     const float MIN_VOTE_LIMIT_FACTOR = 0.5f;
     size_t minimumHistogramVoteLimit_;
-    const LedMotionEstimatorConfig config_;
+    const FaesslerConfig config_;
     size_t lastNumberDetections_ = 0;
 
     // faessler paper
@@ -164,7 +165,7 @@ class FaesslerLedMotionEstimator
     std::vector<Contour> postFilterContours_;
 
   public:
-    FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger);
+    FaesslerLedMotionEstimator(const FaesslerConfig config, rclcpp::Logger logger);
     ~FaesslerLedMotionEstimator();
     TrackingResult update(const cv::Mat &videoFrame, bool debugVisualizeEnable);
     const cv::Mat &getTranslation() const;

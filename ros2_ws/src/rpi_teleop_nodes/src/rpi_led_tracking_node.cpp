@@ -67,9 +67,11 @@ class RpiLedTrackingNode : public rclcpp::Node
         imageDebug_ = this->declare_parameter<bool>("image_debug", true);
         reprojectionErrorMaximum_ = this->declare_parameter<double>("reproj_err_max", 5.0);
 
-        LedMotionEstimatorConfig config;
-        config.hsvUpperBound = cv::Scalar(180, 48, 255);
-        config.hsvLowerBound = cv::Scalar(0, 0, 200);
+        FaesslerConfig config;
+        config.threshold = 180.0;
+        config.maxval = 255.0;
+        config.minCircularity = 0.7f;
+        config.minContourAreaPx = 350.0f;
         config.ledCoords = {
             {0.0f, 0.0f, 0.0f},      // top LED
             {-35.0f, 6.0f, -5.0f},   // middle row
