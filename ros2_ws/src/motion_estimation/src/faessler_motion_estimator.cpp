@@ -809,8 +809,6 @@ double FaesslerLedMotionEstimator::computeCachedAdaptiveThreshold(const cv::Mat 
         lastAdaptiveThresholdUpdate_ = now;
         lastAdaptiveThreshold_ = thresholdValue;
 
-        RCLCPP_INFO(logger_, "Updated threshold: %f", thresholdValue);
-
         return std::clamp(thresholdValue, minThresh, maxThresh);
     }
     else
