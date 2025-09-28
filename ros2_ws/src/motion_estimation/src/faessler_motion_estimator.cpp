@@ -25,7 +25,7 @@ static std::vector<cv::Mat> DEBUG_RVECS;
 static Indices DEBUG_PROJECTED_LED_INDEX;
 static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
-static double ADAPTIVE_THRESHOLD_PERIOD_SECS = 30.0;
+static double ADAPTIVE_THRESHOLD_PERIOD_SECS = 1.0;
 
 } // namespace
 
