@@ -797,6 +797,8 @@ cv::Mat FaesslerLedMotionEstimator::getBoundsMask(const cv::Mat &grayFrame)
     double threshold = computeAdaptiveThreshold(grayFrame);
     cv::threshold(grayFrame, mask, threshold, 255.0, cv::THRESH_BINARY);
 
+    RCLCPP_INFO_THROTTLE(logger_, *(this->clock_), 2000, "Adaptive threshold: %f", threshold);
+
     // Apply Gaussian blur before morphology
     // As done in the Faessler paper
     // Smooths contours and fewer false detections
