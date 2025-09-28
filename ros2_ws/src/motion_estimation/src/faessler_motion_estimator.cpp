@@ -25,7 +25,7 @@ static std::vector<cv::Mat> DEBUG_RVECS;
 static Indices DEBUG_PROJECTED_LED_INDEX;
 static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
-const float MINIMUM_CONTOUR_CIRCULARITY = 0.65f;
+const float MINIMUM_CONTOUR_CIRCULARITY = 0.7f;
 const float MINIMUM_CONTOUR_SIZE_PX = 350.0f;
 
 } // namespace
