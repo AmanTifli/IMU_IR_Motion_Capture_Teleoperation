@@ -1,4 +1,5 @@
 #include "std_msgs/msg/float32.hpp"
+#include "std_msgs/msg/float64.hpp"
 #include "std_msgs/msg/u_int64.hpp"
 #include "teleop_messages/msg/controller_pose.hpp"
 #include "teleop_messages/msg/faessler_profiling.hpp"
@@ -14,6 +15,7 @@
 #include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/float32.hpp>
+#include <std_msgs/msg/float64.hpp>
 #include <std_msgs/msg/u_int64.hpp>
 #include <std_srvs/srv/trigger.hpp>
 #include <string>
@@ -95,6 +97,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     size_t countPnPSuccess_;
     std::vector<size_t> contoursCountList_;
     std::vector<size_t> detectionsCountList_;
+    std::vector<double> adaptiveThresholdList_;
 
     // pose
     std::vector<PoseRPYMsg> opticalPoseHistory_;
@@ -120,6 +123,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr pnpSuccessPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr contoursCountPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr detectionsCountPub_;
+    rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr adaptiveThresholdPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprErrorAvgPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprErrorStdDevPub_;
     // Rpi LED Node
@@ -191,6 +195,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         reprErrorStdDevPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/reprojection_err_std_dev", 10);
         contoursCountPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/contours_count_avg", 10);
         detectionsCountPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/detections_count_avg", 10);
+        adaptiveThresholdPub_ = this->create_publisher<std_msgs::msg::Float64>("metrics/adaptive_threshold_avg", 10);
         // led node pub
         videoReadTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/video_read_avg", 10);
         trackingTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/video_tracking_avg", 10);
@@ -397,6 +402,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         solvePnPMsList_.clear();
         totalUpdateMsList_.clear();
         reprojectionErrorList_.clear();
+        adaptiveThresholdList_.clear();
 
         // Reset counters
         countUseRoi_ = 0;
@@ -516,6 +522,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         bool pnpSuccess = msg->pnp_success;
         size_t contourCount = msg->contours_this_update;
         size_t detectionCount = msg->detections_this_update;
+        double adaptiveThreshold = msg->adaptive_threshold_value;
 
         // push to lists if valid
         if (isRecording_)
@@ -545,6 +552,9 @@ class MetricsAnalysisNode : public rclcpp::Node
             contoursCountList_.push_back(contourCount);
             detectionsCountList_.push_back(detectionCount);
 
+            if (adaptiveThreshold > 0.0)
+                adaptiveThresholdList_.push_back(adaptiveThreshold);
+
             // count booleans
             if (useRoi)
                 ++countUseRoi_;
@@ -573,6 +583,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         publishAvgAndStd<std_msgs::msg::Float32>(reprErrorAvgPub_, reprErrorStdDevPub_, reprojectionErrorList_);
         publishAvg<std_msgs::msg::Float32>(contoursCountPub_, contoursCountList_);
         publishAvg<std_msgs::msg::Float32>(detectionsCountPub_, detectionsCountList_);
+        publishAvg<std_msgs::msg::Float64>(adaptiveThresholdPub_, adaptiveThresholdList_);
 
         publishCount(useRoiPub_, countUseRoi_);
         publishCount(useVelPub_, countUseVel_);
@@ -605,6 +616,10 @@ class MetricsAnalysisNode : public rclcpp::Node
         if constexpr (std::is_same_v<MsgT, std_msgs::msg::Float32>)
         {
             msg.data = static_cast<float>(avg);
+        }
+        else if constexpr (std::is_same_v<MsgT, std_msgs::msg::Float64>)
+        {
+            msg.data = static_cast<double>(avg);
         }
         else if constexpr (std::is_same_v<MsgT, std_msgs::msg::UInt64>)
         {
