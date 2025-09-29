@@ -117,12 +117,12 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
         for (const auto &prev : prevDetections_)
         {
             // clang-format off
-        cv::Rect roi(
-            std::max(0, (int)(prev.x - roiSize/2.0f)),
-            std::max(0, (int)(prev.y - roiSize/2.0f)),
-            roiSize,
-            roiSize
-        );
+            cv::Rect roi(
+                std::max(0, (int)(prev.x - roiSize/2.0f)),
+                std::max(0, (int)(prev.y - roiSize/2.0f)),
+                roiSize,
+                roiSize
+            );
             // clang-format on
 
             // clamp ROI so it doesnt go outside the image
