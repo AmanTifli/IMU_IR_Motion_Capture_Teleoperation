@@ -189,6 +189,7 @@ class RpiLedTrackingNode : public rclcpp::Node
                 poseMsg.orientation.w = Q_oc.w();
 
                 controllerPoseMsg.pose = poseMsg;
+                controllerPoseMsg.success = true;
 
                 posePublisher_->publish(controllerPoseMsg);
                 RCLCPP_INFO_ONCE(this->get_logger(), "Publishing controller pose msg...");

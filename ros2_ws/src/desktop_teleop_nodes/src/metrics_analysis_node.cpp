@@ -83,6 +83,8 @@ class MetricsAnalysisNode : public rclcpp::Node
     std::vector<float> publishTimeList_;
     std::vector<float> ledTotalTimeList_;
     std::vector<float> effectiveFpsList_;
+    size_t countPoseMsgSuccess_;
+    size_t countPoseMsgFail_;
 
     // Faessler profiling
     std::vector<float> maskProcessingMsList_;
@@ -139,6 +141,8 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr publishTimePub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr ledTotalTimePub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr ledPoseFpsPub_;
+    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr poseSuccessPub_;
+    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr poseFailPub_;
     // poses
     rclcpp::Publisher<PoseRPYMsg>::SharedPtr opticalPosePub_;
     rclcpp::Publisher<PoseRPYMsg>::SharedPtr tfPosePub_;
@@ -212,6 +216,8 @@ class MetricsAnalysisNode : public rclcpp::Node
         publishTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/led_publish_time_avg", 10);
         ledTotalTimePub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/led_total_time", 10);
         ledPoseFpsPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/led_pose_fps_avg", 10);
+        poseSuccessPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/pose_msg_success", 10);
+        poseFailPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/pose_msg_fail", 10);
         // poses
         opticalPosePub_ = this->create_publisher<PoseRPYMsg>("metrics/optical_pose_rpy", 10);
         tfPosePub_ = this->create_publisher<PoseRPYMsg>("metrics/tf_pose_rpy", 10);
@@ -425,6 +431,8 @@ class MetricsAnalysisNode : public rclcpp::Node
         countUseFaesslerCorr_ = 0;
         countPnPSuccess_ = 0;
         countPnPFail_ = 0;
+        countPoseMsgSuccess_ = 0;
+        countPoseMsgFail_ = 0;
 
         // Clear size_t vectors
         contoursCountList_.clear();
@@ -490,6 +498,24 @@ class MetricsAnalysisNode : public rclcpp::Node
         }
 
         publishPoseStats(opticalPoseStatsPub_, ledStdDevTranslHistory_, ledStdDevRotationHistory_, stats);
+
+        // pose success count
+        if (isRecording_)
+        {
+            bool poseSuccess = msg->success;
+            if (poseSuccess)
+            {
+                ++countPoseMsgSuccess_;
+            }
+            else
+            {
+                ++countPoseMsgFail_;
+            }
+        }
+
+        // publish
+        publishCount(pnpSuccessPub_, countPnPSuccess_);
+        publishCount(pnpFailPub_, countPnPFail_);
     }
 
     void ledPoseProfilingMsgCallback(const LedPoseProfilingMsg::SharedPtr msg)
