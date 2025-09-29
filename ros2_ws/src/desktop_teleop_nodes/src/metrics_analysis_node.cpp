@@ -514,8 +514,8 @@ class MetricsAnalysisNode : public rclcpp::Node
         }
 
         // publish
-        publishCount(pnpSuccessPub_, countPnPSuccess_);
-        publishCount(pnpFailPub_, countPnPFail_);
+        publishCount(poseSuccessPub_, countPoseMsgSuccess_);
+        publishCount(poseFailPub_, countPoseMsgFail_);
     }
 
     void ledPoseProfilingMsgCallback(const LedPoseProfilingMsg::SharedPtr msg)
