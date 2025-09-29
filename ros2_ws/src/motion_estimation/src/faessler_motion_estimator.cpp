@@ -905,14 +905,14 @@ void FaesslerLedMotionEstimator::drawDetectedContours(const std::vector<Contour>
                 if (mu.m00 != 0)
                 {
                     cv::Point2f center(mu.m10 / mu.m00, mu.m01 / mu.m00);
-                    center.y -= 20.0f; // move it a bit
+                    center.y -= 25.0f; // move it a bit
 
                     // Format circularity to 2 decimals
                     std::string text = cv::format("%.2f", circularity);
 
                     // Draw text at center
                     auto circColor = cv::Scalar(0, 0, 255);
-                    cv::putText(videoFrame, text, center, cv::FONT_HERSHEY_SIMPLEX, 0.5, circColor, 1, cv::LINE_AA);
+                    cv::putText(videoFrame, text, center, cv::FONT_HERSHEY_SIMPLEX, 1.0, circColor, 1, cv::LINE_AA);
                 }
             }
 
