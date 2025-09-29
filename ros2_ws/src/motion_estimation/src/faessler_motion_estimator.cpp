@@ -218,7 +218,7 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
                 mean += r.centroid;
             mean *= 1.0f / circFiltered.size();
 
-            const float maxDist = 200.0f; // tune
+            const float maxDist = 300.0f; // tune
             ContourResults distFiltered;
             distFiltered.reserve(circFiltered.size());
 
