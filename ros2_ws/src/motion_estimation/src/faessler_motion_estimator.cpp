@@ -905,6 +905,7 @@ void FaesslerLedMotionEstimator::drawDetectedContours(const std::vector<Contour>
                 if (mu.m00 != 0)
                 {
                     cv::Point2f center(mu.m10 / mu.m00, mu.m01 / mu.m00);
+                    center.y += 5.0f; // move it a bit
 
                     // Format circularity to 2 decimals
                     std::string text = cv::format("%.2f", circularity);
