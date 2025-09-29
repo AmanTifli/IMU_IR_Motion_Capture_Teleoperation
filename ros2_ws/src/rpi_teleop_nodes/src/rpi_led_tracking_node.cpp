@@ -26,7 +26,7 @@ namespace
 static const std::string NODE_NAME = "rpi_led_node";
 // static const std::string VIDEO_PIPELINE =
 //     "libcamerasrc ! video/x-raw,format=BGR,width=640,height=480,framerate=5892/100 ! appsink";
-static const std::string VIDEO_PIPELINE = "libcamerasrc exposure-time-mode=1 exposure-time=5000 "
+static const std::string VIDEO_PIPELINE = "libcamerasrc exposure-time-mode=1 exposure-time=4500 "
                                           "analogue-gain-mode=1 analogue-gain=2.0 "
                                           "! video/x-raw,format=BGR,width=1280,height=960,framerate=43/1 ! appsink";
 
@@ -71,7 +71,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         FaesslerConfig config;
         config.adaptiveTopFraction = 0.001;
         config.adaptiveThresholdFactor = 0.9;
-        config.minCircularity = 0.7f;
+        config.minCircularity = 0.65f;
         config.minContourAreaPx = 100.0f;
         config.ledCoords = {
             {0.0f, 0.0f, 0.0f},      // top LED
