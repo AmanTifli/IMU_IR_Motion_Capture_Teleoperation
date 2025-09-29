@@ -470,6 +470,9 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
 
     if (debugVisualizeEnable)
     {
+        drawDetectedContours(preFilterContours_, videoFrame, cv::Scalar(255, 0, 0));  // blue
+        drawDetectedContours(postFilterContours_, videoFrame, cv::Scalar(0, 0, 255)); // red
+        drawDetectedContours(contours, videoFrame, cv::Scalar(0, 255, 0));            // green
         result.debugVideoFrame = videoFrame.clone();
         result.debugMaskFrame = mask.clone();
     }
