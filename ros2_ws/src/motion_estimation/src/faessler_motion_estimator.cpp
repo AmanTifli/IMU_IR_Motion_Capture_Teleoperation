@@ -782,7 +782,7 @@ double FaesslerLedMotionEstimator::calculateReprojectionError(const cv::Mat &rve
 }
 
 double FaesslerLedMotionEstimator::computeCachedAdaptiveThreshold(const cv::Mat &grayFrame, double minThresh = 100.0,
-                                                                  double maxThresh = 220.0)
+                                                                  double maxThresh = 240.0)
 {
     auto now = clock_->now();
     auto duration = (now - lastAdaptiveThresholdUpdate_).seconds();
