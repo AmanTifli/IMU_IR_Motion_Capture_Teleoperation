@@ -27,7 +27,7 @@ static const std::string NODE_NAME = "rpi_led_node";
 // static const std::string VIDEO_PIPELINE =
 //     "libcamerasrc ! video/x-raw,format=BGR,width=640,height=480,framerate=5892/100 ! appsink";
 static const std::string VIDEO_PIPELINE = "libcamerasrc exposure-time-mode=1 exposure-time=5000 "
-                                          "analogue-gain-mode=1 analogue-gain=1.0 "
+                                          "analogue-gain-mode=1 analogue-gain=2.0 "
                                           "! video/x-raw,format=BGR,width=1280,height=960,framerate=43/1 ! appsink";
 
 const std::string PUBLISH_FRAME_ID = "camera_optical_frame";
