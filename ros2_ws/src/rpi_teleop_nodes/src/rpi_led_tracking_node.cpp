@@ -70,7 +70,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         FaesslerConfig config;
         config.adaptiveTopFraction = 0.001;
         config.adaptiveThresholdFactor = 0.9;
-        config.minCircularity = 0.7f;
+        config.minCircularity = 0.8f;
         config.minContourAreaPx = 350.0f;
         config.ledCoords = {
             {0.0f, 0.0f, 0.0f},      // top LED
