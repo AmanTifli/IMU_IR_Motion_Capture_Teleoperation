@@ -96,6 +96,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     size_t countUseVel_;
     size_t countUseFaesslerCorr_;
     size_t countPnPSuccess_;
+    size_t countPnPFail_;
     std::vector<size_t> contoursCountList_;
     std::vector<size_t> detectionsCountList_;
     std::vector<double> adaptiveThresholdList_;
@@ -126,6 +127,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr useVelPub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr useFaesslerCorrPub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr pnpSuccessPub_;
+    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr pnpFailPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr contoursCountPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr detectionsCountPub_;
     rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr adaptiveThresholdPub_;
@@ -198,6 +200,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         useVelPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_vel_count", 10);
         useFaesslerCorrPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/use_faessler_corr_count", 10);
         pnpSuccessPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/pnp_success_count", 10);
+        pnpFailPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/pnp_fail_count", 10);
         reprErrorAvgPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/reprojection_err_avg", 10);
         reprErrorStdDevPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/reprojection_err_std_dev", 10);
         contoursCountPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/contours_count_avg", 10);
@@ -421,6 +424,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         countUseVel_ = 0;
         countUseFaesslerCorr_ = 0;
         countPnPSuccess_ = 0;
+        countPnPFail_ = 0;
 
         // Clear size_t vectors
         contoursCountList_.clear();
@@ -590,6 +594,8 @@ class MetricsAnalysisNode : public rclcpp::Node
 
             if (pnpSuccess)
                 ++countPnPSuccess_;
+            else
+                ++countPnPFail_;
         }
 
         publishFaesslerProfiling();
@@ -612,6 +618,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         publishCount(useVelPub_, countUseVel_);
         publishCount(useFaesslerCorrPub_, countUseFaesslerCorr_);
         publishCount(pnpSuccessPub_, countPnPSuccess_);
+        publishCount(pnpFailPub_, countPnPFail_);
 
         // publish ratios
         std_msgs::msg::Float32 msg;
