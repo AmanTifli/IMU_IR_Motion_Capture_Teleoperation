@@ -184,6 +184,9 @@ class FaesslerLedMotionEstimator
     cv::Mat getBoundsMask(const cv::Mat &hsvFrame);
     double computeCachedAdaptiveThreshold(const cv::Mat &grayFrame, double minThresh, double maxThresh);
 
+    ContourResults computeContourResults(const Contours &contours);
+    void filterContourResults(ContourResults &results);
+    Contours extractRoiContours(const cv::Mat &mask, const std::vector<cv::Point2f> &prev, int roiSize);
     ContourResults getContours(const cv::Mat &videoFrame, const cv::Mat &mask, int roiSize);
 
     std::vector<Point2f> calculateContourCentroids(std::vector<Contour> contours);
