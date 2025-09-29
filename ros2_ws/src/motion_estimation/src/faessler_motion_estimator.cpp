@@ -908,7 +908,7 @@ void FaesslerLedMotionEstimator::drawDetectedContours(const std::vector<Contour>
                     center.y -= 25.0f; // move it a bit
 
                     // Format circularity to 2 decimals
-                    std::string text = cv::format("%.2f", circularity);
+                    std::string text = "Circ: " + cv::format("%.2f", circularity);
 
                     // Draw text at center
                     auto circColor = cv::Scalar(0, 0, 255);
