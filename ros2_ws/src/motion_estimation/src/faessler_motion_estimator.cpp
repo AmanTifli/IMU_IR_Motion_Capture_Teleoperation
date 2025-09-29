@@ -472,7 +472,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     {
         drawDetectedContours(preFilterContours_, videoFrame, cv::Scalar(255, 0, 0));  // blue
         drawDetectedContours(postFilterContours_, videoFrame, cv::Scalar(0, 0, 255)); // red
-        drawDetectedContours(contours, videoFrame, cv::Scalar(0, 255, 0));            // green
+        drawDetectedContours(contours, videoFrame, cv::Scalar(0, 255, 0), true);      // green
         result.debugVideoFrame = videoFrame.clone();
         result.debugMaskFrame = mask.clone();
     }
@@ -864,14 +864,57 @@ std::vector<Point2f> FaesslerLedMotionEstimator::calculateContourCentroids(std::
     return currentPoints;
 }
 
+// for (auto &r : results)
+//         {
+//             double area = cv::contourArea(r.contour);
+//             double perimeter = cv::arcLength(r.contour, true);
+//             double circularity = 0.0;
+//             if (perimeter > 0.0)
+//                 circularity = 4.0 * CV_PI * area / (perimeter * perimeter);
+//
+//             if ((circularity >= config_.minCircularity) && (area > config_.minContourAreaPx))
+//             {
+//                 circFiltered.push_back(std::move(r));
+//             }
+//             else
+//             {
+//                 RCLCPP_DEBUG(logger_, "Rejected (circularity=%.3f)", circularity);
+//             }
+//         }
+//
+
 void FaesslerLedMotionEstimator::drawDetectedContours(const std::vector<Contour> &contours, cv::Mat videoFrame,
-                                                      const cv::Scalar &color) const
+                                                      const cv::Scalar &color, bool drawStats) const
 {
     for (size_t i = 0; i < contours.size(); i++)
     {
         double area = cv::contourArea(contours[i]);
         if (area > minimumContourArea_)
         {
+            if (drawStats)
+            {
+                double circularity = 0;
+                double perimeter = cv::arcLength(contours[i], true);
+                if (perimeter > 0.0)
+                {
+                    circularity = 4.0 * CV_PI * area / (perimeter * perimeter);
+                }
+
+                // Compute centroid using moments
+                cv::Moments mu = cv::moments(contours[i]);
+                if (mu.m00 != 0)
+                {
+                    cv::Point2f center(mu.m10 / mu.m00, mu.m01 / mu.m00);
+
+                    // Format circularity to 2 decimals
+                    std::string text = cv::format("%.2f", circularity);
+
+                    // Draw text at center
+                    auto circColor = cv::Scalar(0, 0, 255);
+                    cv::putText(videoFrame, text, center, cv::FONT_HERSHEY_SIMPLEX, 0.5, circColor, 1, cv::LINE_AA);
+                }
+            }
+
             // Draw the contour itself
             cv::drawContours(videoFrame, contours, static_cast<int>(i), color, 2);
         }
