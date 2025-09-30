@@ -995,7 +995,7 @@ void FaesslerLedMotionEstimator::drawDetectedContours(const std::vector<Contour>
 
                     // Draw text at center
                     auto circColor = cv::Scalar(0, 0, 255);
-                    cv::putText(videoFrame, text, center, cv::FONT_HERSHEY_SIMPLEX, 0.8, circColor, 1, cv::LINE_AA);
+                    cv::putText(videoFrame, text, center, cv::FONT_HERSHEY_SIMPLEX, 0.6, circColor, 1, cv::LINE_AA);
                 }
             }
 
