@@ -165,8 +165,10 @@ class FaesslerLedMotionEstimator
     const rclcpp::Clock::SharedPtr clock_;
     ProfilingMetrics profilingMetrics_;
 
+    // contour debugging
     std::vector<Contour> preFilterContours_;
     std::vector<Contour> postFilterContours_;
+    cv::Point2f contourMean_;
 
   public:
     FaesslerLedMotionEstimator(const FaesslerConfig config, rclcpp::Logger logger);

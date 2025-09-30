@@ -161,6 +161,9 @@ void FaesslerLedMotionEstimator::filterContourResults(ContourResults &results)
         }
         mean *= 1.0f / circFiltered.size();
 
+        // DEBUG
+        contourMean_ = mean;
+
         const float maxDist = 300.0f; // TODO: make configurable
         ContourResults distFiltered;
         distFiltered.reserve(circFiltered.size());
@@ -531,6 +534,14 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
                 std::string textCoords = ossCoord.str();
                 cv::putText(videoFrame, textCoords, pos, cv::FONT_HERSHEY_SIMPLEX, 0.4, color, 1);
             }
+
+            // draw contour ce // Circle parameters
+            int radius = 5;
+            cv::Scalar color(0, 0, 255); // Red in BGR
+            int thickness = -1;          // -1 fills the circle
+
+            // center of mass of contours
+            cv::circle(videoFrame, contourMean_, radius, color, thickness);
         }
     }
     else
