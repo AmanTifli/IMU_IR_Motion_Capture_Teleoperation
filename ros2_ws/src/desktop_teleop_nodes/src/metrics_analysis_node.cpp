@@ -667,7 +667,7 @@ class MetricsAnalysisNode : public rclcpp::Node
                 ticksToMaxDetList_.push_back(recoverToMaxDetCount_);
             }
 
-            lastDetectionsCount_ = detectionCount;
+            lastDetectionsCount_ = detectionCount; // TODO add publishing for this
         }
 
         publishFaesslerProfiling();
