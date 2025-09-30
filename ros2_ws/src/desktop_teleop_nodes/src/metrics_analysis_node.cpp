@@ -29,6 +29,8 @@ namespace
 {
 static const std::string NODE_NAME = "metrics_analysis_node";
 const size_t POSE_HISTORY_WINDOW = 200;
+const size_t MIN_LED_DETECTIONS = 4;
+const size_t MAX_LED_DETECTIONS = 5;
 } // namespace
 
 namespace teleop_tracking
@@ -103,6 +105,13 @@ class MetricsAnalysisNode : public rclcpp::Node
     std::vector<size_t> detectionsCountList_;
     std::vector<double> adaptiveThresholdList_;
 
+    // contour recovery (Faessler profiling)
+    size_t recoverToMinDetCount_;           //< ticks until we get min detections again
+    size_t recoverToMaxDetCount_;           //< ticks until we get max dtections again
+    std::vector<size_t> ticksToMinDetList_; //< avg ticks until we get min detections again
+    std::vector<size_t> ticksToMaxDetList_; //< avg ticks until we get max detections again
+    size_t lastDetectionsCount_ = 0;        //< keep track of state
+
     // pose
     std::vector<PoseRPYMsg> opticalPoseHistory_;
     std::vector<PoseRPYMsg> tfPoseHistory_;
@@ -130,6 +139,8 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr useFaesslerCorrPub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr pnpSuccessPub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr pnpFailPub_;
+    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr recoverToMinDetPub_;
+    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr recoverToMaxDetPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr contoursCountPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr detectionsCountPub_;
     rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr adaptiveThresholdPub_;
@@ -622,6 +633,41 @@ class MetricsAnalysisNode : public rclcpp::Node
                 ++countPnPSuccess_;
             else
                 ++countPnPFail_;
+
+            // ------ detection recovery ------
+            // check reset
+            if ((lastDetectionsCount_ == MAX_LED_DETECTIONS) && (detectionCount < MAX_LED_DETECTIONS))
+            {
+                recoverToMaxDetCount_ = 0; // start over
+            }
+
+            if ((lastDetectionsCount_ >= MIN_LED_DETECTIONS) && (detectionCount < MIN_LED_DETECTIONS))
+            {
+                recoverToMinDetCount_ = 0; // start over
+            }
+
+            if (detectionCount < MIN_LED_DETECTIONS)
+            {
+                ++recoverToMinDetCount_;
+            }
+            else if ((lastDetectionsCount_ < MIN_LED_DETECTIONS) && (detectionCount >= MIN_LED_DETECTIONS))
+            {
+                // recovery happened → log it
+                ticksToMinDetList_.push_back(recoverToMinDetCount_);
+                recoverToMinDetCount_ = 0; // reset
+            }
+
+            if (detectionCount < MAX_LED_DETECTIONS)
+            {
+                ++recoverToMaxDetCount_;
+            }
+            else if ((lastDetectionsCount_ < MAX_LED_DETECTIONS) && (detectionCount == MAX_LED_DETECTIONS))
+            {
+                // recovery happened → log it
+                ticksToMaxDetList_.push_back(recoverToMaxDetCount_);
+            }
+
+            lastDetectionsCount_ = detectionCount;
         }
 
         publishFaesslerProfiling();
