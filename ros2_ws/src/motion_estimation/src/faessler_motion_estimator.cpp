@@ -546,6 +546,8 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     }
     else
     {
+        result.reprojectionErr = std::numeric_limits<float>::infinity();
+        lastReprojectionError_ = std::numeric_limits<float>::infinity();
         RCLCPP_WARN(logger_, "Not enough contours! Detected: %zu", contourResults.size());
     }
 
