@@ -155,23 +155,13 @@ void FaesslerLedMotionEstimator::filterContourResults(ContourResults &results)
         !prevDetections_.empty())
     {
         // --- Step 2: filter by distance from mean of last good combination---
-        cv::Point2f mean(0, 0);
-        for (auto &d : prevDetections_)
-        {
-            mean += d;
-        }
-        mean *= 1.0f / circFiltered.size();
-
-        // DEBUG
-        contourMean_ = mean;
-
         const float maxDist = 300.0f; // TODO: make configurable
         ContourResults distFiltered;
         distFiltered.reserve(circFiltered.size());
 
         for (auto &r : circFiltered)
         {
-            float distance = cv::norm(r.centroid - mean);
+            float distance = cv::norm(r.centroid - contourMean_);
             if (distance < maxDist)
             {
                 distFiltered.push_back(std::move(r));
@@ -414,6 +404,15 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
             prevPrevTime_ = prevTime_;
             prevDetections_ = detections;
             prevTime_ = clock_->now();
+
+            // --- Step 2: filter by distance from mean of last good combination---
+            contourMean_.x = 0;
+            contourMean_.y = 0;
+            for (auto &d : detections)
+            {
+                contourMean_ += d;
+            }
+            contourMean_ *= 1.0f / detections.size();
         }
 
         // save the video frame for Lucas-Kanade
