@@ -153,7 +153,6 @@ void FaesslerLedMotionEstimator::filterContourResults(ContourResults &results)
 
     if ((circFiltered.size() >= 2) && (lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR))
     {
-        RCLCPP_INFO(logger_, "Doing distance filter. Last repr err: %f", lastReprojectionError_);
         // --- Step 2: filter by distance from mean of last good combination---
         const float maxDist = 300.0f; // TODO: make configurable
         ContourResults distFiltered;
