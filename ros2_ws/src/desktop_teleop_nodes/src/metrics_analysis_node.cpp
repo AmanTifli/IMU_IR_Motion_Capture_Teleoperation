@@ -479,12 +479,12 @@ class MetricsAnalysisNode : public rclcpp::Node
         tfStdDevRotationHistory_.clear();
 
         // pose recovery
-        recoverToMinDetCount_ = 0;
-        recoverToMaxDetCount_ = 0;
-        inOcclusionMin_ = false;
-        inOcclusionMax_ = false;
-        waitingForRecoveryMin_ = false;
-        waitingForRecoveryMax_ = false;
+        // recoverToMinDetCount_ = 0;
+        // recoverToMaxDetCount_ = 0;
+        // inOcclusionMin_ = false;
+        // inOcclusionMax_ = false;
+        // waitingForRecoveryMin_ = false;
+        // waitingForRecoveryMax_ = false;
 
         // start recording again
         isRecording_ = true;
