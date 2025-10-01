@@ -168,7 +168,7 @@ class FaesslerLedMotionEstimator
     // contour debugging
     std::vector<Contour> preFilterContours_;
     std::vector<Contour> postFilterContours_;
-    cv::Point2f contourMean_;
+    std::optional<cv::Point2f> contourMean_ = std::nullopt;
 
   public:
     FaesslerLedMotionEstimator(const FaesslerConfig config, rclcpp::Logger logger);
