@@ -1,3 +1,6 @@
+# standard header
+std_msgs/Header header
+
 # Faessler-specific profiling metrics
 float32 mask_processing_ms
 float32 contours_ms
