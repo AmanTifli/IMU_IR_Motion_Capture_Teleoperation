@@ -139,13 +139,19 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr useFaesslerCorrPub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr pnpSuccessPub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr pnpFailPub_;
+
+    // contour recovery
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr recoverToMinDetPub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr recoverToMaxDetPub_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr recoverToMinDetPubAvg_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr recoverToMaxDetPubAvg_;
+
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr contoursCountPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr detectionsCountPub_;
     rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr adaptiveThresholdPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprErrorAvgPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprErrorStdDevPub_;
+
     // Rpi LED Node
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr videoReadTimePub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr trackingTimePub_;
@@ -234,6 +240,11 @@ class MetricsAnalysisNode : public rclcpp::Node
         tfPosePub_ = this->create_publisher<PoseRPYMsg>("metrics/tf_pose_rpy", 10);
         opticalPoseStatsPub_ = this->create_publisher<PoseStatsMsg>("metrics/optical_pose_stats", 10);
         tfPoseStatsPub_ = this->create_publisher<PoseStatsMsg>("metrics/tf_pose_stats", 10);
+        // contour recovery
+        recoverToMinDetPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/recover_to_min", 10);
+        recoverToMaxDetPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/recover_to_max", 10);
+        recoverToMinDetPubAvg_ = this->create_publisher<std_msgs::msg::Float32>("metrics/recover_to_min_avg", 10);
+        recoverToMaxDetPubAvg_ = this->create_publisher<std_msgs::msg::Float32>("metrics/recover_to_max_avg", 10);
 
         RCLCPP_INFO(this->get_logger(), "Metrics node initialized");
     }
@@ -698,6 +709,12 @@ class MetricsAnalysisNode : public rclcpp::Node
                                   (static_cast<float>(countUseVel_) + static_cast<float>(countUseFaesslerCorr_));
         msg.data = vel_vs_bruteforce;
         correspondenceRatioPub_->publish(msg);
+
+        // Contoure recovery
+        publishCount(recoverToMinDetPub_, recoverToMinDetCount_);
+        publishCount(recoverToMaxDetPub_, recoverToMaxDetCount_);
+        publishAvg<std_msgs::msg::Float32>(recoverToMinDetPubAvg_, ticksToMinDetList_);
+        publishAvg<std_msgs::msg::Float32>(recoverToMaxDetPubAvg_, ticksToMaxDetList_);
 
         RCLCPP_INFO_ONCE(this->get_logger(), "Publishing Faessler metrics...");
     }
