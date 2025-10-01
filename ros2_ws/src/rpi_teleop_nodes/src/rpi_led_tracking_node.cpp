@@ -237,16 +237,16 @@ class RpiLedTrackingNode : public rclcpp::Node
 
         // === FPS counter ===
         frameCount_++;
-        auto now = this->now();
+        auto fpsNow = this->now();
         if (lastFpsTime_.nanoseconds() == 0)
         {
-            lastFpsTime_ = now; // initialize first time
+            lastFpsTime_ = fpsNow; // initialize first time
         }
-        if ((now - lastFpsTime_).seconds() >= 1.0)
+        if ((fpsNow - lastFpsTime_).seconds() >= 1.0)
         {
-            double fps = frameCount_ / (now - lastFpsTime_).seconds();
+            double fps = frameCount_ / (fpsNow - lastFpsTime_).seconds();
             frameCount_ = 0;
-            lastFpsTime_ = now;
+            lastFpsTime_ = fpsNow;
 
             ledProfilingMsg.effective_fps = fps;
             lastEffectiveFps_ = fps;
@@ -260,6 +260,7 @@ class RpiLedTrackingNode : public rclcpp::Node
 
         // === Faessler profiling output ===
         FaesslerProfilingMsg faesslerProfilingMsg;
+        faesslerProfilingMsg.header.stamp = this->now();
 
         // Durations in ms
         // // Durations in ms
