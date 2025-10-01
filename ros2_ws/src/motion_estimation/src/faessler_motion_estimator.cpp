@@ -154,7 +154,7 @@ void FaesslerLedMotionEstimator::filterContourResults(ContourResults &results)
     if ((circFiltered.size() >= 2) && contourMean_)
     {
         // --- Step 2: filter by distance from mean of last good combination---
-        const float maxDist = 200.0f; // TODO: make configurable
+        const float maxDist = 150.0f; // TODO: make configurable
         ContourResults distFiltered;
         distFiltered.reserve(circFiltered.size());
 
@@ -544,7 +544,10 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
             int thickness = -1;          // -1 fills the circle
 
             // center of mass of contours
-            cv::circle(videoFrame, (*contourMean_), radius, color, thickness);
+            if (contourMean_)
+            {
+                cv::circle(videoFrame, (*contourMean_), radius, color, thickness);
+            }
         }
     }
     else
