@@ -109,8 +109,6 @@ class MetricsAnalysisNode : public rclcpp::Node
     // contour recovery (Faessler profiling)
     size_t recoverToMinDetCount_; //< ticks until we get min detections again
     size_t recoverToMaxDetCount_; //< ticks until we get max dtections again
-    rclcpp::Time timeLostMin_;
-    rclcpp::Time timeLostMax_;
     // --- state for min detection recovery (4 LEDs) ---
     bool inOcclusionMin_ = false;
     bool waitingForRecoveryMin_ = false;
@@ -149,10 +147,6 @@ class MetricsAnalysisNode : public rclcpp::Node
     // contour recovery
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr recoverToMinDetPub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr recoverToMaxDetPub_;
-    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr recoverToMinDetPubAvg_;
-    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr recoverToMaxDetPubAvg_;
-    rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr recoverToMinTimePub_;
-    rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr recoverToMaxTimePub_;
 
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr contoursCountPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr detectionsCountPub_;
@@ -251,10 +245,6 @@ class MetricsAnalysisNode : public rclcpp::Node
         // contour recovery
         recoverToMinDetPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/recover_to_min", 10);
         recoverToMaxDetPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/recover_to_max", 10);
-        recoverToMinDetPubAvg_ = this->create_publisher<std_msgs::msg::Float32>("metrics/recover_to_min_avg", 10);
-        recoverToMaxDetPubAvg_ = this->create_publisher<std_msgs::msg::Float32>("metrics/recover_to_max_avg", 10);
-        recoverToMinTimePub_ = this->create_publisher<std_msgs::msg::Float64>("metrics/recover_to_min_duration", 10);
-        recoverToMaxTimePub_ = this->create_publisher<std_msgs::msg::Float64>("metrics/recover_to_max_duration", 10);
 
         RCLCPP_INFO(this->get_logger(), "Metrics node initialized");
     }
@@ -602,7 +592,6 @@ class MetricsAnalysisNode : public rclcpp::Node
     void faesslerProfilingMsgCallback(const FaesslerProfilingMsg::SharedPtr msg)
     {
         // get data from msg
-        rclcpp::Time timestamp = msg->header.stamp;
         float maskProcessingMs = msg->mask_processing_ms;
         float contoursMs = msg->contours_ms;
         float correspondecesLkMs = msg->correspondences_vel_ms;
@@ -665,12 +654,12 @@ class MetricsAnalysisNode : public rclcpp::Node
                 ++countPnPFail_;
         }
         // ------ detection recovery ------
-        measureContourRecovery(detectionCount, pnpSuccess, timestamp);
+        measureContourRecovery(detectionCount, pnpSuccess);
 
         publishFaesslerProfiling();
     }
 
-    void measureContourRecovery(const size_t &detectionCount, const bool &pnpSuccess, const rclcpp::Time &timestamp)
+    void measureContourRecovery(const size_t &detectionCount, const bool &pnpSuccess)
     {
         // === General reappearance trigger ===
         if (detectionCount == 0)
@@ -684,9 +673,7 @@ class MetricsAnalysisNode : public rclcpp::Node
                 waitingForRecoveryMax_ = false;
 
                 recoverToMinDetCount_ = 0;
-                recoverToMaxDetPub_ = 0;
-
-                RCLCPP_INFO(this->get_logger(), "In full occlusion");
+                recoverToMaxDetCount_ = 0;
             }
         }
         else if (detectionCount > 0)
@@ -695,15 +682,11 @@ class MetricsAnalysisNode : public rclcpp::Node
             if (inOcclusionMin_ && !waitingForRecoveryMin_)
             {
                 waitingForRecoveryMin_ = true;
-                timeLostMin_ = timestamp;
-                RCLCPP_INFO(this->get_logger(), "Waiting for recovery min");
             }
 
             if (inOcclusionMax_ && !waitingForRecoveryMax_)
             {
                 waitingForRecoveryMax_ = true;
-                timeLostMax_ = timestamp;
-                RCLCPP_INFO(this->get_logger(), "Waiting for recovery max");
             }
         }
 
@@ -713,11 +696,6 @@ class MetricsAnalysisNode : public rclcpp::Node
             ++recoverToMinDetCount_;
             if (detectionCount >= MIN_LED_DETECTIONS && pnpSuccess)
             {
-                double durationMs = (timestamp - timeLostMin_).seconds() * 1000.0;
-
-                std_msgs::msg::Float64 msg;
-                msg.data = durationMs;
-                recoverToMinTimePub_->publish(msg);
                 inOcclusionMin_ = false;
                 waitingForRecoveryMin_ = false;
             }
@@ -730,11 +708,6 @@ class MetricsAnalysisNode : public rclcpp::Node
             ++recoverToMaxDetCount_;
             if (detectionCount == MAX_LED_DETECTIONS && pnpSuccess)
             {
-                double durationMs = (timestamp - timeLostMax_).seconds() * 1000.0;
-
-                std_msgs::msg::Float64 msg;
-                msg.data = durationMs;
-                recoverToMaxTimePub_->publish(msg);
                 inOcclusionMax_ = false;
                 waitingForRecoveryMax_ = false;
             }
