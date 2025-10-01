@@ -663,10 +663,9 @@ class MetricsAnalysisNode : public rclcpp::Node
                 ++countPnPSuccess_;
             else
                 ++countPnPFail_;
-
-            // ------ detection recovery ------
-            measureContourRecovery(detectionCount, pnpSuccess, timestamp);
         }
+        // ------ detection recovery ------
+        measureContourRecovery(detectionCount, pnpSuccess, timestamp);
 
         publishFaesslerProfiling();
     }
