@@ -115,10 +115,6 @@ class MetricsAnalysisNode : public rclcpp::Node
     // --- state for max detection recovery (5 LEDs) ---
     bool inOcclusionMax_ = false;
     bool waitingForRecoveryMax_ = false;
-    size_t ticksFromMinToPnP_ = 0;
-    size_t ticksFromMaxToPnP_ = 0;
-    bool countingMinToPnP_ = false;
-    bool countingMaxToPnP_ = false;
 
     // pose
     std::vector<PoseRPYMsg> opticalPoseHistory_;
@@ -147,17 +143,16 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr useFaesslerCorrPub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr pnpSuccessPub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr pnpFailPub_;
+
+    // contour recovery
+    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr recoverToMinDetPub_;
+    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr recoverToMaxDetPub_;
+
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr contoursCountPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr detectionsCountPub_;
     rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr adaptiveThresholdPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprErrorAvgPub_;
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr reprErrorStdDevPub_;
-
-    // contour recovery
-    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr recoverToMinDetPub_;
-    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr recoverToMaxDetPub_;
-    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr maxDetToPnpPub_;
-    rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr minDetToPnpPub_;
 
     // Rpi LED Node
     rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr videoReadTimePub_;
@@ -250,8 +245,6 @@ class MetricsAnalysisNode : public rclcpp::Node
         // contour recovery
         recoverToMinDetPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/recover_to_min", 10);
         recoverToMaxDetPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/recover_to_max", 10);
-        maxDetToPnpPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/max_det_to_pnp", 10);
-        minDetToPnpPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/min_det_to_pnp", 10);
 
         RCLCPP_INFO(this->get_logger(), "Metrics node initialized");
     }
@@ -671,7 +664,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         // === General reappearance trigger ===
         if (detectionCount == 0)
         {
-            // Full occlusion reset
+            // Full occlusion
             if (!inOcclusionMin_ || !inOcclusionMax_)
             {
                 inOcclusionMin_ = true;
@@ -681,11 +674,6 @@ class MetricsAnalysisNode : public rclcpp::Node
 
                 recoverToMinDetCount_ = 0;
                 recoverToMaxDetCount_ = 0;
-
-                ticksFromMinToPnP_ = 0;
-                ticksFromMaxToPnP_ = 0;
-                countingMinToPnP_ = false;
-                countingMaxToPnP_ = false;
             }
         }
         else if (detectionCount > 0)
@@ -706,56 +694,24 @@ class MetricsAnalysisNode : public rclcpp::Node
         if (waitingForRecoveryMin_)
         {
             ++recoverToMinDetCount_;
-
-            if (!countingMinToPnP_ && detectionCount >= MIN_LED_DETECTIONS)
-            {
-                // start measuring ticks until PnP success
-                countingMinToPnP_ = true;
-                ticksFromMinToPnP_ = 0;
-            }
-
-            if (countingMinToPnP_)
-            {
-                ++ticksFromMinToPnP_;
-            }
-
             if (detectionCount >= MIN_LED_DETECTIONS && pnpSuccess)
             {
-                RCLCPP_INFO(this->get_logger(), "Recovered MIN: %zu ticks total, %zu ticks from MIN→PnP",
-                            recoverToMinDetCount_, ticksFromMinToPnP_);
-
                 inOcclusionMin_ = false;
                 waitingForRecoveryMin_ = false;
-                countingMinToPnP_ = false;
             }
+            RCLCPP_INFO(this->get_logger(), "Counting up MinDet");
         }
 
         // === MAX LED RECOVERY (==5 LEDs) ===
         if (waitingForRecoveryMax_)
         {
             ++recoverToMaxDetCount_;
-
-            if (!countingMaxToPnP_ && detectionCount == MAX_LED_DETECTIONS)
-            {
-                // start measuring ticks until PnP success
-                countingMaxToPnP_ = true;
-                ticksFromMaxToPnP_ = 0;
-            }
-
-            if (countingMaxToPnP_)
-            {
-                ++ticksFromMaxToPnP_;
-            }
-
             if (detectionCount == MAX_LED_DETECTIONS && pnpSuccess)
             {
-                RCLCPP_INFO(this->get_logger(), "Recovered MAX: %zu ticks total, %zu ticks from MAX→PnP",
-                            recoverToMaxDetCount_, ticksFromMaxToPnP_);
-
                 inOcclusionMax_ = false;
                 waitingForRecoveryMax_ = false;
-                countingMaxToPnP_ = false;
             }
+            RCLCPP_INFO(this->get_logger(), "Counting up MaxDet");
         }
     }
 
@@ -788,8 +744,6 @@ class MetricsAnalysisNode : public rclcpp::Node
         // Contoure recovery
         publishCount(recoverToMinDetPub_, recoverToMinDetCount_);
         publishCount(recoverToMaxDetPub_, recoverToMaxDetCount_);
-        publishCount(maxDetToPnpPub_, ticksFromMaxToPnP_);
-        publishCount(minDetToPnpPub_, ticksFromMinToPnP_);
 
         RCLCPP_INFO_ONCE(this->get_logger(), "Publishing Faessler metrics...");
     }
