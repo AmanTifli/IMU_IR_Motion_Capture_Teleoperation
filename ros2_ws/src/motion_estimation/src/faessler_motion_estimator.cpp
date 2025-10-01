@@ -534,17 +534,6 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
                 std::string textCoords = ossCoord.str();
                 cv::putText(videoFrame, textCoords, pos, cv::FONT_HERSHEY_SIMPLEX, 0.4, color, 1);
             }
-
-            // draw contour ce // Circle parameters
-            int radius = 5;
-            cv::Scalar color(0, 0, 255); // Red in BGR
-            int thickness = -1;          // -1 fills the circle
-
-            // center of mass of contours
-            if (contourMean_)
-            {
-                cv::circle(videoFrame, (*contourMean_), radius, color, thickness);
-            }
         }
     }
     else
@@ -562,6 +551,15 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         drawDetectedContours(contours, videoFrame, cv::Scalar(0, 255, 0), true);      // green
         result.debugVideoFrame = videoFrame.clone();
         result.debugMaskFrame = mask.clone();
+
+        // --- draw contour center of mass ---
+        int radius = 5;
+        cv::Scalar color(0, 255, 255); // Yellow in BGR
+        int thickness = -1;            // -1 fills the circle
+        if (contourMean_)
+        {
+            cv::circle(videoFrame, (*contourMean_), radius, color, thickness);
+        }
     }
 
     profilingMetrics_.endUpdateTime = clock_->now();
