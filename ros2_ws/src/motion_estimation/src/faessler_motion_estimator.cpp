@@ -548,8 +548,6 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         drawDetectedContours(preFilterContours_, videoFrame, cv::Scalar(255, 0, 0));  // blue
         drawDetectedContours(postFilterContours_, videoFrame, cv::Scalar(0, 0, 255)); // red
         drawDetectedContours(contours, videoFrame, cv::Scalar(0, 255, 0), true);      // green
-        result.debugVideoFrame = videoFrame.clone();
-        result.debugMaskFrame = mask.clone();
 
         // --- draw contour center of mass ---
         int radius = 5;
@@ -560,6 +558,9 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
             cv::circle(videoFrame, (*contourMean_), radius, color, thickness);
             RCLCPP_INFO(logger_, "DRAWEING CONTOUR MEAN x: %f y: %f", contourMean_->x, contourMean_->y);
         }
+
+        result.debugVideoFrame = videoFrame.clone();
+        result.debugMaskFrame = mask.clone();
     }
 
     profilingMetrics_.endUpdateTime = clock_->now();
