@@ -946,25 +946,6 @@ std::vector<Point2f> FaesslerLedMotionEstimator::calculateContourCentroids(std::
     return currentPoints;
 }
 
-// for (auto &r : results)
-//         {
-//             double area = cv::contourArea(r.contour);
-//             double perimeter = cv::arcLength(r.contour, true);
-//             double circularity = 0.0;
-//             if (perimeter > 0.0)
-//                 circularity = 4.0 * CV_PI * area / (perimeter * perimeter);
-//
-//             if ((circularity >= config_.minCircularity) && (area > config_.minContourAreaPx))
-//             {
-//                 circFiltered.push_back(std::move(r));
-//             }
-//             else
-//             {
-//                 RCLCPP_DEBUG(logger_, "Rejected (circularity=%.3f)", circularity);
-//             }
-//         }
-//
-
 void FaesslerLedMotionEstimator::drawDetectedContours(const std::vector<Contour> &contours, cv::Mat videoFrame,
                                                       const cv::Scalar &color, bool drawStats) const
 {
