@@ -366,8 +366,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     {
 
         // update mean if we have enough detections
-        (*contourMean_).x = 0;
-        (*contourMean_).y = 0;
+        contourMean_ = cv::Point2f(0, 0);
         for (auto &d : detections)
         {
             (*contourMean_) += d;
