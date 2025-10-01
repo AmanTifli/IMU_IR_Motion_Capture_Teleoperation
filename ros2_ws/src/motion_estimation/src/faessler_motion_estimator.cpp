@@ -154,7 +154,7 @@ void FaesslerLedMotionEstimator::filterContourResults(ContourResults &results)
     if ((circFiltered.size() >= 2) && contourMean_)
     {
         // --- Step 2: filter by distance from mean of last good combination---
-        const float maxDist = 150.0f; // TODO: make configurable
+        const float maxDist = 200.0f; // TODO: make configurable
         ContourResults distFiltered;
         distFiltered.reserve(circFiltered.size());
 
@@ -364,6 +364,16 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     // carry out algorithm from the Faessler paper
     if (contourResults.size() >= MIN_NUMBER_DETECTIONS)
     {
+
+        // update mean if we have enough detections
+        (*contourMean_).x = 0;
+        (*contourMean_).y = 0;
+        for (auto &d : detections)
+        {
+            (*contourMean_) += d;
+        }
+        (*contourMean_) *= 1.0f / detections.size();
+
         std::optional<Correspondences> correspondences = std::nullopt;
 
         bool enoughVelocityData = !prevDetections_.empty() && !prevPrevDetections_.empty();
@@ -403,19 +413,6 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
             prevPrevTime_ = prevTime_;
             prevDetections_ = detections;
             prevTime_ = clock_->now();
-
-            // --- Step 2: filter by distance from mean of last good combination---
-            (*contourMean_).x = 0;
-            (*contourMean_).y = 0;
-            for (auto &d : detections)
-            {
-                (*contourMean_) += d;
-            }
-            (*contourMean_) *= 1.0f / detections.size();
-        }
-        else
-        {
-            contourMean_ = std::nullopt; // unset
         }
 
         // save the video frame for Lucas-Kanade
@@ -554,6 +551,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     {
         result.reprojectionErr = std::numeric_limits<float>::infinity();
         lastReprojectionError_ = std::numeric_limits<float>::infinity();
+        contourMean_ = std::nullopt;
         RCLCPP_WARN(logger_, "Not enough contours! Detected: %zu", contourResults.size());
     }
 
