@@ -677,87 +677,75 @@ class MetricsAnalysisNode : public rclcpp::Node
 
     void measureContourRecovery(const size_t &detectionCount, const bool &pnpSuccess, const rclcpp::Time &timestamp)
     {
-        // === MIN LED RECOVERY (drop below 4, recover back to >=4) ===
-        if (detectionCount < MIN_LED_DETECTIONS)
+        // === General reappearance trigger ===
+        if (detectionCount == 0)
         {
-            // occlusion ongoing
-            if (!inOcclusionMin_)
+            // Full occlusion
+            if (!inOcclusionMin_ || !inOcclusionMax_)
             {
-                recoverToMinDetCount_ = 0;
                 inOcclusionMin_ = true;
+                inOcclusionMax_ = true;
                 waitingForRecoveryMin_ = false;
+                waitingForRecoveryMax_ = false;
             }
         }
-        else // detectionCount >= MIN_LED_DETECTIONS
+        else if (detectionCount > 0)
         {
+            // First nonzero detection → start counters
             if (inOcclusionMin_ && !waitingForRecoveryMin_)
             {
-                // first frame with enough detections again
-                // recoverToMinDetCount_ = 0;
                 waitingForRecoveryMin_ = true;
+                recoverToMinDetCount_ = 0;
                 timeLostMin_ = timestamp;
             }
 
-            if (waitingForRecoveryMin_)
+            if (inOcclusionMax_ && !waitingForRecoveryMax_)
             {
-                ++recoverToMinDetCount_;
+                waitingForRecoveryMax_ = true;
+                recoverToMaxDetCount_ = 0;
+                timeLostMax_ = timestamp;
             }
+        }
 
-            // recovery complete
-            if (waitingForRecoveryMin_ && pnpSuccess)
+        // === MIN LED RECOVERY (≥4 LEDs) ===
+        if (waitingForRecoveryMin_)
+        {
+            ++recoverToMinDetCount_;
+            if (detectionCount >= MIN_LED_DETECTIONS && pnpSuccess)
             {
                 ticksToMinDetList_.push_back(recoverToMinDetCount_);
-                // recoverToMinDetCount_ = 0;
-                inOcclusionMin_ = false;
-                waitingForRecoveryMin_ = false;
+                double durationMs = (timestamp - timeLostMin_).seconds() * 1000.0;
 
-                // publish duration
-                double durationMs = (timestamp - timeLostMin_).seconds();
                 std_msgs::msg::Float64 msg;
                 msg.data = durationMs;
                 recoverToMinTimePub_->publish(msg);
-                RCLCPP_INFO(this->get_logger(), "PUBLHISHING MIN: %f", durationMs);
+
+                RCLCPP_INFO(this->get_logger(), "Recovered to MIN: %zu ticks, %.3f ms", recoverToMinDetCount_,
+                            durationMs);
+
+                inOcclusionMin_ = false;
+                waitingForRecoveryMin_ = false;
             }
         }
 
-        // === MAX LED RECOVERY (drop below 5, recover back to 5) ===
-        if (detectionCount < MAX_LED_DETECTIONS)
+        // === MAX LED RECOVERY (==5 LEDs) ===
+        if (waitingForRecoveryMax_)
         {
-            // occlusion ongoing
-            if (!inOcclusionMax_)
-            {
-                recoverToMaxDetCount_ = 0;
-                inOcclusionMax_ = true;
-                waitingForRecoveryMax_ = false;
-            }
-        }
-        else if (detectionCount == MAX_LED_DETECTIONS)
-        {
-            if (inOcclusionMax_ && !waitingForRecoveryMax_)
-            {
-                // first frame with all 5 back
-                waitingForRecoveryMax_ = true;
-                timeLostMax_ = timestamp;
-            }
-
-            if (waitingForRecoveryMax_)
-            {
-                ++recoverToMaxDetCount_;
-            }
-
-            // recovery complete
-            if (waitingForRecoveryMax_ && pnpSuccess)
+            ++recoverToMaxDetCount_;
+            if (detectionCount == MAX_LED_DETECTIONS && pnpSuccess)
             {
                 ticksToMaxDetList_.push_back(recoverToMaxDetCount_);
-                inOcclusionMax_ = false;
-                waitingForRecoveryMax_ = false;
+                double durationMs = (timestamp - timeLostMax_).seconds() * 1000.0;
 
-                // publish duration
-                double durationMs = (timestamp - timeLostMax_).seconds();
                 std_msgs::msg::Float64 msg;
                 msg.data = durationMs;
                 recoverToMaxTimePub_->publish(msg);
-                RCLCPP_INFO(this->get_logger(), "PUBLHISHING MAX: %f", durationMs);
+
+                RCLCPP_INFO(this->get_logger(), "Recovered to MAX: %zu ticks, %.3f ms", recoverToMaxDetCount_,
+                            durationMs);
+
+                inOcclusionMax_ = false;
+                waitingForRecoveryMax_ = false;
             }
         }
     }
