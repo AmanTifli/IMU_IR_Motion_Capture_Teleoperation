@@ -107,10 +107,8 @@ class MetricsAnalysisNode : public rclcpp::Node
     std::vector<double> adaptiveThresholdList_;
 
     // contour recovery (Faessler profiling)
-    size_t recoverToMinDetCount_;           //< ticks until we get min detections again
-    size_t recoverToMaxDetCount_;           //< ticks until we get max dtections again
-    std::vector<size_t> ticksToMinDetList_; //< avg ticks until we get min detections again
-    std::vector<size_t> ticksToMaxDetList_; //< avg ticks until we get max detections again
+    size_t recoverToMinDetCount_; //< ticks until we get min detections again
+    size_t recoverToMaxDetCount_; //< ticks until we get max dtections again
     rclcpp::Time timeLostMin_;
     rclcpp::Time timeLostMax_;
     // --- state for min detection recovery (4 LEDs) ---
@@ -483,8 +481,6 @@ class MetricsAnalysisNode : public rclcpp::Node
         // pose recovery
         recoverToMinDetCount_ = 0;
         recoverToMaxDetCount_ = 0;
-        ticksToMinDetList_.clear();
-        ticksToMaxDetList_.clear();
         inOcclusionMin_ = false;
         inOcclusionMax_ = false;
         waitingForRecoveryMin_ = false;
@@ -716,7 +712,6 @@ class MetricsAnalysisNode : public rclcpp::Node
             ++recoverToMinDetCount_;
             if (detectionCount >= MIN_LED_DETECTIONS && pnpSuccess)
             {
-                ticksToMinDetList_.push_back(recoverToMinDetCount_);
                 double durationMs = (timestamp - timeLostMin_).seconds() * 1000.0;
 
                 std_msgs::msg::Float64 msg;
@@ -733,7 +728,6 @@ class MetricsAnalysisNode : public rclcpp::Node
             ++recoverToMaxDetCount_;
             if (detectionCount == MAX_LED_DETECTIONS && pnpSuccess)
             {
-                ticksToMaxDetList_.push_back(recoverToMaxDetCount_);
                 double durationMs = (timestamp - timeLostMax_).seconds() * 1000.0;
 
                 std_msgs::msg::Float64 msg;
@@ -774,8 +768,6 @@ class MetricsAnalysisNode : public rclcpp::Node
         // Contoure recovery
         publishCount(recoverToMinDetPub_, recoverToMinDetCount_);
         publishCount(recoverToMaxDetPub_, recoverToMaxDetCount_);
-        publishAvg<std_msgs::msg::Float32>(recoverToMinDetPubAvg_, ticksToMinDetList_);
-        publishAvg<std_msgs::msg::Float32>(recoverToMaxDetPubAvg_, ticksToMaxDetList_);
 
         RCLCPP_INFO_ONCE(this->get_logger(), "Publishing Faessler metrics...");
     }
