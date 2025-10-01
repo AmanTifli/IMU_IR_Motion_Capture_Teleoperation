@@ -1,7 +1,7 @@
 {
   "configById": {
     "Tab!427ssa0": {
-      "activeTabIdx": 1,
+      "activeTabIdx": 0,
       "tabs": [
         {
           "title": "Optical",
@@ -162,7 +162,7 @@
       "topicPath": "/metrics/optical_pose_stats",
       "fontSize": 12,
       "expansion": {
-        "header": "e",
+        "header": "c",
         "stamp~header": "e",
         "mean": "e",
         "header~mean": "e",
@@ -366,6 +366,22 @@
       "topicPath": "/metrics/adaptive_threshold_avg",
       "fontSize": 12
     },
+    "RawMessages!37jjev5": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/pose_msg_success",
+      "fontSize": 12
+    },
+    "RawMessages!2nan9ik": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/pose_msg_fail",
+      "fontSize": 12
+    },
     "RawMessages!2kkrzsk": {
       "diffEnabled": false,
       "diffMethod": "custom",
@@ -375,7 +391,7 @@
       "fontSize": 12
     },
     "Tab!7r3fjg": {
-      "activeTabIdx": 2,
+      "activeTabIdx": 0,
       "tabs": [
         {
           "title": "Teleop control",
@@ -384,7 +400,7 @@
               "first": "Tab!427ssa0",
               "second": "Image!1bzwpyz",
               "direction": "column",
-              "splitPercentage": 50.296559905100835
+              "splitPercentage": 46.8564650059312
             },
             "second": {
               "first": {
@@ -461,7 +477,7 @@
           }
         },
         {
-          "title": "Faessler counts",
+          "title": "Counts",
           "layout": {
             "first": {
               "first": "RawMessages!1r1gc06",
@@ -483,20 +499,30 @@
                       "first": "RawMessages!4t5i76",
                       "second": "RawMessages!365p9sy",
                       "direction": "column",
-                      "splitPercentage": 40.298505168259766
+                      "splitPercentage": 51.21586409011096
                     },
                     "direction": "column",
-                    "splitPercentage": 26.18065213459947
+                    "splitPercentage": 41.85993309975422
                   },
                   "direction": "column",
-                  "splitPercentage": 24.318657502991055
+                  "splitPercentage": 21.520277798918865
                 },
                 "second": {
                   "first": "RawMessages!6h1mkj",
                   "second": {
-                    "first": "RawMessages!luw6xx",
+                    "first": {
+                      "first": "RawMessages!luw6xx",
+                      "second": {
+                        "first": "RawMessages!37jjev5",
+                        "second": "RawMessages!2nan9ik",
+                        "direction": "column"
+                      },
+                      "direction": "column",
+                      "splitPercentage": 31.88413985027155
+                    },
                     "second": "RawMessages!2kkrzsk",
-                    "direction": "column"
+                    "direction": "column",
+                    "splitPercentage": 64.67288234237718
                   },
                   "direction": "column",
                   "splitPercentage": 22.85115230884504
