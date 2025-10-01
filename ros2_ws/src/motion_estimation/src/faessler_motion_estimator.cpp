@@ -558,6 +558,7 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         if (contourMean_)
         {
             cv::circle(videoFrame, (*contourMean_), radius, color, thickness);
+            RCLCPP_INFO(logger_, "DRAWEING CONTOUR MEAN");
         }
     }
 
