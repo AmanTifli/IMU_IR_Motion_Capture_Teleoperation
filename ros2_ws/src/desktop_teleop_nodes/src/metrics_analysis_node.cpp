@@ -698,14 +698,14 @@ class MetricsAnalysisNode : public rclcpp::Node
             if (inOcclusionMin_ && !waitingForRecoveryMin_)
             {
                 waitingForRecoveryMin_ = true;
-                recoverToMinDetCount_ = 0;
+                // recoverToMinDetCount_ = 0;
                 timeLostMin_ = timestamp;
             }
 
             if (inOcclusionMax_ && !waitingForRecoveryMax_)
             {
                 waitingForRecoveryMax_ = true;
-                recoverToMaxDetCount_ = 0;
+                // recoverToMaxDetCount_ = 0;
                 timeLostMax_ = timestamp;
             }
         }
