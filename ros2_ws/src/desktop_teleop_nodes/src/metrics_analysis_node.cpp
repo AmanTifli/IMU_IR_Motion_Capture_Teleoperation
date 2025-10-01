@@ -687,6 +687,9 @@ class MetricsAnalysisNode : public rclcpp::Node
                 inOcclusionMax_ = true;
                 waitingForRecoveryMin_ = false;
                 waitingForRecoveryMax_ = false;
+
+                recoverToMinDetCount_ = 0;
+                recoverToMaxDetPub_ = 0;
             }
         }
         else if (detectionCount > 0)
@@ -719,10 +722,6 @@ class MetricsAnalysisNode : public rclcpp::Node
                 std_msgs::msg::Float64 msg;
                 msg.data = durationMs;
                 recoverToMinTimePub_->publish(msg);
-
-                RCLCPP_INFO(this->get_logger(), "Recovered to MIN: %zu ticks, %.3f ms", recoverToMinDetCount_,
-                            durationMs);
-
                 inOcclusionMin_ = false;
                 waitingForRecoveryMin_ = false;
             }
@@ -740,10 +739,6 @@ class MetricsAnalysisNode : public rclcpp::Node
                 std_msgs::msg::Float64 msg;
                 msg.data = durationMs;
                 recoverToMaxTimePub_->publish(msg);
-
-                RCLCPP_INFO(this->get_logger(), "Recovered to MAX: %zu ticks, %.3f ms", recoverToMaxDetCount_,
-                            durationMs);
-
                 inOcclusionMax_ = false;
                 waitingForRecoveryMax_ = false;
             }
