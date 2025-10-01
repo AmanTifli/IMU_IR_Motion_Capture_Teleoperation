@@ -553,8 +553,8 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
 
         // --- draw contour center of mass ---
         int radius = 5;
-        cv::Scalar color(0, 255, 255); // Yellow in BGR
-        int thickness = -1;            // -1 fills the circle
+        cv::Scalar color(0, 0, 255); // Yellow in BGR
+        int thickness = -1;          // -1 fills the circle
         if (contourMean_)
         {
             cv::circle(videoFrame, (*contourMean_), radius, color, thickness);
