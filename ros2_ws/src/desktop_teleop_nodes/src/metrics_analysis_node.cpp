@@ -685,6 +685,8 @@ class MetricsAnalysisNode : public rclcpp::Node
 
                 recoverToMinDetCount_ = 0;
                 recoverToMaxDetPub_ = 0;
+
+                RCLCPP_INFO(this->get_logger(), "In full occlusion");
             }
         }
         else if (detectionCount > 0)
@@ -694,12 +696,14 @@ class MetricsAnalysisNode : public rclcpp::Node
             {
                 waitingForRecoveryMin_ = true;
                 timeLostMin_ = timestamp;
+                RCLCPP_INFO(this->get_logger(), "Waiting for recovery min");
             }
 
             if (inOcclusionMax_ && !waitingForRecoveryMax_)
             {
                 waitingForRecoveryMax_ = true;
                 timeLostMax_ = timestamp;
+                RCLCPP_INFO(this->get_logger(), "Waiting for recovery max");
             }
         }
 
@@ -717,6 +721,7 @@ class MetricsAnalysisNode : public rclcpp::Node
                 inOcclusionMin_ = false;
                 waitingForRecoveryMin_ = false;
             }
+            RCLCPP_INFO(this->get_logger(), "Counting up MinDet");
         }
 
         // === MAX LED RECOVERY (==5 LEDs) ===
@@ -733,6 +738,7 @@ class MetricsAnalysisNode : public rclcpp::Node
                 inOcclusionMax_ = false;
                 waitingForRecoveryMax_ = false;
             }
+            RCLCPP_INFO(this->get_logger(), "Counting up MaxDet");
         }
     }
 
