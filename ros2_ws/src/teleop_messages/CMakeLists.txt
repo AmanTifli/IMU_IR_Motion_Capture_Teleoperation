@@ -21,6 +21,7 @@ rosidl_generate_interfaces(
   "msg/FaesslerProfiling.msg"
   "msg/PoseRPY.msg"
   "msg/PoseStats.msg"
+  "msg/CompensationMetrics.msg"
   DEPENDENCIES
   builtin_interfaces
   std_msgs
