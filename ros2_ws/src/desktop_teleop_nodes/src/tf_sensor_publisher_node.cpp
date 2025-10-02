@@ -175,7 +175,7 @@ class TfSensorPublisherNode : public rclcpp::Node
         headImuSub_.subscribe(this, "/rpi_imu/hat", rmw_qos_profile_sensor_data);
         controllerImuSub_.subscribe(this, rpiControllerImuTopic_, rmw_qos_profile_sensor_data);
         sync_ = std::make_shared<message_filters::Synchronizer<SyncPolicy>>(SyncPolicy(10), controllerPoseSub_,
-                                                                            headImuSub_);
+                                                                            headImuSub_, controllerImuSub_);
         sync_->registerCallback(std::bind(&TfSensorPublisherNode::syncedCallback, this, _1, _2, _3));
 
         // tf initialization
