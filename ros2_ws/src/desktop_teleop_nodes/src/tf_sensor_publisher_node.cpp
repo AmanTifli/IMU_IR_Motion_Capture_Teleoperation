@@ -204,7 +204,6 @@ class TfSensorPublisherNode : public rclcpp::Node
     void publishHeadTFFromImu(const sensor_msgs::msg::Imu::ConstSharedPtr &msg, const rclcpp::Time &timeStamp)
     {
 
-        RCLCPP_INFO(this->get_logger(), "In HeadTFFRomImu");
         const double d2r = M_PI / 180.0;
 
         // Convert IMU quaternion
@@ -249,8 +248,6 @@ class TfSensorPublisherNode : public rclcpp::Node
 
     void processControllerPose(const ControllerPoseMsg::ConstSharedPtr &msg, const rclcpp::Time &timeStamp)
     {
-        RCLCPP_INFO(this->get_logger(), "In Process Controller Pose");
-
         PoseStamped teleopPose = filterAndPredictControllerPose(msg);
 
         // camera_optical -> controller
