@@ -18,6 +18,7 @@
 #include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp/subscription.hpp>
+#include <rmw/qos_profiles.h>
 #include <tf2/LinearMath/Quaternion.h>
 #include <tf2/time.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
@@ -37,6 +38,7 @@ using geometry_msgs::msg::PoseStamped;
 using geometry_msgs::msg::TransformStamped;
 using std::placeholders::_1;
 using std::placeholders::_2;
+using std::placeholders::_3;
 using ControllerPoseMsg = teleop_messages::msg::ControllerPose;
 using PoseMsg = geometry_msgs::msg::Pose;
 using ImuMsg = sensor_msgs::msg::Imu;
@@ -47,15 +49,16 @@ class TfSensorPublisherNode : public rclcpp::Node
 {
   private:
     // subscribers
-    rclcpp::Subscription<ControllerPoseMsg>::SharedPtr controllerPoseSubscriber_;
-    rclcpp::Subscription<ImuMsg>::SharedPtr headImuMessageSubscriber_;
+    // rclcpp::Subscription<ControllerPoseMsg>::SharedPtr controllerPoseSubscriber_;
+    // rclcpp::Subscription<ImuMsg>::SharedPtr headImuMessageSubscriber_;
     rclcpp::Subscription<ControllerPressedMsg>::SharedPtr controllerPressedSubscriber_;
-    rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr controllerImuMessageSubscriber_;
+    // rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr controllerImuMessageSubscriber_;
 
     // try synchronized message filter
     message_filters::Subscriber<ControllerPoseMsg> controllerPoseSub_;
     message_filters::Subscriber<ImuMsg> headImuSub_;
-    typedef message_filters::sync_policies::ApproximateTime<ControllerPoseMsg, ImuMsg> SyncPolicy;
+    message_filters::Subscriber<ImuMsg> controllerImuSub_;
+    typedef message_filters::sync_policies::ApproximateTime<ControllerPoseMsg, ImuMsg, ImuMsg> SyncPolicy;
     std::shared_ptr<message_filters::Synchronizer<SyncPolicy>> sync_;
 
     // subscribed topics
@@ -160,9 +163,9 @@ class TfSensorPublisherNode : public rclcpp::Node
         // headImuMessageSubscriber_ = create_subscription<sensor_msgs::msg::Imu>(
         //     rpiHatImuTopic_, rclcpp::SensorDataQoS(), std::bind(&TfSensorPublisherNode::imuHatMSgCallback, this,
         //     _1));
-        controllerImuMessageSubscriber_ = create_subscription<sensor_msgs::msg::Imu>(
-            rpiControllerImuTopic_, rclcpp::SensorDataQoS(),
-            std::bind(&TfSensorPublisherNode::imuControllerMSgCallback, this, _1));
+        // controllerImuMessageSubscriber_ = create_subscription<sensor_msgs::msg::Imu>(
+        //     rpiControllerImuTopic_, rclcpp::SensorDataQoS(),
+        // std::bind(&TfSensorPublisherNode::imuControllerMSgCallback, this, _1));
         controllerPressedSubscriber_ = create_subscription<ControllerPressedMsg>(
             rpiControllerPressedTopic_, rclcpp::SensorDataQoS(),
             std::bind(&TfSensorPublisherNode::controllerPressedCallback, this, _1));
@@ -170,9 +173,10 @@ class TfSensorPublisherNode : public rclcpp::Node
         // synced subscribers
         controllerPoseSub_.subscribe(this, "/rpi_led/pose", rmw_qos_profile_sensor_data);
         headImuSub_.subscribe(this, "/rpi_imu/hat", rmw_qos_profile_sensor_data);
+        controllerImuSub_.subscribe(this, rpiControllerImuTopic_, rmw_qos_profile_sensor_data);
         sync_ = std::make_shared<message_filters::Synchronizer<SyncPolicy>>(SyncPolicy(10), controllerPoseSub_,
                                                                             headImuSub_);
-        sync_->registerCallback(std::bind(&TfSensorPublisherNode::syncedCallback, this, _1, _2));
+        sync_->registerCallback(std::bind(&TfSensorPublisherNode::syncedCallback, this, _1, _2, _3));
 
         // tf initialization
         tfStaticBroadcaster_ = std::make_shared<tf2_ros::StaticTransformBroadcaster>(this);
@@ -189,15 +193,19 @@ class TfSensorPublisherNode : public rclcpp::Node
     }
 
   private:
-    void syncedCallback(const ControllerPoseMsg::ConstSharedPtr &poseMsg, const ImuMsg::ConstSharedPtr &imuMsg)
+    void syncedCallback(const ControllerPoseMsg::ConstSharedPtr &poseMsg, const ImuMsg::ConstSharedPtr &headImuMsg,
+                        const ImuMsg::ConstSharedPtr &ctlImuMsg)
     {
         // Now pose and head IMU aligned in time.
         rclcpp::Time timeStamp = poseMsg->header.stamp;
 
-        // Publish TF for head_base from imuMsg right here
-        publishHeadTFFromImu(imuMsg, timeStamp);
+        // Publish TF for head_base from imuMsg
+        publishHeadTFFromImu(headImuMsg, timeStamp);
 
-        // Then do controller pose logic with consistent Tw_h
+        // cache controller IMU orientation
+        cacheControllerImu(ctlImuMsg);
+
+        // Do controller pose logic with consistent Tw_h
         processControllerPose(poseMsg, timeStamp);
     }
 
@@ -462,7 +470,7 @@ class TfSensorPublisherNode : public rclcpp::Node
         }
     }
 
-    void imuControllerMSgCallback(const sensor_msgs::msg::Imu::SharedPtr msg)
+    void cacheControllerImu(const ImuMsg::ConstSharedPtr &msg)
     {
         // raw IMU -> sensor quaternion
         tf2::Quaternion qSensor;
