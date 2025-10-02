@@ -233,23 +233,63 @@ class TfSensorPublisherNode : public rclcpp::Node
             tfBroadcaster_->sendTransform(Tw_ctl_raw);
 
             // Rotation-only compensation: dR = R0 * Rh^-1
-            tf2::Transform H_now, H_neutral, Traw;
+            // tf2::Transform H_now, H_neutral, Traw;
+            // tf2::fromMsg(Tw_h.transform, H_now);
+            // tf2::fromMsg(head0_.transform, H_neutral);
+            // tf2::fromMsg(Tw_ctl_raw.transform, Traw);
+            //
+            // tf2::Quaternion Rh = H_now.getRotation();
+            // tf2::Quaternion R0 = H_neutral.getRotation();
+            // tf2::Quaternion dR = R0 * Rh.inverse();
+            // dR.normalize();
+            //
+            // tf2::Transform RotationDelta;
+            // RotationDelta.setIdentity();
+            // RotationDelta.setRotation(dR);
+            //
+            // // Apply only the rotation delta to the RAW world pose
+            // tf2::Transform Tcomp = RotationDelta * Traw;
+            //
+            // TransformStamped Tw_ctl_comp;
+            // Tw_ctl_comp.header.stamp = timeStamp;
+            // Tw_ctl_comp.header.frame_id = tfWorldFrameName_;
+            // Tw_ctl_comp.child_frame_id = "controller_comp_frame";
+            // Tw_ctl_comp.transform = tf2::toMsg(Tcomp);
+            // tfBroadcaster_->sendTransform(Tw_ctl_comp);
+            // --- Compute full head transform delta (rotation + translation) ---
+
+            // Current world->head_base
+            tf2::Transform H_now;
             tf2::fromMsg(Tw_h.transform, H_now);
+
+            // Neutral world->head_base
+            tf2::Transform H_neutral;
             tf2::fromMsg(head0_.transform, H_neutral);
+
+            // IMU->camera extrinsics (lever arm)
+            tf2::Transform Hc;
+            {
+                const double d2r = M_PI / 180.0;
+                tf2::Quaternion q;
+                q.setRPY(camImuRollDeg_ * d2r, camImuPitchDeg_ * d2r, camImuYawDeg_ * d2r);
+                Hc.setOrigin(tf2::Vector3(camImuTx_, camImuTy_, camImuTz_));
+                Hc.setRotation(q);
+            }
+
+            // Compute camera pose at neutral and now
+            tf2::Transform C0 = H_neutral * Hc; // world->camera at neutral head
+            tf2::Transform Cnow = H_now * Hc;   // world->camera at current head
+
+            // Delta to bring current camera back to neutral
+            tf2::Transform Delta = C0 * Cnow.inverse();
+
+            // Apply this *full* delta to the raw controller world pose
+            tf2::Transform Traw;
             tf2::fromMsg(Tw_ctl_raw.transform, Traw);
 
-            tf2::Quaternion Rh = H_now.getRotation();
-            tf2::Quaternion R0 = H_neutral.getRotation();
-            tf2::Quaternion dR = R0 * Rh.inverse();
-            dR.normalize();
+            tf2::Transform Tcomp = Delta * Traw;
 
-            tf2::Transform RotationDelta;
-            RotationDelta.setIdentity();
-            RotationDelta.setRotation(dR);
-
-            // Apply only the rotation delta to the RAW world pose
-            tf2::Transform Tcomp = RotationDelta * Traw;
-
+            // Publish compensated pose
             TransformStamped Tw_ctl_comp;
             Tw_ctl_comp.header.stamp = timeStamp;
             Tw_ctl_comp.header.frame_id = tfWorldFrameName_;
