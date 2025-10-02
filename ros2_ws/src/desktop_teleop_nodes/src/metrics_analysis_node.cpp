@@ -699,7 +699,6 @@ class MetricsAnalysisNode : public rclcpp::Node
                 inOcclusionMin_ = false;
                 waitingForRecoveryMin_ = false;
             }
-            RCLCPP_INFO(this->get_logger(), "Counting up MinDet");
         }
 
         // === MAX LED RECOVERY (==5 LEDs) ===
@@ -711,7 +710,6 @@ class MetricsAnalysisNode : public rclcpp::Node
                 inOcclusionMax_ = false;
                 waitingForRecoveryMax_ = false;
             }
-            RCLCPP_INFO(this->get_logger(), "Counting up MaxDet");
         }
     }
 
