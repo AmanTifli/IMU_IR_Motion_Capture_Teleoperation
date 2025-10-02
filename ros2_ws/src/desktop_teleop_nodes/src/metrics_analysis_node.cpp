@@ -1,6 +1,7 @@
 #include "std_msgs/msg/float32.hpp"
 #include "std_msgs/msg/float64.hpp"
 #include "std_msgs/msg/u_int64.hpp"
+#include "teleop_messages/msg/compensation_metrics.hpp"
 #include "teleop_messages/msg/controller_pose.hpp"
 #include "teleop_messages/msg/faessler_profiling.hpp"
 #include "teleop_messages/msg/led_pose_profiling.hpp"
@@ -52,6 +53,7 @@ using FaesslerProfilingMsg = teleop_messages::msg::FaesslerProfiling;
 using ControllerPoseMsg = teleop_messages::msg::ControllerPose;
 using PoseRPYMsg = teleop_messages::msg::PoseRPY;
 using PoseStatsMsg = teleop_messages::msg::PoseStats;
+using CompensationMetricsMsg = teleop_messages::msg::CompensationMetrics;
 
 class MetricsAnalysisNode : public rclcpp::Node
 {
@@ -168,6 +170,9 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Publisher<PoseStatsMsg>::SharedPtr opticalPoseStatsPub_;
     rclcpp::Publisher<PoseStatsMsg>::SharedPtr tfPoseStatsPub_;
 
+    // CompensationMetrics
+    rclcpp::Publisher<CompensationMetricsMsg>::SharedPtr headCompMetricsPub_;
+
     // recording control
     bool isRecording_ = true;
 
@@ -183,8 +188,8 @@ class MetricsAnalysisNode : public rclcpp::Node
         compFrame_ = this->declare_parameter<std::string>("comp_frame", "controller_comp_frame");
         headBaseFrame_ = this->declare_parameter<std::string>("head_base_frame", "head_base");
 
-        timer100Ms_ = this->create_wall_timer(std::chrono::milliseconds(100),
-                                              std::bind(&MetricsAnalysisNode::timer100MsCallback, this));
+        timer100Ms_ = this->create_wall_timer(std::chrono::milliseconds(33),
+                                              std::bind(&MetricsAnalysisNode::timer33MsCallback, this));
         timer23Ms_ = this->create_wall_timer(std::chrono::milliseconds(23),
                                              std::bind(&MetricsAnalysisNode::timer23MsCallback, this));
 
@@ -245,12 +250,14 @@ class MetricsAnalysisNode : public rclcpp::Node
         // contour recovery
         recoverToMinDetPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/recover_to_min", 10);
         recoverToMaxDetPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/recover_to_max", 10);
+        // head compensation metrics
+        headCompMetricsPub_ = this->create_publisher<CompensationMetricsMsg>("metrics/head_compensation", 10);
 
         RCLCPP_INFO(this->get_logger(), "Metrics node initialized");
     }
 
   private:
-    void timer100MsCallback() { printImuHatTuning(); }
+    void timer33MsCallback() { printImuHatTuning(); }
 
     void timer23MsCallback() { retransmitControllerTfPose(); }
 
@@ -359,6 +366,35 @@ class MetricsAnalysisNode : public rclcpp::Node
                                  dYaw * 180.0 / M_PI,   // head yaw
                                  dxRaw, dxComp, impX, dyRaw, dyComp, impY, dzRaw, dzComp, impZ, dRollRaw * 180.0 / M_PI,
                                  dRollComp * 180.0 / M_PI, impRoll, normRaw, normComp, impNorm);
+
+            // publish stats
+            CompensationMetricsMsg metricsMsg;
+            metricsMsg.dx_raw = dxRaw;
+            metricsMsg.dx_comp = dxComp;
+            metricsMsg.imp_x = impX;
+
+            metricsMsg.dy_raw = dyRaw;
+            metricsMsg.dy_comp = dyComp;
+            metricsMsg.imp_y = impY;
+
+            metricsMsg.dz_raw = dzRaw;
+            metricsMsg.dz_comp = dzComp;
+            metricsMsg.imp_z = impZ;
+
+            metricsMsg.droll_raw_deg = dRollRaw * 180.0 / M_PI;
+            metricsMsg.droll_comp_deg = dRollComp * 180.0 / M_PI;
+            metricsMsg.imp_roll = impRoll;
+
+            metricsMsg.norm_raw = normRaw;
+            metricsMsg.norm_comp = normComp;
+            metricsMsg.imp_norm = impNorm;
+
+            // head deltas
+            metricsMsg.head_roll_deg = dRoll * 180.0 / M_PI;
+            metricsMsg.head_pitch_deg = dPitch * 180.0 / M_PI;
+            metricsMsg.head_yaw_deg = dYaw * 180.0 / M_PI;
+
+            headCompMetricsPub_->publish(metricsMsg);
         }
         else
         {
