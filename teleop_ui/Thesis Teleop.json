@@ -5,57 +5,17 @@
       "tabs": [
         {
           "title": "Optical",
-          "layout": "RawMessages!2wp0m0d"
+          "layout": {
+            "first": "RawMessages!2wp0m0d",
+            "second": "Image!1bzwpyz",
+            "direction": "column"
+          }
         },
         {
           "title": "Comp",
           "layout": "RawMessages!1d4kl17"
         }
       ]
-    },
-    "Image!1bzwpyz": {
-      "cameraState": {
-        "distance": 20,
-        "perspective": true,
-        "phi": 60,
-        "target": [
-          0,
-          0,
-          0
-        ],
-        "targetOffset": [
-          0,
-          0,
-          0
-        ],
-        "targetOrientation": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "thetaOffset": 45,
-        "fovy": 45,
-        "near": 0.5,
-        "far": 5000
-      },
-      "followMode": "follow-pose",
-      "scene": {},
-      "transforms": {},
-      "topics": {},
-      "layers": {},
-      "publish": {
-        "type": "point",
-        "poseTopic": "/move_base_simple/goal",
-        "pointTopic": "/clicked_point",
-        "poseEstimateTopic": "/initialpose",
-        "poseEstimateXDeviation": 0.5,
-        "poseEstimateYDeviation": 0.5,
-        "poseEstimateThetaDeviation": 0.26179939
-      },
-      "imageMode": {
-        "imageTopic": "/rpi_led/debug_image/compressed"
-      }
     },
     "Indicator!3a07dny": {
       "path": "/rpi_button/pressed.is_pressed",
@@ -68,10 +28,10 @@
           "operator": "=",
           "rawValue": "true",
           "color": "#68e24a",
-          "label": "Teleop ON"
+          "label": "Teleop ON (keep head still!)"
         }
       ],
-      "foxglovePanelTitle": "Teleop ON"
+      "foxglovePanelTitle": "Teleop control"
     },
     "Indicator!3w74dz4": {
       "path": "/teleop/status_filtered.data",
@@ -171,6 +131,51 @@
         "header~std_dev": "e",
         "stamp~header~std_dev": "e"
       }
+    },
+    "Image!1bzwpyz": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/rpi_led/debug_image/compressed"
+      },
+      "foxglovePanelTitle": ""
     },
     "RawMessages!1d4kl17": {
       "diffEnabled": false,
@@ -390,18 +395,176 @@
       "topicPath": "/metrics/pnp_fail_count",
       "fontSize": 12
     },
+    "RawMessages!2p38opj": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/recover_to_min",
+      "fontSize": 12
+    },
+    "RawMessages!3qnj5yb": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/recover_to_max",
+      "fontSize": 12
+    },
+    "Image!4gzqvxa": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/rpi_led/debug_image/compressed"
+      }
+    },
+    "Image!3uicwb1": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/rpi_led/debug_image/compressed"
+      },
+      "foxglovePanelTitle": ""
+    },
+    "Plot!3wiw38d": {
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/head_compensation.dx_raw",
+          "enabled": true,
+          "color": "#ff0000",
+          "xValuePath": "/metrics/head_compensation.head_yaw_deg",
+          "label": "Raw X"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/head_compensation.dx_comp",
+          "enabled": true,
+          "color": "#04ff00",
+          "xValuePath": "/metrics/head_compensation.head_yaw_deg",
+          "label": "Compensated X"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "custom",
+      "sidebarDimension": 240,
+      "foxglovePanelTitle": "x-axis raw & compensated"
+    },
+    "Plot!23oq47s": {
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/head_compensation.droll_raw_deg",
+          "enabled": true,
+          "color": "#ff0000",
+          "xValuePath": "/metrics/head_compensation.head_roll_deg",
+          "label": "Raw roll"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/head_compensation.droll_comp_deg",
+          "enabled": true,
+          "color": "#00ff26",
+          "xValuePath": "/metrics/head_compensation.head_roll_deg",
+          "label": "compensated roll"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "custom",
+      "sidebarDimension": 240,
+      "foxglovePanelTitle": "rollraw & compensated"
+    },
     "Tab!7r3fjg": {
       "activeTabIdx": 0,
       "tabs": [
         {
           "title": "Teleop control",
           "layout": {
-            "first": {
-              "first": "Tab!427ssa0",
-              "second": "Image!1bzwpyz",
-              "direction": "column",
-              "splitPercentage": 46.8564650059312
-            },
+            "first": "Tab!427ssa0",
             "second": {
               "first": {
                 "first": "Indicator!3a07dny",
@@ -416,10 +579,10 @@
                 "splitPercentage": 41.229929099559506
               },
               "direction": "row",
-              "splitPercentage": 50.2621722099452
+              "splitPercentage": 75.44075471360087
             },
             "direction": "row",
-            "splitPercentage": 27.546777546777545
+            "splitPercentage": 23.36108220603538
           }
         },
         {
@@ -534,6 +697,34 @@
             },
             "direction": "column",
             "splitPercentage": 11.743772241992882
+          }
+        },
+        {
+          "title": "Contour recovery",
+          "layout": {
+            "first": "RawMessages!2p38opj",
+            "second": {
+              "first": "RawMessages!3qnj5yb",
+              "second": "Image!4gzqvxa",
+              "direction": "column",
+              "splitPercentage": 25.000000000000007
+            },
+            "direction": "column",
+            "splitPercentage": 23.131672597864767
+          }
+        },
+        {
+          "title": "Head comp",
+          "layout": {
+            "first": "Image!3uicwb1",
+            "second": {
+              "first": "Plot!3wiw38d",
+              "second": "Plot!23oq47s",
+              "direction": "row",
+              "splitPercentage": 53.74609781477627
+            },
+            "direction": "column",
+            "splitPercentage": 36.993464052287585
           }
         }
       ]
