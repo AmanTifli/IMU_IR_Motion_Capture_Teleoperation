@@ -529,6 +529,35 @@
       "sidebarDimension": 240,
       "foxglovePanelTitle": "x-axis raw & compensated"
     },
+    "Plot!7jqqjz": {
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/head_compensation.dy_raw",
+          "enabled": true,
+          "color": "#ff0000",
+          "xValuePath": "/metrics/head_compensation.head_pitch_deg",
+          "label": "Y-raw"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/head_compensation.dx_raw",
+          "enabled": true,
+          "color": "#04ff00",
+          "xValuePath": "/metrics/head_compensation.head_pitch_deg",
+          "label": "Y-compensated"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "custom",
+      "sidebarDimension": 240,
+      "foxglovePanelTitle": "Y-axis raw & compensated"
+    },
     "Plot!23oq47s": {
       "paths": [
         {
@@ -558,8 +587,37 @@
       "sidebarDimension": 240,
       "foxglovePanelTitle": "rollraw & compensated"
     },
+    "Plot!1pqz4dz": {
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/head_compensation.dz_raw",
+          "enabled": true,
+          "color": "#ff0000",
+          "xValuePath": "/metrics/head_compensation.head_pitch_deg",
+          "label": "Z-raw"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/head_compensation.dz_comp",
+          "enabled": true,
+          "color": "#00ff26",
+          "xValuePath": "/metrics/head_compensation.head_pitch_deg",
+          "label": "Z-compensated"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "custom",
+      "sidebarDimension": 240,
+      "foxglovePanelTitle": "Z-Axis raw"
+    },
     "Tab!7r3fjg": {
-      "activeTabIdx": 0,
+      "activeTabIdx": 4,
       "tabs": [
         {
           "title": "Teleop control",
@@ -718,13 +776,22 @@
           "layout": {
             "first": "Image!3uicwb1",
             "second": {
-              "first": "Plot!3wiw38d",
-              "second": "Plot!23oq47s",
+              "first": {
+                "first": "Plot!3wiw38d",
+                "second": "Plot!7jqqjz",
+                "direction": "column",
+                "splitPercentage": 50.46728971962617
+              },
+              "second": {
+                "first": "Plot!23oq47s",
+                "second": "Plot!1pqz4dz",
+                "direction": "column"
+              },
               "direction": "row",
-              "splitPercentage": 53.74609781477627
+              "splitPercentage": 50.46826222684704
             },
             "direction": "column",
-            "splitPercentage": 36.993464052287585
+            "splitPercentage": 46.263345195729535
           }
         }
       ]
