@@ -49,10 +49,7 @@ class TfSensorPublisherNode : public rclcpp::Node
 {
   private:
     // subscribers
-    // rclcpp::Subscription<ControllerPoseMsg>::SharedPtr controllerPoseSubscriber_;
-    // rclcpp::Subscription<ImuMsg>::SharedPtr headImuMessageSubscriber_;
     rclcpp::Subscription<ControllerPressedMsg>::SharedPtr controllerPressedSubscriber_;
-    // rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr controllerImuMessageSubscriber_;
 
     // try synchronized message filter
     message_filters::Subscriber<ControllerPoseMsg> controllerPoseSub_;
@@ -157,15 +154,6 @@ class TfSensorPublisherNode : public rclcpp::Node
                     camImuTx_, camImuTy_, camImuTz_, camImuRollDeg_, camImuPitchDeg_, camImuYawDeg_);
 
         // initialize subscribers
-        // controllerPoseSubscriber_ = create_subscription<ControllerPoseMsg>(
-        //     rpiPoseTopic_, rclcpp::SensorDataQoS(),
-        //     std::bind(&TfSensorPublisherNode::controllerPoseMsgCallback, this, _1));
-        // headImuMessageSubscriber_ = create_subscription<sensor_msgs::msg::Imu>(
-        //     rpiHatImuTopic_, rclcpp::SensorDataQoS(), std::bind(&TfSensorPublisherNode::imuHatMSgCallback, this,
-        //     _1));
-        // controllerImuMessageSubscriber_ = create_subscription<sensor_msgs::msg::Imu>(
-        //     rpiControllerImuTopic_, rclcpp::SensorDataQoS(),
-        // std::bind(&TfSensorPublisherNode::imuControllerMSgCallback, this, _1));
         controllerPressedSubscriber_ = create_subscription<ControllerPressedMsg>(
             rpiControllerPressedTopic_, rclcpp::SensorDataQoS(),
             std::bind(&TfSensorPublisherNode::controllerPressedCallback, this, _1));
@@ -268,11 +256,6 @@ class TfSensorPublisherNode : public rclcpp::Node
         t.transform.translation.z = teleopPose.pose.position.z;
         t.transform.rotation = teleopPose.pose.orientation;
         tfBroadcaster_->sendTransform(t);
-
-        // Compensation code (Tw_h lookup, Delta computation, etc.)
-        // stays exactly the same as in your current controllerPoseMsgCallback(),
-        // except now Tw_h is guaranteed to exist at `timeStamp` because
-        // publishHeadTFFromImu() just inserted it.
 
         t.transform.translation.x = teleopPose.pose.position.x;
         t.transform.translation.y = teleopPose.pose.position.y;
