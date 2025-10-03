@@ -589,6 +589,7 @@ class MetricsAnalysisNode : public rclcpp::Node
                              std::shared_ptr<std_srvs::srv::Trigger::Response> resp)
     {
         visualization_msgs::msg::Marker delete_msg;
+        delete_msg.header.frame_id = worldFrame_;
         delete_msg.action = visualization_msgs::msg::Marker::DELETEALL;
         markerPub_->publish(delete_msg);
         rvizMarkerTrajectory_.clear();
