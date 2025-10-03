@@ -3,6 +3,7 @@
 #include "std_msgs/msg/u_int64.hpp"
 #include "teleop_messages/msg/compensation_metrics.hpp"
 #include "teleop_messages/msg/controller_pose.hpp"
+#include "teleop_messages/msg/controller_pressed.hpp"
 #include "teleop_messages/msg/faessler_profiling.hpp"
 #include "teleop_messages/msg/led_pose_profiling.hpp"
 #include "teleop_messages/msg/pose_rpy.hpp"
@@ -54,6 +55,7 @@ using ControllerPoseMsg = teleop_messages::msg::ControllerPose;
 using PoseRPYMsg = teleop_messages::msg::PoseRPY;
 using PoseStatsMsg = teleop_messages::msg::PoseStats;
 using CompensationMetricsMsg = teleop_messages::msg::CompensationMetrics;
+using ControllerPressedMsg = teleop_messages::msg::ControllerPressed;
 
 class MetricsAnalysisNode : public rclcpp::Node
 {
@@ -80,6 +82,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr resetNeutralSrv_;
     rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr resetMetricsSrv_;
     rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr stopRecordingMetricsSrv_;
+    rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr togglePaintingSrv_;
 
     // ---- moving averages ----
     // Led pose profiling
@@ -130,6 +133,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Subscription<LedPoseProfilingMsg>::SharedPtr ledPoseProfilingSubscriber_;
     rclcpp::Subscription<FaesslerProfilingMsg>::SharedPtr faesslerProfilingSubscriber_;
     rclcpp::Subscription<ControllerPoseMsg>::SharedPtr opticalPoseSubscriber_; //< raw pose from rpi node
+    rclcpp::Subscription<ControllerPressedMsg>::SharedPtr controllerPressedSubscriber_;
 
     // ---- publishers ----
     // Faessler
@@ -167,6 +171,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     // poses
     rclcpp::Publisher<PoseRPYMsg>::SharedPtr opticalPosePub_;
     rclcpp::Publisher<PoseRPYMsg>::SharedPtr tfPosePub_;
+    rclcpp::Publisher<PoseRPYMsg>::SharedPtr controllerAlignedPub_;
     rclcpp::Publisher<PoseStatsMsg>::SharedPtr opticalPoseStatsPub_;
     rclcpp::Publisher<PoseStatsMsg>::SharedPtr tfPoseStatsPub_;
 
@@ -175,6 +180,10 @@ class MetricsAnalysisNode : public rclcpp::Node
 
     // recording control
     bool isRecording_ = true;
+
+    // painting control
+    bool isPainting_ = false;
+    bool isControllerPressed_ = false;
 
   public:
     MetricsAnalysisNode() : Node(NODE_NAME)
@@ -205,6 +214,9 @@ class MetricsAnalysisNode : public rclcpp::Node
         stopRecordingMetricsSrv_ = this->create_service<std_srvs::srv::Trigger>(
             "stop_metrics",
             std::bind(&MetricsAnalysisNode::handleStopRecording, this, std::placeholders::_1, std::placeholders::_2));
+        togglePaintingSrv_ = this->create_service<std_srvs::srv::Trigger>(
+            "stop_metrics",
+            std::bind(&MetricsAnalysisNode::handleTogglePainting, this, std::placeholders::_1, std::placeholders::_2));
 
         // Subscribers
         faesslerProfilingSubscriber_ = this->create_subscription<FaesslerProfilingMsg>(
@@ -213,6 +225,9 @@ class MetricsAnalysisNode : public rclcpp::Node
             "/rpi_led/profiling", 10, std::bind(&MetricsAnalysisNode::ledPoseProfilingMsgCallback, this, _1));
         opticalPoseSubscriber_ = this->create_subscription<ControllerPoseMsg>(
             "rpi_led/pose", rclcpp::SensorDataQoS(), std::bind(&MetricsAnalysisNode::opticalPoseMsgCallback, this, _1));
+        controllerPressedSubscriber_ = this->create_subscription<teleop_messages::msg ::ControllerPressed>(
+            "/rpi_button/pressed", rclcpp::SensorDataQoS(),
+            std::bind(&MetricsAnalysisNode::onControllerButtonMsg, this, _1));
 
         // --- Publishers ---
         // Faessler metrics
@@ -245,6 +260,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         // poses
         opticalPosePub_ = this->create_publisher<PoseRPYMsg>("metrics/optical_pose_rpy", 10);
         tfPosePub_ = this->create_publisher<PoseRPYMsg>("metrics/tf_pose_rpy", 10);
+        controllerAlignedPub_ = this->create_publisher<PoseRPYMsg>("metrics/tf_controller_aligned", 10);
         opticalPoseStatsPub_ = this->create_publisher<PoseStatsMsg>("metrics/optical_pose_stats", 10);
         tfPoseStatsPub_ = this->create_publisher<PoseStatsMsg>("metrics/tf_pose_stats", 10);
         // contour recovery
@@ -259,7 +275,16 @@ class MetricsAnalysisNode : public rclcpp::Node
   private:
     void timer33MsCallback() { printImuHatTuning(); }
 
-    void timer23MsCallback() { retransmitControllerTfPose(); }
+    void timer23MsCallback()
+    {
+        retransmitControllerTfPose();
+
+        if (isPainting_ && isControllerPressed_)
+        {
+            RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000, "WATCH OUT GANG WE PAINTING!");
+            rebroadcastControllerToolAligned();
+        }
+    }
 
     void printImuHatTuning()
     {
@@ -526,6 +551,23 @@ class MetricsAnalysisNode : public rclcpp::Node
 
         resp->success = true;
         resp->message = "Recording stopped";
+    }
+
+    void handleTogglePainting(const std::shared_ptr<std_srvs::srv::Trigger::Request>,
+                              std::shared_ptr<std_srvs::srv::Trigger::Response> resp)
+    {
+        isPainting_ = !isPainting_;
+
+        resp->success = true;
+
+        if (isPainting_)
+        {
+            resp->message = "Painting GO!";
+        }
+        else
+        {
+            resp->message = "Painting STOP!";
+        }
     }
 
     void opticalPoseMsgCallback(const ControllerPoseMsg::SharedPtr msg)
@@ -958,6 +1000,50 @@ class MetricsAnalysisNode : public rclcpp::Node
         std_msgs::msg::UInt64 msg;
         msg.data = static_cast<uint64_t>(count);
         pub->publish(msg);
+    }
+
+    void rebroadcastControllerToolAligned()
+    {
+        geometry_msgs::msg::TransformStamped tfStamped;
+
+        try
+        {
+            // Get latest transform of controller_tool_aligned w.r.t. world
+            tfStamped = tfBuffer_->lookupTransform(worldFrame_, "controller_tool_aligned", tf2::TimePointZero);
+
+            PoseRPYMsg poseMsg;
+            poseMsg.header = tfStamped.header;
+            poseMsg.x = tfStamped.transform.translation.x;
+            poseMsg.y = tfStamped.transform.translation.y;
+            poseMsg.z = tfStamped.transform.translation.z;
+
+            // Convert quaternion to RPY
+            tf2::Quaternion q;
+            tf2::fromMsg(tfStamped.transform.rotation, q);
+            double roll, pitch, yaw;
+            tf2::Matrix3x3(q).getRPY(roll, pitch, yaw);
+
+            poseMsg.roll = rad2deg(roll);
+            poseMsg.pitch = rad2deg(pitch);
+            poseMsg.yaw = rad2deg(yaw);
+
+            controllerAlignedPub_->publish(poseMsg);
+        }
+        catch (const tf2::TransformException &ex)
+        {
+            RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5000, "Could not transform %s to %s: %s",
+                                 worldFrame_.c_str(), "controller_tool_aligned", ex.what());
+        }
+    }
+
+    void onControllerButtonMsg(const ControllerPressedMsg::SharedPtr msg)
+    {
+        isControllerPressed_ = msg->is_pressed;
+
+        if (isControllerPressed_)
+        {
+            RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 2000, "Teleop ON!");
+        }
     }
 };
 } // namespace teleop_tracking
