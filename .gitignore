@@ -50,6 +50,3 @@ Makefile
 # Optional: exclude user config files
 *.user
 *.code-workspace
-
-# data logging
-*.csv
