@@ -192,7 +192,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         tfBuffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
         tfListener = std::make_shared<tf2_ros::TransformListener>(*tfBuffer_);
 
-        worldFrame_ = this->declare_parameter<std::string>("world_frame", "operator_world");
+        worldFrame_ = this->declare_parameter<std::string>("world_frame", "world");
         rawFrame_ = this->declare_parameter<std::string>("raw_frame", "controller_raw_world");
         compFrame_ = this->declare_parameter<std::string>("comp_frame", "controller_comp_frame");
         headBaseFrame_ = this->declare_parameter<std::string>("head_base_frame", "head_base");
