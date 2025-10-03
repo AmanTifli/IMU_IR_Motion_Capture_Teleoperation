@@ -287,7 +287,10 @@ class MetricsAnalysisNode : public rclcpp::Node
     }
 
   private:
-    void timer33MsCallback() { printImuHatTuning(); }
+    void timer33MsCallback()
+    {
+        // printImuHatTuning();
+    }
 
     void timer23MsCallback()
     {
@@ -299,6 +302,8 @@ class MetricsAnalysisNode : public rclcpp::Node
             rebroadcastTool0();
             rvizPaintTool0();
         }
+
+        // RCLCPP_INFO(this->get_logger(), "Painting %d isControllerPressed_: %d", isPainting_, isControllerPressed_);
     }
 
     void printImuHatTuning()
