@@ -215,7 +215,7 @@ class MetricsAnalysisNode : public rclcpp::Node
             "stop_metrics",
             std::bind(&MetricsAnalysisNode::handleStopRecording, this, std::placeholders::_1, std::placeholders::_2));
         togglePaintingSrv_ = this->create_service<std_srvs::srv::Trigger>(
-            "stop_metrics",
+            "toggle_painting",
             std::bind(&MetricsAnalysisNode::handleTogglePainting, this, std::placeholders::_1, std::placeholders::_2));
 
         // Subscribers
