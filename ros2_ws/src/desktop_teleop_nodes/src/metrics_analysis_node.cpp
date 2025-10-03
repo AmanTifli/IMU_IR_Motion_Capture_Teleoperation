@@ -588,7 +588,11 @@ class MetricsAnalysisNode : public rclcpp::Node
     void handleClearPainting(const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                              std::shared_ptr<std_srvs::srv::Trigger::Response> resp)
     {
+        visualization_msgs::msg::Marker delete_msg;
+        delete_msg.action = visualization_msgs::msg::Marker::DELETEALL;
+        markerPub_->publish(delete_msg);
         rvizMarkerTrajectory_.clear();
+
         resp->success = true;
         resp->message = "Clear painting markers";
     }
