@@ -541,7 +541,7 @@
         },
         {
           "timestampMethod": "receiveTime",
-          "value": "/metrics/head_compensation.dx_raw",
+          "value": "/metrics/head_compensation.dy_comp",
           "enabled": true,
           "color": "#04ff00",
           "xValuePath": "/metrics/head_compensation.head_pitch_deg",
@@ -616,8 +616,64 @@
       "sidebarDimension": 240,
       "foxglovePanelTitle": "Z-Axis raw"
     },
+    "Image!32tf2ao": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/rpi_led/debug_image/compressed"
+      },
+      "foxglovePanelTitle": ""
+    },
+    "Plot!1kw2zbf": {
+      "paths": [],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
     "Tab!7r3fjg": {
-      "activeTabIdx": 4,
+      "activeTabIdx": 5,
       "tabs": [
         {
           "title": "Teleop control",
@@ -780,21 +836,43 @@
                 "first": "Plot!3wiw38d",
                 "second": "Plot!7jqqjz",
                 "direction": "column",
-                "splitPercentage": 50.46728971962617
+                "splitPercentage": 59.42631102075093
               },
               "second": {
                 "first": "Plot!23oq47s",
                 "second": "Plot!1pqz4dz",
-                "direction": "column"
+                "direction": "column",
+                "splitPercentage": 59.59536805816445
               },
               "direction": "row",
-              "splitPercentage": 50.46826222684704
+              "splitPercentage": 36.96857670979667
             },
             "direction": "column",
-            "splitPercentage": 46.263345195729535
+            "splitPercentage": 51.633986928104584
+          }
+        },
+        {
+          "title": "Painting pose recording",
+          "layout": {
+            "first": {
+              "first": "Image!32tf2ao",
+              "second": "RawMessages!1buxnoy",
+              "direction": "row",
+              "splitPercentage": 62.10720887245841
+            },
+            "second": "Plot!1kw2zbf",
+            "direction": "column"
           }
         }
       ]
+    },
+    "RawMessages!1buxnoy": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/tf_controller_aligned",
+      "fontSize": 12
     }
   },
   "globalVariables": {
