@@ -86,6 +86,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr resetMetricsSrv_;
     rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr stopRecordingMetricsSrv_;
     rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr togglePaintingSrv_;
+    rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr clearPaintingSrv_;
 
     // ---- moving averages ----
     // Led pose profiling
@@ -224,6 +225,9 @@ class MetricsAnalysisNode : public rclcpp::Node
         togglePaintingSrv_ = this->create_service<std_srvs::srv::Trigger>(
             "toggle_painting",
             std::bind(&MetricsAnalysisNode::handleTogglePainting, this, std::placeholders::_1, std::placeholders::_2));
+        clearPaintingSrv_ = this->create_service<std_srvs::srv::Trigger>(
+            "clear_painting",
+            std::bind(&MetricsAnalysisNode::handleTogglePainting, this, std::placeholders::_1, std::placeholders::_2));
 
         // Subscribers
         faesslerProfilingSubscriber_ = this->create_subscription<FaesslerProfilingMsg>(
@@ -293,6 +297,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         {
             RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000, "WATCH OUT GANG WE PAINTING!");
             rebroadcastTool0();
+            rvizPaintTool0();
         }
     }
 
@@ -576,9 +581,16 @@ class MetricsAnalysisNode : public rclcpp::Node
         }
         else
         {
-            rvizMarkerTrajectory_.clear();
             resp->message = "Painting STOP!";
         }
+    }
+
+    void handleClearPainting(const std::shared_ptr<std_srvs::srv::Trigger::Request>,
+                             std::shared_ptr<std_srvs::srv::Trigger::Response> resp)
+    {
+        rvizMarkerTrajectory_.clear();
+        resp->success = true;
+        resp->message = "Clear painting markers";
     }
 
     void opticalPoseMsgCallback(const ControllerPoseMsg::SharedPtr msg)
