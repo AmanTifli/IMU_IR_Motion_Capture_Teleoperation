@@ -171,7 +171,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     // poses
     rclcpp::Publisher<PoseRPYMsg>::SharedPtr opticalPosePub_;
     rclcpp::Publisher<PoseRPYMsg>::SharedPtr tfPosePub_;
-    rclcpp::Publisher<PoseRPYMsg>::SharedPtr controllerAlignedPub_;
+    rclcpp::Publisher<PoseRPYMsg>::SharedPtr tool0Pub_;
     rclcpp::Publisher<PoseStatsMsg>::SharedPtr opticalPoseStatsPub_;
     rclcpp::Publisher<PoseStatsMsg>::SharedPtr tfPoseStatsPub_;
 
@@ -260,7 +260,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         // poses
         opticalPosePub_ = this->create_publisher<PoseRPYMsg>("metrics/optical_pose_rpy", 10);
         tfPosePub_ = this->create_publisher<PoseRPYMsg>("metrics/tf_pose_rpy", 10);
-        controllerAlignedPub_ = this->create_publisher<PoseRPYMsg>("metrics/tf_controller_aligned", 10);
+        tool0Pub_ = this->create_publisher<PoseRPYMsg>("metrics/tf_tool0", 10);
         opticalPoseStatsPub_ = this->create_publisher<PoseStatsMsg>("metrics/optical_pose_stats", 10);
         tfPoseStatsPub_ = this->create_publisher<PoseStatsMsg>("metrics/tf_pose_stats", 10);
         // contour recovery
@@ -282,7 +282,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         if (isPainting_ && isControllerPressed_)
         {
             RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000, "WATCH OUT GANG WE PAINTING!");
-            rebroadcastControllerToolAligned();
+            rebroadcastTool0();
         }
     }
 
@@ -436,7 +436,7 @@ class MetricsAnalysisNode : public rclcpp::Node
 
         try
         {
-            tfStamped = tfBuffer_->lookupTransform("controller_comp_frame", "operator_world",
+            tfStamped = tfBuffer_->lookupTransform("controller_comp_frame", worldFrame_,
                                                    tf2::TimePointZero); // get latest available transform
 
             PoseRPYMsg poseMsg;
@@ -478,7 +478,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         catch (const tf2::TransformException &ex)
         {
             RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5000, "Could not transform %s to %s: %s",
-                                 "operator_world", "controller_comp_frame", ex.what());
+                                 worldFrame_.c_str(), "controller_comp_frame", ex.what());
         }
     };
 
@@ -1002,14 +1002,14 @@ class MetricsAnalysisNode : public rclcpp::Node
         pub->publish(msg);
     }
 
-    void rebroadcastControllerToolAligned()
+    void rebroadcastTool0()
     {
         geometry_msgs::msg::TransformStamped tfStamped;
 
         try
         {
-            // Get latest transform of controller_tool_aligned w.r.t. world
-            tfStamped = tfBuffer_->lookupTransform(worldFrame_, "controller_tool_aligned", tf2::TimePointZero);
+            // Get latest transform of tool0 w.r.t. world
+            tfStamped = tfBuffer_->lookupTransform(worldFrame_, "tool0", tf2::TimePointZero);
 
             PoseRPYMsg poseMsg;
             poseMsg.header = tfStamped.header;
@@ -1027,12 +1027,12 @@ class MetricsAnalysisNode : public rclcpp::Node
             poseMsg.pitch = rad2deg(pitch);
             poseMsg.yaw = rad2deg(yaw);
 
-            controllerAlignedPub_->publish(poseMsg);
+            tool0Pub_->publish(poseMsg);
         }
         catch (const tf2::TransformException &ex)
         {
             RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5000, "Could not transform %s to %s: %s",
-                                 worldFrame_.c_str(), "controller_tool_aligned", ex.what());
+                                 worldFrame_.c_str(), "tool0", ex.what());
         }
     }
 
