@@ -10,6 +10,7 @@
 #include "teleop_messages/msg/pose_stats.hpp"
 #include "tf2_ros/buffer.h"
 #include "tf2_ros/transform_listener.h"
+#include "visualization_msgs/msg/marker.hpp"
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <limits>
 #include <rclcpp/logging.hpp>
@@ -27,6 +28,7 @@
 #include <tf2/LinearMath/Transform.h>
 #include <tf2/time.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+#include <visualization_msgs/msg/marker.hpp>
 
 namespace
 {
@@ -56,6 +58,7 @@ using PoseRPYMsg = teleop_messages::msg::PoseRPY;
 using PoseStatsMsg = teleop_messages::msg::PoseStats;
 using CompensationMetricsMsg = teleop_messages::msg::CompensationMetrics;
 using ControllerPressedMsg = teleop_messages::msg::ControllerPressed;
+using RvizMarkerMsg = visualization_msgs::msg::Marker;
 
 class MetricsAnalysisNode : public rclcpp::Node
 {
@@ -185,6 +188,10 @@ class MetricsAnalysisNode : public rclcpp::Node
     bool isPainting_ = false;
     bool isControllerPressed_ = false;
 
+    // Rviz Marker Drawing
+    rclcpp::Publisher<RvizMarkerMsg>::SharedPtr markerPub_;
+    std::vector<geometry_msgs::msg::Point> rvizMarkerTrajectory_;
+
   public:
     MetricsAnalysisNode() : Node(NODE_NAME)
     {
@@ -268,6 +275,9 @@ class MetricsAnalysisNode : public rclcpp::Node
         recoverToMaxDetPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/recover_to_max", 10);
         // head compensation metrics
         headCompMetricsPub_ = this->create_publisher<CompensationMetricsMsg>("metrics/head_compensation", 10);
+
+        // Marker Publisher for rviz visualization
+        markerPub_ = this->create_publisher<visualization_msgs::msg::Marker>("/marker/tool0_path", 10);
 
         RCLCPP_INFO(this->get_logger(), "Metrics node initialized");
     }
@@ -566,6 +576,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         }
         else
         {
+            rvizMarkerTrajectory_.clear();
             resp->message = "Painting STOP!";
         }
     }
@@ -1028,6 +1039,52 @@ class MetricsAnalysisNode : public rclcpp::Node
             poseMsg.yaw = rad2deg(yaw);
 
             tool0Pub_->publish(poseMsg);
+        }
+        catch (const tf2::TransformException &ex)
+        {
+            RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5000, "Could not transform %s to %s: %s",
+                                 worldFrame_.c_str(), "tool0", ex.what());
+        }
+    }
+
+    void rvizPaintTool0()
+    {
+        geometry_msgs::msg::TransformStamped tfStamped;
+
+        try
+        {
+            // Get latest transform of tool0 w.r.t. world
+            tfStamped = tfBuffer_->lookupTransform(worldFrame_, "tool0", tf2::TimePointZero);
+
+            visualization_msgs::msg::Marker lineStrip;
+            lineStrip.header.frame_id = worldFrame_; // same frame as tf
+            lineStrip.header.stamp = this->get_clock()->now();
+            lineStrip.ns = "tool0_trace";
+            lineStrip.id = 0;
+            lineStrip.type = visualization_msgs::msg::Marker::LINE_STRIP;
+            lineStrip.action = visualization_msgs::msg::Marker::ADD;
+
+            // Line thickness
+            lineStrip.scale.x = 0.005;
+
+            // Color (red, fully opaque)
+            lineStrip.color.r = 1.0;
+            lineStrip.color.g = 0.0;
+            lineStrip.color.b = 0.0;
+            lineStrip.color.a = 1.0;
+
+            // Append the current tool0 position
+            geometry_msgs::msg::Point p;
+            p.x = tfStamped.transform.translation.x;
+            p.y = tfStamped.transform.translation.y;
+            p.z = tfStamped.transform.translation.z;
+            lineStrip.points.push_back(p);
+
+            rvizMarkerTrajectory_.push_back(p);
+            lineStrip.points = rvizMarkerTrajectory_;
+
+            // Publish
+            markerPub_->publish(lineStrip);
         }
         catch (const tf2::TransformException &ex)
         {

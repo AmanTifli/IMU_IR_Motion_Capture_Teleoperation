@@ -19,6 +19,7 @@ find_package(Eigen3 REQUIRED)
 find_package(teleop_messages REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
+find_package(visualization_msgs REQUIRED)
 
 # TF deps
 find_package(tf2 REQUIRED)
@@ -81,7 +82,8 @@ ament_target_dependencies(
   tf2_geometry_msgs
   sensor_msgs
   std_srvs
-  moveit_msgs)
+  moveit_msgs
+  visualization_msgs)
 
 # ----- gui data node -----
 add_executable(gui_data_node src/gui_data_node.cpp)
