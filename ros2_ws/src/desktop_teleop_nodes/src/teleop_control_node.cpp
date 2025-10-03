@@ -43,7 +43,6 @@ class TeleopControlNode : public rclcpp::Node
     // movement scaling
     double translationScaleFactor_;
     double rotationScaleFactor_;
-    double depthFactor_ = 0.3; //< depth changes tend to be overestimated
 
   public:
     TeleopControlNode() : Node(NODE_NAME)
@@ -52,7 +51,7 @@ class TeleopControlNode : public rclcpp::Node
         tfWorldFrame_ = this->declare_parameter<std::string>("world_frame", "operator_world");
         tfControllerFrame_ = this->declare_parameter<std::string>("controller_frame", "controller_tool_aligned");
         buttonPressedTopic_ = this->declare_parameter<std::string>("button_pressed_topic", "/rpi_button/pressed");
-        translationScaleFactor_ = this->declare_parameter<double>("translation_scale_factor", 1000.0);
+        translationScaleFactor_ = this->declare_parameter<double>("translation_scale_factor", 200.0);
         rotationScaleFactor_ = this->declare_parameter<double>("rotation_scale_factor", 1.0);
 
         // tf2 initialization
@@ -130,7 +129,7 @@ class TeleopControlNode : public rclcpp::Node
 
                 double moveX = deltaX * translationScaleFactor_;
                 double moveY = deltaY * translationScaleFactor_;
-                double moveZ = deltaZ * (translationScaleFactor_)*depthFactor_;
+                double moveZ = deltaZ * (translationScaleFactor_);
 
                 twistMsg.twist.linear.x = moveX;
                 twistMsg.twist.linear.y = moveY;
