@@ -227,7 +227,7 @@ class MetricsAnalysisNode : public rclcpp::Node
             std::bind(&MetricsAnalysisNode::handleTogglePainting, this, std::placeholders::_1, std::placeholders::_2));
         clearPaintingSrv_ = this->create_service<std_srvs::srv::Trigger>(
             "clear_painting",
-            std::bind(&MetricsAnalysisNode::handleTogglePainting, this, std::placeholders::_1, std::placeholders::_2));
+            std::bind(&MetricsAnalysisNode::handleClearPainting, this, std::placeholders::_1, std::placeholders::_2));
 
         // Subscribers
         faesslerProfilingSubscriber_ = this->create_subscription<FaesslerProfilingMsg>(
