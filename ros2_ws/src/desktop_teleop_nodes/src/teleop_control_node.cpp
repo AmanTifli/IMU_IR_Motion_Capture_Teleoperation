@@ -129,6 +129,8 @@ class TeleopControlNode : public rclcpp::Node
 
                 double moveX = deltaX * translationScaleFactor_;
                 double moveY = deltaY * translationScaleFactor_;
+
+                // pose estimation tends to overestimate depth changes
                 double moveZ = deltaZ * (translationScaleFactor_) * 0.3;
 
                 twistMsg.twist.linear.x = moveX;
