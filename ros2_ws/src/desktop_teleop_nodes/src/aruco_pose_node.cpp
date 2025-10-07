@@ -191,15 +191,16 @@ class ArucoPoseNode : public rclcpp::Node
 
         resp->success = true;
         resp->message = "Aruco running averages reset.";
+        running_ = true;
         RCLCPP_INFO(this->get_logger(), "%s", resp->message.c_str());
     }
 
     void handleStop(const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                     std::shared_ptr<std_srvs::srv::Trigger::Response> resp)
     {
-        running_ = !running_;
+        running_ = false;
         resp->success = true;
-        resp->message = running_ ? "Aruco tracking resumed." : "Aruco tracking stopped (averages frozen).";
+        resp->message = "Aruco tracking stopped (averages frozen).";
         RCLCPP_INFO(this->get_logger(), "%s", resp->message.c_str());
     }
 };
