@@ -97,9 +97,11 @@ ament_target_dependencies(gui_data_node rclcpp std_msgs moveit_msgs)
 # ----- AruCo pose node -----
 add_executable(aruco_pose_node src/aruco_pose_node.cpp)
 target_include_directories(
-  aruco_pose_node PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-                         $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
-target_link_libraries(aruco_pose_node)
+  aruco_pose_node
+  PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+         $<INSTALL_INTERFACE:include/${PROJECT_NAME}> ${EIGEN3_INCLUDE_DIRS})
+target_compile_features(aruco_pose_node PUBLIC c_std_99 cxx_std_17) # Require
+# C99
 ament_target_dependencies(
   aruco_pose_node
   rclcpp
@@ -108,6 +110,16 @@ ament_target_dependencies(
   cv_bridge
   ament_index_cpp
   Eigen3)
+
+# add_executable(rpi_led_node src/rpi_led_tracking_node.cpp)
+# target_include_directories( rpi_led_node PUBLIC
+# $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+# $<INSTALL_INTERFACE:include/${PROJECT_NAME}> ${EIGEN3_INCLUDE_DIRS})
+# target_compile_features(rpi_led_node PUBLIC c_std_99 cxx_std_17) # Require C99
+# # and C++17
+#
+# ament_target_dependencies( rpi_led_node rclcpp std_msgs image_transport OpenCV
+# cv_bridge ament_index_cpp motion_estimation teleop_messages)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
