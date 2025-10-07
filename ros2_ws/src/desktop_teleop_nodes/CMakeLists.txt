@@ -94,6 +94,21 @@ target_include_directories(
 target_link_libraries(gui_data_node)
 ament_target_dependencies(gui_data_node rclcpp std_msgs moveit_msgs)
 
+# ----- AruCo pose node -----
+add_executable(aruco_pose_node src/aruco_pose_node.cpp)
+target_include_directories(
+  aruco_pose_node PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+                         $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
+target_link_libraries(aruco_pose_node)
+ament_target_dependencies(
+  aruco_pose_node
+  rclcpp
+  sensor_msgs
+  OpenCV
+  cv_bridge
+  ament_index_cpp
+  Eigen3)
+
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights comment the
@@ -110,6 +125,7 @@ install(TARGETS tf_sensor_publisher_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS teleop_control_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS metrics_analysis_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS gui_data_node DESTINATION lib/${PROJECT_NAME})
+install(TARGETS aruco_pose_node DESTINATION lib/${PROJECT_NAME})
 install(FILES webcam_camera_calibration.yaml DESTINATION share/${PROJECT_NAME})
 
 ament_package()
