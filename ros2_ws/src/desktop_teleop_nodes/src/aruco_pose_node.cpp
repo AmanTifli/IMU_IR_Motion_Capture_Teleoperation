@@ -98,12 +98,12 @@ class ArucoPoseNode : public rclcpp::Node
 
                 auto [avg, stddev] = computeStats();
 
-                RCLCPP_INFO(this->get_logger(), "Marker %d: Pos [%.3f, %.3f, %.3f] m | RPY [%.1f°, %.1f°, %.1f°]",
+                RCLCPP_INFO(this->get_logger(), "Marker %d: Pos [%.3f, %.3f, %.3f] m | RPY [%.3f°, %.3f°, %.3f°]",
                             ids[i], t.x(), t.y(), t.z(), roll, pitch, yaw);
 
                 RCLCPP_INFO(this->get_logger(),
                             "Running Avg [X %.3f±%.3f, Y %.3f±%.3f, Z %.3f±%.3f, "
-                            "R %.1f°±%.1f°, P %.1f°±%.1f°, Y %.1f°±%.1f°]",
+                            "R %.3f°±%.3f°, P %.3f°±%.3f°, Y %.3f°±%.3f°]",
                             avg[0], stddev[0], avg[1], stddev[1], avg[2], stddev[2], avg[3], stddev[3], avg[4],
                             stddev[4], avg[5], stddev[5]);
             }
