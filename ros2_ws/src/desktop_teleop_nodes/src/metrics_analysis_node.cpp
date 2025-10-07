@@ -200,6 +200,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Time firstTool0MoveTimestamp_;
     bool tool0HasMoved_ = false;
     geometry_msgs::msg::Transform lastTool0Transform_;
+    rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr teleopLatencyPub_;
 
   public:
     MetricsAnalysisNode() : Node(NODE_NAME)
@@ -287,6 +288,8 @@ class MetricsAnalysisNode : public rclcpp::Node
         recoverToMaxDetPub_ = this->create_publisher<std_msgs::msg::UInt64>("metrics/recover_to_max", 10);
         // head compensation metrics
         headCompMetricsPub_ = this->create_publisher<CompensationMetricsMsg>("metrics/head_compensation", 10);
+        // teleop button press latency
+        teleopLatencyPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/teleop_latency_ms", 10);
 
         // Marker Publisher for rviz visualization
         markerPub_ = this->create_publisher<visualization_msgs::msg::Marker>("/marker/tool0_path", 10);
@@ -1086,6 +1089,10 @@ class MetricsAnalysisNode : public rclcpp::Node
                     double latency_ms = (firstTool0MoveTimestamp_ - pressTimestamp_).seconds() * 1000.0;
                     RCLCPP_INFO(this->get_logger(), "First tool0 movement detected at %.6f (latency = %.2f ms)",
                                 firstTool0MoveTimestamp_.seconds(), latency_ms);
+
+                    std_msgs::msg::Float32 latencyMsg;
+                    latencyMsg.data = static_cast<float>(latency_ms);
+                    teleopLatencyPub_->publish(latencyMsg);
                 }
             }
 
