@@ -109,7 +109,8 @@ ament_target_dependencies(
   OpenCV
   cv_bridge
   ament_index_cpp
-  Eigen3)
+  Eigen3
+  std_srvs)
 
 # add_executable(rpi_led_node src/rpi_led_tracking_node.cpp)
 # target_include_directories( rpi_led_node PUBLIC
