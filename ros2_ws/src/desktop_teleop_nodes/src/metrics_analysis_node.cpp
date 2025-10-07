@@ -193,6 +193,14 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Publisher<RvizMarkerMsg>::SharedPtr markerPub_;
     std::vector<geometry_msgs::msg::Point> rvizMarkerTrajectory_;
 
+    // teleop button to movement latency
+    bool buttonPreviouslyPressed_ = false;
+    bool latencyStartCaptured_ = false;
+    rclcpp::Time pressTimestamp_;
+    rclcpp::Time firstTool0MoveTimestamp_;
+    bool tool0HasMoved_ = false;
+    geometry_msgs::msg::Transform lastTool0Transform_;
+
   public:
     MetricsAnalysisNode() : Node(NODE_NAME)
     {
@@ -1061,6 +1069,28 @@ class MetricsAnalysisNode : public rclcpp::Node
             poseMsg.yaw = rad2deg(yaw);
 
             tool0Pub_->publish(poseMsg);
+
+            // -------------------------- BUTTON PRESS TO TELEOP LATENCY START --------------------------
+            if (latencyStartCaptured_ && !tool0HasMoved_)
+            {
+                // Compare current tool0 pose to previous one
+                double dx = tfStamped.transform.translation.x - lastTool0Transform_.translation.x;
+                double dy = tfStamped.transform.translation.y - lastTool0Transform_.translation.y;
+                double dz = tfStamped.transform.translation.z - lastTool0Transform_.translation.z;
+                double movementNorm = std::sqrt(dx * dx + dy * dy + dz * dz);
+
+                if (movementNorm > 1e-4)
+                { // threshold for any detectable movement
+                    firstTool0MoveTimestamp_ = this->now();
+                    tool0HasMoved_ = true;
+                    double latency_ms = (firstTool0MoveTimestamp_ - pressTimestamp_).seconds() * 1000.0;
+                    RCLCPP_INFO(this->get_logger(), "First tool0 movement detected at %.6f (latency = %.2f ms)",
+                                firstTool0MoveTimestamp_.seconds(), latency_ms);
+                }
+            }
+
+            lastTool0Transform_ = tfStamped.transform;
+            // -------------------------- BUTTON PRESS TO TELEOP LATENCY END --------------------------
         }
         catch (const tf2::TransformException &ex)
         {
@@ -1123,6 +1153,17 @@ class MetricsAnalysisNode : public rclcpp::Node
         {
             RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 2000, "Teleop ON!");
         }
+
+        // -------------------------- BUTTON PRESS TO TELEOP LATENCY --------------------------
+        if (isControllerPressed_ && !buttonPreviouslyPressed_)
+        {
+            // rising edge detected
+            pressTimestamp_ = this->now();
+            latencyStartCaptured_ = true;
+            tool0HasMoved_ = false;
+            RCLCPP_INFO(this->get_logger(), "Button pressed at %.6f", pressTimestamp_.seconds());
+        }
+        buttonPreviouslyPressed_ = isControllerPressed_;
     }
 };
 } // namespace teleop_tracking
