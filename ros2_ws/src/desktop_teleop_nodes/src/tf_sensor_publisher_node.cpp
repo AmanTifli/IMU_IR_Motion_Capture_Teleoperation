@@ -372,6 +372,19 @@ class TfSensorPublisherNode : public rclcpp::Node
             Tw_ctl_aligned.transform = tf2::toMsg(T_aligned);
 
             tfBroadcaster_->sendTransform(Tw_ctl_aligned);
+
+            // ----- uncompensated but tool aligned (for comparison analysis) -----
+            TransformStamped Tw_ctl_aligned_uncompped;
+            Tw_ctl_aligned.header.stamp = timeStamp;
+            Tw_ctl_aligned.header.frame_id = tfWorldFrameName_;
+            Tw_ctl_aligned.child_frame_id = "controller_tool_aligned_uncompped";
+
+            tf2::Transform T_raw;
+            tf2::fromMsg(Tw_ctl_raw.transform, T_raw);
+
+            tf2::Transform T_raw_aligned = T_raw * T_rot;
+            Tw_ctl_aligned_uncompped.transform = tf2::toMsg(T_raw_aligned);
+            tfBroadcaster_->sendTransform(Tw_ctl_aligned_uncompped);
         }
     }
 

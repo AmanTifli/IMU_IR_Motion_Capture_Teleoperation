@@ -190,8 +190,10 @@ class MetricsAnalysisNode : public rclcpp::Node
     bool isControllerPressed_ = false;
 
     // Rviz Marker Drawing
-    rclcpp::Publisher<RvizMarkerMsg>::SharedPtr markerPub_;
+    rclcpp::Publisher<RvizMarkerMsg>::SharedPtr teleopMarkerPub_;
+    rclcpp::Publisher<RvizMarkerMsg>::SharedPtr rawMarkerPub_;
     std::vector<geometry_msgs::msg::Point> rvizMarkerTrajectory_;
+    std::vector<geometry_msgs::msg::Point> rvizRawMarkerTrajectory_;
 
     // teleop button to movement latency
     bool buttonPreviouslyPressed_ = false;
@@ -292,7 +294,8 @@ class MetricsAnalysisNode : public rclcpp::Node
         teleopLatencyPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/teleop_latency_ms", 10);
 
         // Marker Publisher for rviz visualization
-        markerPub_ = this->create_publisher<visualization_msgs::msg::Marker>("/marker/tool0_path", 10);
+        teleopMarkerPub_ = this->create_publisher<visualization_msgs::msg::Marker>("/marker/tool0_path", 10);
+        rawMarkerPub_ = this->create_publisher<visualization_msgs::msg::Marker>("/marker/tool0_raw_path", 10);
 
         RCLCPP_INFO(this->get_logger(), "Metrics node initialized");
     }
@@ -607,8 +610,10 @@ class MetricsAnalysisNode : public rclcpp::Node
         visualization_msgs::msg::Marker delete_msg;
         delete_msg.header.frame_id = worldFrame_;
         delete_msg.action = visualization_msgs::msg::Marker::DELETEALL;
-        markerPub_->publish(delete_msg);
+        teleopMarkerPub_->publish(delete_msg);
+        rawMarkerPub_->publish(delete_msg);
         rvizMarkerTrajectory_.clear();
+        rvizRawMarkerTrajectory_.clear();
 
         resp->success = true;
         resp->message = "Clear painting markers";
@@ -1128,7 +1133,7 @@ class MetricsAnalysisNode : public rclcpp::Node
             lineStrip.action = visualization_msgs::msg::Marker::ADD;
 
             // Line thickness
-            lineStrip.scale.x = 0.005;
+            lineStrip.scale.x = 0.01;
 
             // Color (red, fully opaque)
             lineStrip.color.r = 1.0;
@@ -1147,12 +1152,59 @@ class MetricsAnalysisNode : public rclcpp::Node
             lineStrip.points = rvizMarkerTrajectory_;
 
             // Publish
-            markerPub_->publish(lineStrip);
+            teleopMarkerPub_->publish(lineStrip);
         }
         catch (const tf2::TransformException &ex)
         {
             RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5000, "Could not transform %s to %s: %s",
                                  worldFrame_.c_str(), "tool0", ex.what());
+        }
+    }
+
+    void rvizPaintTool0Uncompped()
+    {
+        geometry_msgs::msg::TransformStamped tfStamped;
+        std::string targetFrameName = "controller_tool_aligned_uncompped";
+
+        try
+        {
+            // Get latest transform of raw tool0 w.r.t. world
+            tfStamped = tfBuffer_->lookupTransform(worldFrame_, targetFrameName, tf2::TimePointZero);
+
+            visualization_msgs::msg::Marker lineStrip;
+            lineStrip.header.frame_id = worldFrame_; // same frame as tf
+            lineStrip.header.stamp = this->get_clock()->now();
+            lineStrip.ns = "tool0_trace";
+            lineStrip.id = 1;
+            lineStrip.type = visualization_msgs::msg::Marker::LINE_STRIP;
+            lineStrip.action = visualization_msgs::msg::Marker::ADD;
+
+            // Line thickness
+            lineStrip.scale.x = 0.01;
+
+            // Color (red, fully opaque)
+            lineStrip.color.r = 1.0;
+            lineStrip.color.g = 1.0;
+            lineStrip.color.b = 0.0;
+            lineStrip.color.a = 1.0;
+
+            // Append the current raw tool0 position
+            geometry_msgs::msg::Point p;
+            p.x = tfStamped.transform.translation.x;
+            p.y = tfStamped.transform.translation.y;
+            p.z = tfStamped.transform.translation.z;
+            lineStrip.points.push_back(p);
+
+            rvizRawMarkerTrajectory_.push_back(p);
+            lineStrip.points = rvizRawMarkerTrajectory_;
+
+            // Publish
+            teleopMarkerPub_->publish(lineStrip);
+        }
+        catch (const tf2::TransformException &ex)
+        {
+            RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5000, "Could not transform %s to %s: %s",
+                                 worldFrame_.c_str(), targetFrameName.c_str(), ex.what());
         }
     }
 
