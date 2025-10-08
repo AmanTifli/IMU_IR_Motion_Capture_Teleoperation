@@ -1094,6 +1094,10 @@ class MetricsAnalysisNode : public rclcpp::Node
                     latencyMsg.data = static_cast<float>(latency_ms);
                     teleopLatencyPub_->publish(latencyMsg);
                 }
+                else
+                {
+                    RCLCPP_INFO(this->get_logger(), "Not enough movement for button teleop measurement!");
+                }
             }
 
             lastTool0Transform_ = tfStamped.transform;
@@ -1165,7 +1169,7 @@ class MetricsAnalysisNode : public rclcpp::Node
         if (isControllerPressed_ && !buttonPreviouslyPressed_)
         {
             // rising edge detected
-            pressTimestamp_ = this->now();
+            pressTimestamp_ = msg->header.stamp;
             latencyStartCaptured_ = true;
             tool0HasMoved_ = false;
             RCLCPP_INFO(this->get_logger(), "Button pressed at %.6f", pressTimestamp_.seconds());
