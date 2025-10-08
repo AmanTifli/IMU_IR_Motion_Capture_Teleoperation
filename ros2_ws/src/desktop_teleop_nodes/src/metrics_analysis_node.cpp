@@ -315,6 +315,7 @@ class MetricsAnalysisNode : public rclcpp::Node
             RCLCPP_INFO_THROTTLE(this->get_logger(), *(this->get_clock()), 1000, "WATCH OUT GANG WE PAINTING!");
             rebroadcastTool0();
             rvizPaintTool0();
+            rvizPaintTool0Uncompped();
         }
 
         // RCLCPP_INFO(this->get_logger(), "Painting %d isControllerPressed_: %d", isPainting_, isControllerPressed_);
@@ -1163,18 +1164,31 @@ class MetricsAnalysisNode : public rclcpp::Node
 
     void rvizPaintTool0Uncompped()
     {
-        geometry_msgs::msg::TransformStamped tfStamped;
+        geometry_msgs::msg::TransformStamped rawTf, tool0Tf;
         std::string targetFrameName = "controller_tool_aligned_uncompped";
 
         try
         {
-            // Get latest transform of raw tool0 w.r.t. world
-            tfStamped = tfBuffer_->lookupTransform(worldFrame_, targetFrameName, tf2::TimePointZero);
+            // Lookup uncompensated and compensated transforms in world frame
+            rawTf = tfBuffer_->lookupTransform(worldFrame_, targetFrameName, tf2::TimePointZero);
+            tool0Tf = tfBuffer_->lookupTransform(worldFrame_, "tool0", tf2::TimePointZero);
 
+            // Convert to tf2 transforms for math
+            tf2::Transform raw, comp;
+            tf2::fromMsg(rawTf.transform, raw);
+            tf2::fromMsg(tool0Tf.transform, comp);
+
+            // Compute translation offset between raw and compensated
+            tf2::Vector3 offset = raw.getOrigin() - comp.getOrigin();
+
+            // Subtract offset to align raw trajectory visually with tool0
+            tf2::Vector3 corrected = raw.getOrigin() - offset;
+
+            // Fill the visualization marker
             visualization_msgs::msg::Marker lineStrip;
-            lineStrip.header.frame_id = worldFrame_; // same frame as tf
+            lineStrip.header.frame_id = worldFrame_;
             lineStrip.header.stamp = this->get_clock()->now();
-            lineStrip.ns = "tool0_trace";
+            lineStrip.ns = "tool0_uncomp_trace";
             lineStrip.id = 1;
             lineStrip.type = visualization_msgs::msg::Marker::LINE_STRIP;
             lineStrip.action = visualization_msgs::msg::Marker::ADD;
@@ -1182,24 +1196,24 @@ class MetricsAnalysisNode : public rclcpp::Node
             // Line thickness
             lineStrip.scale.x = 0.01;
 
-            // Color (red, fully opaque)
+            // Color (bright yellow)
             lineStrip.color.r = 1.0;
             lineStrip.color.g = 1.0;
             lineStrip.color.b = 0.0;
             lineStrip.color.a = 1.0;
 
-            // Append the current raw tool0 position
+            // Append corrected point
             geometry_msgs::msg::Point p;
-            p.x = tfStamped.transform.translation.x;
-            p.y = tfStamped.transform.translation.y;
-            p.z = tfStamped.transform.translation.z;
+            p.x = corrected.x();
+            p.y = corrected.y();
+            p.z = corrected.z();
             lineStrip.points.push_back(p);
 
             rvizRawMarkerTrajectory_.push_back(p);
             lineStrip.points = rvizRawMarkerTrajectory_;
 
             // Publish
-            teleopMarkerPub_->publish(lineStrip);
+            rawMarkerPub_->publish(lineStrip);
         }
         catch (const tf2::TransformException &ex)
         {

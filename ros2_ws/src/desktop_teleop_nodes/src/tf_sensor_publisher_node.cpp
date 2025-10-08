@@ -375,9 +375,9 @@ class TfSensorPublisherNode : public rclcpp::Node
 
             // ----- uncompensated but tool aligned (for comparison analysis) -----
             TransformStamped Tw_ctl_aligned_uncompped;
-            Tw_ctl_aligned.header.stamp = timeStamp;
-            Tw_ctl_aligned.header.frame_id = tfWorldFrameName_;
-            Tw_ctl_aligned.child_frame_id = "controller_tool_aligned_uncompped";
+            Tw_ctl_aligned_uncompped.header.stamp = timeStamp;
+            Tw_ctl_aligned_uncompped.header.frame_id = tfWorldFrameName_;
+            Tw_ctl_aligned_uncompped.child_frame_id = "controller_tool_aligned_uncompped";
 
             tf2::Transform T_raw;
             tf2::fromMsg(Tw_ctl_raw.transform, T_raw);
