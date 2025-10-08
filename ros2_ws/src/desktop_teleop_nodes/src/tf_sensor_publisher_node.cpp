@@ -1,4 +1,4 @@
-#include "geometry_msgs/msg/pose_stamped.hpp"
+#include "geometry_msgs/msg/pose_stamped.hpp
 #include "geometry_msgs/msg/quaternion.hpp"
 #include "geometry_msgs/msg/transform_stamped.hpp"
 #include "rcl_interfaces/msg/set_parameters_result.hpp"
@@ -255,17 +255,6 @@ class TfSensorPublisherNode : public rclcpp::Node
         t.header.stamp = timeStamp;
         t.header.frame_id = tfCameraOpticalFrameName_;
         t.child_frame_id = tfControllerFrameName_;
-        t.transform.translation.x = teleopPose.pose.position.x;
-        t.transform.translation.y = teleopPose.pose.position.y;
-        t.transform.translation.z = teleopPose.pose.position.z;
-        t.transform.rotation = teleopPose.pose.orientation;
-        tfBroadcaster_->sendTransform(t);
-
-        // Compensation code (Tw_h lookup, Delta computation, etc.)
-        // stays exactly the same as in your current controllerPoseMsgCallback(),
-        // except now Tw_h is guaranteed to exist at `timeStamp` because
-        // publishHeadTFFromImu() just inserted it.
-
         t.transform.translation.x = teleopPose.pose.position.x;
         t.transform.translation.y = teleopPose.pose.position.y;
         t.transform.translation.z = teleopPose.pose.position.z;
