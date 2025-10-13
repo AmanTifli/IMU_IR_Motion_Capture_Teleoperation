@@ -94,17 +94,18 @@ class ArucoPoseNode : public rclcpp::Node
                     roll_.push_back(roll);
                     pitch_.push_back(pitch);
                     yaw_.push_back(yaw);
+
+                    auto [avg, stddev] = computeStats();
+
+                    RCLCPP_INFO(this->get_logger(), "Marker %d: Pos [%.3f, %.3f, %.3f] m | RPY [%.3f°, %.3f°, %.3f°]",
+                                ids[i], t.x(), t.y(), t.z(), roll, pitch, yaw);
+
+                    RCLCPP_INFO(this->get_logger(),
+                                "Running Avg [X %.3f±%.3f, Y %.3f±%.3f, Z %.3f±%.3f, "
+                                "R %.3f°±%.3f°, P %.3f°±%.3f°, Y %.3f°±%.3f°]",
+                                avg[0], stddev[0], avg[1], stddev[1], avg[2], stddev[2], avg[3], stddev[3], avg[4],
+                                stddev[4], avg[5], stddev[5]);
                 }
-                auto [avg, stddev] = computeStats();
-
-                RCLCPP_INFO(this->get_logger(), "Marker %d: Pos [%.3f, %.3f, %.3f] m | RPY [%.3f°, %.3f°, %.3f°]",
-                            ids[i], t.x(), t.y(), t.z(), roll, pitch, yaw);
-
-                RCLCPP_INFO(this->get_logger(),
-                            "Running Avg [X %.3f±%.3f, Y %.3f±%.3f, Z %.3f±%.3f, "
-                            "R %.3f°±%.3f°, P %.3f°±%.3f°, Y %.3f°±%.3f°]",
-                            avg[0], stddev[0], avg[1], stddev[1], avg[2], stddev[2], avg[3], stddev[3], avg[4],
-                            stddev[4], avg[5], stddev[5]);
             }
         }
 
@@ -150,7 +151,7 @@ class ArucoPoseNode : public rclcpp::Node
 
     std::pair<std::array<double, 6>, std::array<double, 6>> computeStats()
     {
-        std::lock_guard<std::mutex> lock(dataMutex_);
+        // std::lock_guard<std::mutex> lock(dataMutex_);
         std::array<double, 6> avg = {0}, stddev = {0};
         const size_t n = x_.size();
         if (n == 0)
