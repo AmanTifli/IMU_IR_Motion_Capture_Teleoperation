@@ -121,7 +121,7 @@ class ArucoPoseNode : public rclcpp::Node
     bool imageDebug_;
     double markerLength_;
     int cameraIndex_;
-    bool running_;
+    bool running_ = false;
 
     cv::Ptr<cv::aruco::Dictionary> dictionary_ = cv::aruco::getPredefinedDictionary(cv::aruco::DICT_6X6_250);
 
