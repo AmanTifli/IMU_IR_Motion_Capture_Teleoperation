@@ -50,7 +50,7 @@ for filename in csv_files:
         mean_val = np.mean(y)
 
         # === Fit a polynomial best-fit line (degree 3) ===
-        coeffs = np.polyfit(x, y, 3)
+        coeffs = np.polyfit(x, y, 8)
         poly_eq = np.poly1d(coeffs)
         y_fit = poly_eq(x)
 
@@ -62,7 +62,7 @@ for filename in csv_files:
         plt.scatter(x, y, color="blue", s=20, alpha=0.6)
 
         # Red best-fit curve
-        plt.plot(x, y_fit, color="red", label="Best-fit (3rd order)", linewidth=2)
+        plt.plot(x, y_fit, color="red", label="Best-fit", linewidth=2)
 
         # Labels and grid
         plt.xlabel(x_label)
