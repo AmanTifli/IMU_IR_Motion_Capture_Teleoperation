@@ -67,7 +67,6 @@ for filename in csv_files:
 
         plt.xlabel(x_label)
         plt.ylabel(y_label)
-        plt.title(f"{filename.stem}: Raw (red) vs Comp (blue)")
         plt.legend()
         plt.grid(True)
         plt.tight_layout()
