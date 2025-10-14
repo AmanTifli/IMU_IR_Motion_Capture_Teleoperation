@@ -6,10 +6,16 @@ from pathlib import Path
 base_dir = Path(".")  # change this if needed
 csv_files = list(base_dir.rglob("*.csv"))
 
-print(f"Found {len(csv_files)} CSV files.")
+print(f"Found {len(csv_files)} CSV files.\n")
+
+# === Store previous labels to allow reuse ===
+last_x_label = None
+last_y_label = None
 
 for filename in csv_files:
+    print("==================================================================================")
     print(f"Processing: {filename}")
+
     try:
         df = pd.read_csv(filename)
 
@@ -34,6 +40,22 @@ for filename in csv_files:
             print(f"⚠️ No raw/comp pairs found in {filename}")
             continue
 
+        # === Ask user whether to reuse previous labels ===
+        if last_x_label and last_y_label:
+            reuse = input(
+                f"\n👉 For file: {filename.name}\nReuse previous axis labels "
+                f"(X='{last_x_label}', Y='{last_y_label}')? [Y/n]: "
+            ).strip().lower()
+        else:
+            reuse = "n"
+
+        if reuse == "n":
+            x_label = input("Enter label for X-axis (default: 'x value'): ") or "x value"
+            y_label = input("Enter label for Y-axis (default: 'value'): ") or "value"
+            last_x_label, last_y_label = x_label, y_label
+        else:
+            x_label, y_label = last_x_label, last_y_label
+
         # === Plot each pair ===
         plt.figure(figsize=(10, 6))
         for base, (raw, comp) in paired_topics.items():
@@ -43,8 +65,8 @@ for filename in csv_files:
             plt.plot(df_raw["x value"], df_raw["value"], color='orange', label=f"{base} raw")
             plt.plot(df_comp["x value"], df_comp["value"], color='blue', label=f"{base} comp")
 
-        plt.xlabel("x value")
-        plt.ylabel("value")
+        plt.xlabel(x_label)
+        plt.ylabel(y_label)
         plt.title(f"{filename.stem}: Raw (red) vs Comp (blue)")
         plt.legend()
         plt.grid(True)
@@ -55,10 +77,9 @@ for filename in csv_files:
         plt.savefig(output_path, dpi=300)
         plt.close()
 
-        print(f"✅ Saved plot: {output_path}")
+        print(f"✅ Saved plot: {output_path}\n")
 
     except Exception as e:
-        print(f"❌ Error processing {filename}: {e}")
+        print(f"❌ Error processing {filename}: {e}\n")
 
-print("All done!")
-
+print("🎉 All done!")
