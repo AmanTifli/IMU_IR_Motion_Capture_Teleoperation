@@ -70,6 +70,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     // Timer
     rclcpp::TimerBase::SharedPtr timer100Ms_;
     rclcpp::TimerBase::SharedPtr timer23Ms_;
+    rclcpp::TimerBase::SharedPtr timer10Ms_;
 
     // Frames
     std::string worldFrame_, rawFrame_, compFrame_, headBaseFrame_;
@@ -220,6 +221,8 @@ class MetricsAnalysisNode : public rclcpp::Node
                                               std::bind(&MetricsAnalysisNode::timer33MsCallback, this));
         timer23Ms_ = this->create_wall_timer(std::chrono::milliseconds(23),
                                              std::bind(&MetricsAnalysisNode::timer23MsCallback, this));
+        timer10Ms_ = this->create_wall_timer(std::chrono::milliseconds(23),
+                                             std::bind(&MetricsAnalysisNode::timer10MsCallback, this));
 
         RCLCPP_INFO(this->get_logger(), "%s successfully initialized", NODE_NAME.c_str());
 
@@ -304,6 +307,12 @@ class MetricsAnalysisNode : public rclcpp::Node
     void timer33MsCallback()
     {
         // printImuHatTuning();
+    }
+
+    // used to TELEOP LÖATENCY experiment
+    void timer10MsCallback()
+    {
+        // rebroadcastTool0();
     }
 
     void timer23MsCallback()
@@ -1088,21 +1097,24 @@ class MetricsAnalysisNode : public rclcpp::Node
                 double dz = tfStamped.transform.translation.z - lastTool0Transform_.translation.z;
                 double movementNorm = std::sqrt(dx * dx + dy * dy + dz * dz);
 
-                if (movementNorm > 1e-4)
+                if (movementNorm > 0.002)
                 { // threshold for any detectable movement
                     firstTool0MoveTimestamp_ = this->now();
                     tool0HasMoved_ = true;
                     double latency_ms = (firstTool0MoveTimestamp_ - pressTimestamp_).seconds() * 1000.0;
-                    RCLCPP_INFO(this->get_logger(), "First tool0 movement detected at %.6f (latency = %.2f ms)",
+                    RCLCPP_INFO(this->get_logger(), "First tool0 movement detected at %.6f (latency = %.4f ms)",
                                 firstTool0MoveTimestamp_.seconds(), latency_ms);
 
                     std_msgs::msg::Float32 latencyMsg;
                     latencyMsg.data = static_cast<float>(latency_ms);
                     teleopLatencyPub_->publish(latencyMsg);
+
+                    latencyStartCaptured_ = false;
                 }
                 else
                 {
-                    RCLCPP_INFO(this->get_logger(), "Not enough movement for button teleop measurement!");
+                    RCLCPP_INFO(this->get_logger(), "Not enough movement for button teleop measurement!; %f",
+                                movementNorm);
                 }
             }
 
