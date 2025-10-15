@@ -1113,8 +1113,8 @@ class MetricsAnalysisNode : public rclcpp::Node
                 }
                 else
                 {
-                    RCLCPP_INFO(this->get_logger(), "Not enough movement for button teleop measurement!; %f",
-                                movementNorm);
+                    // RCLCPP_INFO(this->get_logger(), "Not enough movement for button teleop measurement!; %f",
+                    //             movementNorm);
                 }
             }
 
