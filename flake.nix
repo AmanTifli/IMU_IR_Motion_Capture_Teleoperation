@@ -45,6 +45,10 @@
             pkgs.gtk2  # or gtk3 if your override uses it
             pkgs.vcstool
             pkgs.colcon
+            (pkgs.python3.withPackages (ps: with ps; [
+                pandas
+                matplotlib
+            ]))
             rosPackages.desktop
             rosPackages.ament-cmake
             rosPackages.ament-cmake-core
