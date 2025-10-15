@@ -64,7 +64,7 @@ for i, (trans_topic, rot_topic) in enumerate(ordered_topics):
     )
 
 # === Global layout and save ===
-fig.suptitle("Static Teleoperation Stability Test", fontsize=14, fontweight="bold")
+# fig.suptitle("Static Teleoperation Stability Test", fontsize=14, fontweight="bold")
 fig.tight_layout(rect=[0, 0, 1, 0.96])
 
 plt.savefig("teleop_static_stability.png", dpi=300)
