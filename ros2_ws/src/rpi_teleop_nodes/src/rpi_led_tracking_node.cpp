@@ -67,9 +67,11 @@ class RpiLedTrackingNode : public rclcpp::Node
         imageDebug_ = this->declare_parameter<bool>("image_debug", true);
         reprojectionErrorMaximum_ = this->declare_parameter<double>("reproj_err_max", 5.0);
 
-        LedMotionEstimatorConfig config;
-        config.hsvUpperBound = cv::Scalar(180, 48, 255);
-        config.hsvLowerBound = cv::Scalar(0, 0, 200);
+        FaesslerConfig config;
+        config.adaptiveTopFraction = 0.001;
+        config.adaptiveThresholdFactor = 0.85;
+        config.minCircularity = 0.7f;
+        config.minContourAreaPx = 100.0f;
         config.ledCoords = {
             {0.0f, 0.0f, 0.0f},      // top LED
             {-35.0f, 6.0f, -5.0f},   // middle row
@@ -187,6 +189,7 @@ class RpiLedTrackingNode : public rclcpp::Node
                 poseMsg.orientation.w = Q_oc.w();
 
                 controllerPoseMsg.pose = poseMsg;
+                controllerPoseMsg.success = true;
 
                 posePublisher_->publish(controllerPoseMsg);
                 RCLCPP_INFO_ONCE(this->get_logger(), "Publishing controller pose msg...");
@@ -234,16 +237,16 @@ class RpiLedTrackingNode : public rclcpp::Node
 
         // === FPS counter ===
         frameCount_++;
-        auto now = this->now();
+        auto fpsNow = this->now();
         if (lastFpsTime_.nanoseconds() == 0)
         {
-            lastFpsTime_ = now; // initialize first time
+            lastFpsTime_ = fpsNow; // initialize first time
         }
-        if ((now - lastFpsTime_).seconds() >= 1.0)
+        if ((fpsNow - lastFpsTime_).seconds() >= 1.0)
         {
-            double fps = frameCount_ / (now - lastFpsTime_).seconds();
+            double fps = frameCount_ / (fpsNow - lastFpsTime_).seconds();
             frameCount_ = 0;
-            lastFpsTime_ = now;
+            lastFpsTime_ = fpsNow;
 
             ledProfilingMsg.effective_fps = fps;
             lastEffectiveFps_ = fps;
@@ -257,6 +260,7 @@ class RpiLedTrackingNode : public rclcpp::Node
 
         // === Faessler profiling output ===
         FaesslerProfilingMsg faesslerProfilingMsg;
+        faesslerProfilingMsg.header.stamp = this->now();
 
         // Durations in ms
         // // Durations in ms
@@ -282,6 +286,7 @@ class RpiLedTrackingNode : public rclcpp::Node
         faesslerProfilingMsg.use_roi = faesslerProfiling.useROI;
         faesslerProfilingMsg.use_vel = faesslerProfiling.useVel;
         faesslerProfilingMsg.use_faessler_corr = faesslerProfiling.useFaesslerCorr;
+        faesslerProfilingMsg.pnp_success = faesslerProfiling.pnpSuccess;
 
         // Counters
         faesslerProfilingMsg.contours_this_update = static_cast<uint32_t>(faesslerProfiling.contoursThisUpdate);
@@ -289,6 +294,9 @@ class RpiLedTrackingNode : public rclcpp::Node
 
         // reprojection error
         faesslerProfilingMsg.reprojection_error = trackingResult.reprojectionErr;
+
+        // adaptive threshold value
+        faesslerProfilingMsg.adaptive_threshold_value = faesslerProfiling.adaptiveThresholdVal;
 
         faesslerProfilingPublisher_->publish(faesslerProfilingMsg);
     }

@@ -19,6 +19,7 @@ find_package(Eigen3 REQUIRED)
 find_package(teleop_messages REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
+find_package(visualization_msgs REQUIRED)
 
 # TF deps
 find_package(tf2 REQUIRED)
@@ -81,7 +82,8 @@ ament_target_dependencies(
   tf2_geometry_msgs
   sensor_msgs
   std_srvs
-  moveit_msgs)
+  moveit_msgs
+  visualization_msgs)
 
 # ----- gui data node -----
 add_executable(gui_data_node src/gui_data_node.cpp)
@@ -91,6 +93,34 @@ target_include_directories(
 
 target_link_libraries(gui_data_node)
 ament_target_dependencies(gui_data_node rclcpp std_msgs moveit_msgs)
+
+# ----- AruCo pose node -----
+add_executable(aruco_pose_node src/aruco_pose_node.cpp)
+target_include_directories(
+  aruco_pose_node
+  PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+         $<INSTALL_INTERFACE:include/${PROJECT_NAME}> ${EIGEN3_INCLUDE_DIRS})
+target_compile_features(aruco_pose_node PUBLIC c_std_99 cxx_std_17) # Require
+# C99
+ament_target_dependencies(
+  aruco_pose_node
+  rclcpp
+  sensor_msgs
+  OpenCV
+  cv_bridge
+  ament_index_cpp
+  Eigen3
+  std_srvs)
+
+# add_executable(rpi_led_node src/rpi_led_tracking_node.cpp)
+# target_include_directories( rpi_led_node PUBLIC
+# $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+# $<INSTALL_INTERFACE:include/${PROJECT_NAME}> ${EIGEN3_INCLUDE_DIRS})
+# target_compile_features(rpi_led_node PUBLIC c_std_99 cxx_std_17) # Require C99
+# # and C++17
+#
+# ament_target_dependencies( rpi_led_node rclcpp std_msgs image_transport OpenCV
+# cv_bridge ament_index_cpp motion_estimation teleop_messages)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -108,6 +138,7 @@ install(TARGETS tf_sensor_publisher_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS teleop_control_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS metrics_analysis_node DESTINATION lib/${PROJECT_NAME})
 install(TARGETS gui_data_node DESTINATION lib/${PROJECT_NAME})
-install(FILES camera_calibration.yaml DESTINATION share/${PROJECT_NAME})
+install(TARGETS aruco_pose_node DESTINATION lib/${PROJECT_NAME})
+install(FILES webcam_camera_calibration.yaml DESTINATION share/${PROJECT_NAME})
 
 ament_package()

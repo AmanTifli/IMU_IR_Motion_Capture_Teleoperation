@@ -18,7 +18,7 @@ img_shape = None
 # Subpixel corner refinement criteria
 criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.001)
 
-images = glob.glob('calib_images/*.jpg')
+images = glob.glob('webcam_calib_images/*.jpg')
 
 print("Processing images...")
 for fname in images:

@@ -42,11 +42,12 @@ struct TrackingResult
     std::optional<cv::Mat> debugMaskFrame = std::nullopt;
 };
 
-struct LedMotionEstimatorConfig
+struct FaesslerConfig
 {
-    cv::Scalar hsvLowerBound{};
-    cv::Scalar hsvUpperBound{};
-    float minimumContourArea = 0.0f;
+    double adaptiveTopFraction = 0.0;
+    double adaptiveThresholdFactor = 0.0;
+    float minContourAreaPx = 0.0f;
+    float minCircularity = 0.0f;
     std::vector<cv::Point3f> ledCoords{};
     std::string calibrationParametersPath{};
 };
@@ -67,6 +68,7 @@ struct ProfilingMetrics
     bool pnpSuccess = false;
     size_t contoursThisUpdate = 0;   //< before filtering
     size_t detectionsThisUpdate = 0; //< after filtering
+    double adaptiveThresholdVal = 0;
 
     void reset()
     {
@@ -88,6 +90,9 @@ struct ProfilingMetrics
         // Reset counters
         contoursThisUpdate = 0;
         detectionsThisUpdate = 0;
+
+        // reset values
+        adaptiveThresholdVal = 0;
     }
 };
 
@@ -127,14 +132,14 @@ class FaesslerLedMotionEstimator
     std::vector<Led3dCombo> ledWorldCoordsPermutations_;
     const float MIN_VOTE_LIMIT_FACTOR = 0.5f;
     size_t minimumHistogramVoteLimit_;
-    const LedMotionEstimatorConfig config_;
+    const FaesslerConfig config_;
     size_t lastNumberDetections_ = 0;
+    rclcpp::Time lastAdaptiveThresholdUpdate_;
+    double lastAdaptiveThreshold_ = std::numeric_limits<double>::infinity();
 
     // faessler paper
     const float CORRESPONDANCE_THRESHOLD = 7.0f;
     const float SQUARED_CORRESPONDANCE_THRESHOLD = CORRESPONDANCE_THRESHOLD * CORRESPONDANCE_THRESHOLD;
-
-    // Lucas Kanade variables
 
     // velocity prediction variables
     std::vector<LedCorrespondence> prevCorrespondences_;
@@ -160,10 +165,13 @@ class FaesslerLedMotionEstimator
     const rclcpp::Clock::SharedPtr clock_;
     ProfilingMetrics profilingMetrics_;
 
-    std::vector<Contour> debugContours_;
+    // contour debugging
+    std::vector<Contour> preFilterContours_;
+    std::vector<Contour> postFilterContours_;
+    std::optional<cv::Point2f> contourMean_ = std::nullopt;
 
   public:
-    FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger);
+    FaesslerLedMotionEstimator(const FaesslerConfig config, rclcpp::Logger logger);
     ~FaesslerLedMotionEstimator();
     TrackingResult update(const cv::Mat &videoFrame, bool debugVisualizeEnable);
     const cv::Mat &getTranslation() const;
@@ -176,12 +184,19 @@ class FaesslerLedMotionEstimator
     void loadCalibrationMatrices();
     void initialize();
     cv::Mat getBoundsMask(const cv::Mat &hsvFrame);
+    double computeCachedAdaptiveThreshold(const cv::Mat &grayFrame, double minThresh, double maxThresh);
+
+    ContourResults computeContourResults(const Contours &contours);
+    void filterContourResults(ContourResults &results);
+    Contours extractRoiContours(const cv::Mat &mask, const std::vector<cv::Point2f> &prev, int roiSize);
     ContourResults getContours(const cv::Mat &videoFrame, const cv::Mat &mask, int roiSize);
+
     std::vector<Point2f> calculateContourCentroids(std::vector<Contour> contours);
     double calculateReprojectionError(const cv::Mat &rvec, const cv::Mat &tvec, const Correspondences &correspondences,
                                       const std::vector<Point2f> &detections) const;
 
-    void drawDetectedContours(const std::vector<Contour> &contours, cv::Mat videoFrame, const cv::Scalar &color) const;
+    void drawDetectedContours(const std::vector<Contour> &contours, cv::Mat videoFrame, const cv::Scalar &color,
+                              bool drawStats = false) const;
     void drawOpticalFlow(const cv::Mat &videoFrame, const std::vector<Point2f> &centroids,
                          const std::vector<Point2f> &nextPoints, const std::vector<uchar> &status);
 

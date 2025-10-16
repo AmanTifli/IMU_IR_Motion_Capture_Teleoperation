@@ -129,7 +129,7 @@ class TeleopControlNode : public rclcpp::Node
 
                 double moveX = deltaX * translationScaleFactor_;
                 double moveY = deltaY * translationScaleFactor_;
-                double moveZ = deltaZ * translationScaleFactor_;
+                double moveZ = deltaZ * (translationScaleFactor_);
 
                 twistMsg.twist.linear.x = moveX;
                 twistMsg.twist.linear.y = moveY;
@@ -155,7 +155,7 @@ class TeleopControlNode : public rclcpp::Node
 
                 twistMsg.twist.angular.x = deltaAxis.x() * deltaAngularVel * rotationScaleFactor_;
                 twistMsg.twist.angular.y = deltaAxis.y() * deltaAngularVel * rotationScaleFactor_;
-                twistMsg.twist.angular.z = deltaAxis.z() * deltaAngularVel * rotationScaleFactor_;
+                twistMsg.twist.angular.z = deltaAxis.z() * deltaAngularVel * rotationScaleFactor_ * 0.1;
 
                 twistPublisher_->publish(twistMsg);
             }

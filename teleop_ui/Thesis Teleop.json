@@ -5,57 +5,17 @@
       "tabs": [
         {
           "title": "Optical",
-          "layout": "RawMessages!2wp0m0d"
+          "layout": {
+            "first": "RawMessages!2wp0m0d",
+            "second": "Image!1bzwpyz",
+            "direction": "column"
+          }
         },
         {
           "title": "Comp",
           "layout": "RawMessages!1d4kl17"
         }
       ]
-    },
-    "Image!1bzwpyz": {
-      "cameraState": {
-        "distance": 20,
-        "perspective": true,
-        "phi": 60,
-        "target": [
-          0,
-          0,
-          0
-        ],
-        "targetOffset": [
-          0,
-          0,
-          0
-        ],
-        "targetOrientation": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "thetaOffset": 45,
-        "fovy": 45,
-        "near": 0.5,
-        "far": 5000
-      },
-      "followMode": "follow-pose",
-      "scene": {},
-      "transforms": {},
-      "topics": {},
-      "layers": {},
-      "publish": {
-        "type": "point",
-        "poseTopic": "/move_base_simple/goal",
-        "pointTopic": "/clicked_point",
-        "poseEstimateTopic": "/initialpose",
-        "poseEstimateXDeviation": 0.5,
-        "poseEstimateYDeviation": 0.5,
-        "poseEstimateThetaDeviation": 0.26179939
-      },
-      "imageMode": {
-        "imageTopic": "/rpi_led/debug_image/compressed"
-      }
     },
     "Indicator!3a07dny": {
       "path": "/rpi_button/pressed.is_pressed",
@@ -68,10 +28,10 @@
           "operator": "=",
           "rawValue": "true",
           "color": "#68e24a",
-          "label": "Teleop ON"
+          "label": "Teleop ON (keep head still!)"
         }
       ],
-      "foxglovePanelTitle": "Teleop ON"
+      "foxglovePanelTitle": "Teleop control"
     },
     "Indicator!3w74dz4": {
       "path": "/teleop/status_filtered.data",
@@ -125,14 +85,13 @@
       ],
       "foxglovePanelTitle": "System Status"
     },
-    "GlobalVariableSliderPanel!3banvjv": {
-      "sliderProps": {
-        "min": 0,
-        "max": 10,
-        "step": 1
-      },
-      "globalVariableName": "globalVariable",
-      "foxglovePanelTitle": "Teleop gain"
+    "RawMessages!3xn0j8m": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/optical_pose_rpy",
+      "fontSize": 12
     },
     "Plot!2hkjtnv": {
       "paths": [
@@ -163,7 +122,7 @@
       "topicPath": "/metrics/optical_pose_stats",
       "fontSize": 12,
       "expansion": {
-        "header": "e",
+        "header": "c",
         "stamp~header": "e",
         "mean": "e",
         "header~mean": "e",
@@ -172,6 +131,51 @@
         "header~std_dev": "e",
         "stamp~header~std_dev": "e"
       }
+    },
+    "Image!1bzwpyz": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/rpi_led/debug_image/compressed"
+      },
+      "foxglovePanelTitle": ""
     },
     "RawMessages!1d4kl17": {
       "diffEnabled": false,
@@ -183,7 +187,7 @@
       "expansion": {
         "header": "e",
         "stamp~header": "e",
-        "mean": "e",
+        "mean": "c",
         "header~mean": "c",
         "stamp~header~mean": "e",
         "std_dev": "c",
@@ -196,7 +200,7 @@
       "diffMethod": "custom",
       "diffTopicPath": "",
       "showFullMessageForDiff": false,
-      "topicPath": "/metrics/contours_ms_avg.data",
+      "topicPath": "/metrics/mask_processing_avg.data",
       "fontSize": 12
     },
     "RawMessages!48rbgzz": {
@@ -212,7 +216,7 @@
       "diffMethod": "custom",
       "diffTopicPath": "",
       "showFullMessageForDiff": false,
-      "topicPath": "/metrics/contours_count_avg.data",
+      "topicPath": "/metrics/contours_ms_avg",
       "fontSize": 12
     },
     "RawMessages!3k716as": {
@@ -252,7 +256,7 @@
       "diffMethod": "custom",
       "diffTopicPath": "",
       "showFullMessageForDiff": false,
-      "topicPath": "/metrics/video_read_time",
+      "topicPath": "/metrics/led_total_time",
       "fontSize": 12
     },
     "RawMessages!26lc69a": {
@@ -260,7 +264,15 @@
       "diffMethod": "custom",
       "diffTopicPath": "",
       "showFullMessageForDiff": false,
-      "topicPath": "/metrics/mask_processing_avg.data",
+      "topicPath": "/metrics/contours_count_avg.data",
+      "fontSize": 12
+    },
+    "RawMessages!3xagrrm": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/total_update_avg",
       "fontSize": 12
     },
     "RawMessages!vjt8lh": {
@@ -269,14 +281,6 @@
       "diffTopicPath": "",
       "showFullMessageForDiff": false,
       "topicPath": "/metrics/solve_pnp_avg.data",
-      "fontSize": 12
-    },
-    "RawMessages!1neb4cm": {
-      "diffEnabled": false,
-      "diffMethod": "custom",
-      "diffTopicPath": "",
-      "showFullMessageForDiff": false,
-      "topicPath": "/metrics/total_update_avg.data",
       "fontSize": 12
     },
     "RawMessages!1yzu3tk": {
@@ -343,6 +347,14 @@
       "topicPath": "/metrics/reprojection_err_std_dev",
       "fontSize": 12
     },
+    "RawMessages!365p9sy": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/pnp_success_count",
+      "fontSize": 12
+    },
     "RawMessages!6h1mkj": {
       "diffEnabled": false,
       "diffMethod": "custom",
@@ -351,25 +363,351 @@
       "topicPath": "/metrics/detections_count_avg",
       "fontSize": 12
     },
-    "RawMessages!4k77991": {
+    "RawMessages!luw6xx": {
       "diffEnabled": false,
       "diffMethod": "custom",
       "diffTopicPath": "",
       "showFullMessageForDiff": false,
-      "topicPath": "/metrics/pnp_success_count",
+      "topicPath": "/metrics/adaptive_threshold_avg",
       "fontSize": 12
     },
-    "Plot!3col5dw": {
+    "RawMessages!37jjev5": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/pose_msg_success",
+      "fontSize": 12
+    },
+    "RawMessages!2nan9ik": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/pose_msg_fail",
+      "fontSize": 12
+    },
+    "RawMessages!2kkrzsk": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/pnp_fail_count",
+      "fontSize": 12
+    },
+    "RawMessages!2p38opj": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/recover_to_min",
+      "fontSize": 12
+    },
+    "RawMessages!3qnj5yb": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/recover_to_max",
+      "fontSize": 12
+    },
+    "Image!4gzqvxa": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/rpi_led/debug_image/compressed"
+      }
+    },
+    "Image!3uicwb1": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/rpi_led/debug_image/compressed"
+      },
+      "foxglovePanelTitle": ""
+    },
+    "Plot!3wiw38d": {
       "paths": [
         {
           "timestampMethod": "receiveTime",
-          "value": "/rpi_led/pose.reprojection_error",
+          "value": "/metrics/head_compensation.dx_raw",
           "enabled": true,
-          "color": "#ff0000"
+          "color": "#ff0000",
+          "xValuePath": "/metrics/head_compensation.head_yaw_deg",
+          "label": "Raw X"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/head_compensation.dx_comp",
+          "enabled": true,
+          "color": "#04ff00",
+          "xValuePath": "/metrics/head_compensation.head_yaw_deg",
+          "label": "Compensated X"
         }
       ],
-      "minYValue": 0,
-      "maxYValue": 5,
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "custom",
+      "sidebarDimension": 240,
+      "foxglovePanelTitle": "x-axis raw & compensated"
+    },
+    "Plot!7jqqjz": {
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/head_compensation.dy_raw",
+          "enabled": true,
+          "color": "#ff0000",
+          "xValuePath": "/metrics/head_compensation.head_pitch_deg",
+          "label": "Y-raw"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/head_compensation.dy_comp",
+          "enabled": true,
+          "color": "#04ff00",
+          "xValuePath": "/metrics/head_compensation.head_pitch_deg",
+          "label": "Y-compensated"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "custom",
+      "sidebarDimension": 240,
+      "foxglovePanelTitle": "Y-axis raw & compensated"
+    },
+    "Plot!23oq47s": {
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/head_compensation.droll_raw_deg",
+          "enabled": true,
+          "color": "#ff0000",
+          "xValuePath": "/metrics/head_compensation.head_roll_deg",
+          "label": "Raw roll"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/head_compensation.droll_comp_deg",
+          "enabled": true,
+          "color": "#00ff26",
+          "xValuePath": "/metrics/head_compensation.head_roll_deg",
+          "label": "compensated roll"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "custom",
+      "sidebarDimension": 240,
+      "foxglovePanelTitle": "rollraw & compensated"
+    },
+    "Plot!1pqz4dz": {
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/head_compensation.dz_raw",
+          "enabled": true,
+          "color": "#ff0000",
+          "xValuePath": "/metrics/head_compensation.head_pitch_deg",
+          "label": "Z-raw"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/head_compensation.dz_comp",
+          "enabled": true,
+          "color": "#00ff26",
+          "xValuePath": "/metrics/head_compensation.head_pitch_deg",
+          "label": "Z-compensated"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "custom",
+      "sidebarDimension": 240,
+      "foxglovePanelTitle": "Z-Axis raw"
+    },
+    "Image!32tf2ao": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/rpi_led/debug_image/compressed"
+      },
+      "foxglovePanelTitle": ""
+    },
+    "RawMessages!1buxnoy": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/tf_tool0",
+      "fontSize": 12
+    },
+    "Plot!1kw2zbf": {
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/tf_tool0.x",
+          "enabled": true,
+          "color": "#4e98e2"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/tf_tool0.y",
+          "enabled": true,
+          "color": "#f5774d"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/tf_tool0.z",
+          "enabled": true,
+          "color": "#f7df71"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/tf_tool0.roll",
+          "enabled": true,
+          "color": "#5cd6a9"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/tf_tool0.pitch",
+          "enabled": true,
+          "color": "#61cbff"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/metrics/tf_tool0.yaw",
+          "enabled": true,
+          "color": "#a395e2"
+        }
+      ],
       "showXAxisLabels": true,
       "showYAxisLabels": true,
       "showLegend": true,
@@ -379,55 +717,98 @@
       "xAxisVal": "timestamp",
       "sidebarDimension": 240
     },
-    "Plot!fk47vk": {
-      "paths": [
+    "Indicator!rwh9kb": {
+      "path": "/rpi_button/pressed.is_pressed",
+      "style": "background",
+      "fontSize": 36,
+      "fallbackColor": "#a0a0a0",
+      "fallbackLabel": "Teleop OFF",
+      "rules": [
         {
-          "timestampMethod": "receiveTime",
-          "value": "/metrics/reprojection_err_std_dev.data",
-          "enabled": true,
-          "color": "#ff0000"
+          "operator": "=",
+          "rawValue": "true",
+          "color": "#68e24a",
+          "label": "Teleop ON (keep head still!)"
         }
       ],
-      "minYValue": 0,
-      "maxYValue": 1,
-      "showXAxisLabels": true,
-      "showYAxisLabels": true,
-      "showLegend": true,
-      "legendDisplay": "floating",
-      "showPlotValuesInLegend": false,
-      "isSynced": true,
-      "xAxisVal": "timestamp",
-      "sidebarDimension": 240
+      "foxglovePanelTitle": "Teleop control"
+    },
+    "Indicator!19zxrdg": {
+      "path": "/teleop/status_filtered.data",
+      "style": "background",
+      "fontSize": 36,
+      "fallbackColor": "#ff0000",
+      "fallbackLabel": "Status UNKNOWN",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#68e24a",
+          "label": "Robot OK"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ff7800",
+          "label": "Near Singularity - DECELERATING"
+        },
+        {
+          "operator": "=",
+          "rawValue": "2",
+          "color": "#ff7800",
+          "label": "Singularity - HALTED"
+        },
+        {
+          "operator": "=",
+          "rawValue": "3",
+          "color": "#ff7800",
+          "label": "Near Singularity - DECELERATING"
+        },
+        {
+          "operator": "=",
+          "rawValue": "4",
+          "color": "#ff7800",
+          "label": "Approaching Collision - DECELERATING"
+        },
+        {
+          "operator": "=",
+          "rawValue": "5",
+          "color": "#ff7800",
+          "label": "COLLISION detected - HALTED"
+        },
+        {
+          "operator": "=",
+          "rawValue": "6",
+          "color": "#ff7800",
+          "label": "Near Joint Limit - DECELERATING"
+        }
+      ],
+      "foxglovePanelTitle": "System Status"
     },
     "Tab!7r3fjg": {
-      "activeTabIdx": 0,
+      "activeTabIdx": 5,
       "tabs": [
         {
           "title": "Teleop control",
           "layout": {
-            "first": {
-              "first": "Tab!427ssa0",
-              "second": "Image!1bzwpyz",
-              "direction": "column",
-              "splitPercentage": 64.41281138790036
-            },
+            "first": "Tab!427ssa0",
             "second": {
               "first": {
                 "first": "Indicator!3a07dny",
                 "second": "Indicator!3w74dz4",
-                "direction": "column",
-                "splitPercentage": 47.330960854092524
-              },
-              "second": {
-                "first": "GlobalVariableSliderPanel!3banvjv",
-                "second": "Plot!2hkjtnv",
                 "direction": "column"
               },
+              "second": {
+                "first": "RawMessages!3xn0j8m",
+                "second": "Plot!2hkjtnv",
+                "direction": "column",
+                "splitPercentage": 41.229929099559506
+              },
               "direction": "row",
-              "splitPercentage": 64
+              "splitPercentage": 75.44075471360087
             },
             "direction": "row",
-            "splitPercentage": 32.154006243496355
+            "splitPercentage": 23.36108220603538
           }
         },
         {
@@ -457,15 +838,14 @@
                     "direction": "row"
                   },
                   "second": {
-                    "first": "RawMessages!26lc69a",
+                    "first": {
+                      "first": "RawMessages!26lc69a",
+                      "second": "RawMessages!3xagrrm",
+                      "direction": "row"
+                    },
                     "second": {
                       "first": "RawMessages!vjt8lh",
-                      "second": {
-                        "first": "RawMessages!1neb4cm",
-                        "second": "RawMessages!1yzu3tk",
-                        "direction": "column",
-                        "splitPercentage": 50.204081632653065
-                      },
+                      "second": "RawMessages!1yzu3tk",
                       "direction": "column",
                       "splitPercentage": 27.514792899408302
                     },
@@ -476,7 +856,7 @@
                   "splitPercentage": 20.811287477954146
                 },
                 "direction": "column",
-                "splitPercentage": 13.30275229357798
+                "splitPercentage": 15.460006532633821
               },
               "direction": "column",
               "splitPercentage": 12.683578104138851
@@ -486,7 +866,7 @@
           }
         },
         {
-          "title": "Faessler counts",
+          "title": "Counts",
           "layout": {
             "first": {
               "first": "RawMessages!1r1gc06",
@@ -501,36 +881,109 @@
               },
               "second": {
                 "first": {
-                  "first": {
-                    "first": "RawMessages!407bhp4",
+                  "first": "RawMessages!407bhp4",
+                  "second": {
+                    "first": "RawMessages!aplsa",
                     "second": {
-                      "first": "RawMessages!aplsa",
-                      "second": "RawMessages!4t5i76",
-                      "direction": "column"
+                      "first": "RawMessages!4t5i76",
+                      "second": "RawMessages!365p9sy",
+                      "direction": "column",
+                      "splitPercentage": 51.21586409011096
                     },
                     "direction": "column",
-                    "splitPercentage": 28.57142857142856
+                    "splitPercentage": 41.85993309975422
                   },
-                  "second": {
-                    "first": "RawMessages!6h1mkj",
-                    "second": "RawMessages!4k77991",
-                    "direction": "column"
-                  },
-                  "direction": "row"
+                  "direction": "column",
+                  "splitPercentage": 21.520277798918865
                 },
                 "second": {
-                  "first": "Plot!3col5dw",
-                  "second": "Plot!fk47vk",
-                  "direction": "row"
+                  "first": "RawMessages!6h1mkj",
+                  "second": {
+                    "first": {
+                      "first": "RawMessages!luw6xx",
+                      "second": {
+                        "first": "RawMessages!37jjev5",
+                        "second": "RawMessages!2nan9ik",
+                        "direction": "column"
+                      },
+                      "direction": "column",
+                      "splitPercentage": 31.88413985027155
+                    },
+                    "second": "RawMessages!2kkrzsk",
+                    "direction": "column",
+                    "splitPercentage": 64.67288234237718
+                  },
+                  "direction": "column",
+                  "splitPercentage": 22.85115230884504
                 },
-                "direction": "column",
-                "splitPercentage": 47.45762711864407
+                "direction": "row"
               },
               "direction": "column",
-              "splitPercentage": 12.768817204301076
+              "splitPercentage": 18.135143670179907
             },
             "direction": "column",
             "splitPercentage": 11.743772241992882
+          }
+        },
+        {
+          "title": "Contour recovery",
+          "layout": {
+            "first": "RawMessages!2p38opj",
+            "second": {
+              "first": "RawMessages!3qnj5yb",
+              "second": "Image!4gzqvxa",
+              "direction": "column",
+              "splitPercentage": 25.000000000000007
+            },
+            "direction": "column",
+            "splitPercentage": 23.131672597864767
+          }
+        },
+        {
+          "title": "Head comp",
+          "layout": {
+            "first": "Image!3uicwb1",
+            "second": {
+              "first": {
+                "first": "Plot!3wiw38d",
+                "second": "Plot!7jqqjz",
+                "direction": "column",
+                "splitPercentage": 59.42631102075093
+              },
+              "second": {
+                "first": "Plot!23oq47s",
+                "second": "Plot!1pqz4dz",
+                "direction": "column",
+                "splitPercentage": 59.59536805816445
+              },
+              "direction": "row",
+              "splitPercentage": 36.96857670979667
+            },
+            "direction": "column",
+            "splitPercentage": 51.633986928104584
+          }
+        },
+        {
+          "title": "Painting pose recording",
+          "layout": {
+            "first": {
+              "first": "Image!32tf2ao",
+              "second": "RawMessages!1buxnoy",
+              "direction": "row",
+              "splitPercentage": 56.659729448491156
+            },
+            "second": {
+              "first": "Plot!1kw2zbf",
+              "second": {
+                "first": "Indicator!rwh9kb",
+                "second": "Indicator!19zxrdg",
+                "direction": "column"
+              },
+              "direction": "row",
+              "splitPercentage": 58.317929759704256
+            },
+            "direction": "column",
+            "splitPercentage": 41.637010676156585
           }
         }
       ]

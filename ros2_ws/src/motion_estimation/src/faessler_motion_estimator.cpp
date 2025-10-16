@@ -25,12 +25,11 @@ static std::vector<cv::Mat> DEBUG_RVECS;
 static Indices DEBUG_PROJECTED_LED_INDEX;
 static double DEBUG_SUCCESSFUL_PROJECTION_ERROR_TOTAL = 0;
 static double DEBUG_SUCCESSFUL_PROJECTION_COUNT = 0;
-const float MINIMUM_CONTOUR_CIRCULARITY = 0.5f;
-const float MINIMUM_CONTOUR_SIZE_PX = 350.0f;
+static double ADAPTIVE_THRESHOLD_PERIOD_SECS = 1.0;
 
 } // namespace
 
-FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(const LedMotionEstimatorConfig config, rclcpp::Logger logger)
+FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(const FaesslerConfig config, rclcpp::Logger logger)
     : config_(config), logger_(logger), clock_(std::make_shared<rclcpp::Clock>(RCL_STEADY_TIME))
 {
     initialize();
@@ -38,6 +37,9 @@ FaesslerLedMotionEstimator::FaesslerLedMotionEstimator(const LedMotionEstimatorC
 
 void FaesslerLedMotionEstimator::initialize()
 {
+    // initialize timestamp (avoids clock type error)
+    lastAdaptiveThresholdUpdate_ = clock_->now();
+
     // camera calibration
     loadCalibrationMatrices();
 
@@ -100,150 +102,220 @@ double getContourBrightness(const cv::Mat &grayFrame, const Contour &contour)
     return maxVal;
 }
 
-ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, const cv::Mat &mask, int roiSize = 60)
+// --- helper to calculate centroids for a list of contours ---
+ContourResults FaesslerLedMotionEstimator::computeContourResults(const Contours &contours)
 {
-    Contours contours;
-    bool usedRoi = true;
-    bool lowReprojectionError = (lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR);
-
-    debugContours_.clear();
-
-    // --- search in ROI first ---
-    if (lowReprojectionError) // do global search if pose failed
-    {
-        for (const auto &prev : prevDetections_)
-        {
-            // clang-format off
-        cv::Rect roi(
-            std::max(0, (int)(prev.x - roiSize/2.0f)),
-            std::max(0, (int)(prev.y - roiSize/2.0f)),
-            roiSize,
-            roiSize
-        );
-            // clang-format on
-
-            // clamp ROI so it doesnt go outside the image
-            roi &= cv::Rect(0, 0, mask.cols, mask.rows);
-
-            cv::Mat roiMask = mask(roi);
-            Contours roiContours;
-            cv::findContours(roiMask, roiContours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
-
-            // shift coords back to global image space
-            for (auto &c : roiContours)
-            {
-                for (auto &pt : c)
-                {
-                    pt += cv::Point(roi.x, roi.y);
-                }
-            }
-
-            contours.insert(contours.end(), roiContours.begin(), roiContours.end());
-        }
-    }
-
-    // --- If not enough contours found, do normal scan ---
-    if (contours.size() < MAX_TRACKED_POINTS)
-    {
-        usedRoi = false;
-        contours.clear();
-        cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
-    }
-
-    profilingMetrics_.contoursThisUpdate = contours.size();
-    profilingMetrics_.useROI = usedRoi;
-
-    // --- calculate centroids ---
     ContourResults results;
     results.reserve(contours.size());
 
-    // compute centroids
-    for (auto &contour : contours)
+    for (const auto &contour : contours)
     {
         cv::Moments m = cv::moments(contour);
         if (m.m00 != 0)
         {
             // m.m00 = spatial moment (area)
-            // m.m10 = sum of x-coordinates weighted by pixel intensity (1.0 in
-            // binary mask) m.m01 = sum of y-coordinates weighted by pixel intensity
+            // m.m10 = sum of x-coordinates weighted by pixel intensity (1.0 in binary mask)
+            // m.m01 = sum of y-coordinates weighted by pixel intensity
             // Centroid (x, y) = (m10 / m00, m01 / m00)
-            // Seen in the Faessler paper
             cv::Point2f centroid(m.m10 / m.m00, m.m01 / m.m00);
             results.push_back({contour, centroid});
         }
     }
 
-    // outlier rejection
-    // Note 1: if ROI was successful skip, since ROI already assumes
-    // a grouping consistent with the previous successful run.
-    // Note 2: always do filtering if last pose estimation failed.
-    if (!lowReprojectionError || (!usedRoi && !results.empty() && results.size() >= 2))
+    return results;
+}
+
+// --- helper to filter contours by circularity and distance ---
+void FaesslerLedMotionEstimator::filterContourResults(ContourResults &results)
+{
+    // --- Step 1: filter by circularity ---
+    ContourResults circFiltered;
+
+    for (auto &r : results)
     {
-        // --- Step 1: filter by circularity ---
-        ContourResults circFiltered;
-        circFiltered.reserve(results.size());
-
-        for (auto &r : results)
+        double area = cv::contourArea(r.contour);
+        double perimeter = cv::arcLength(r.contour, true);
+        double circularity = 0.0;
+        if (perimeter > 0.0)
         {
-            double area = cv::contourArea(r.contour);
-            double perimeter = cv::arcLength(r.contour, true);
-            double circularity = 0.0;
-            if (perimeter > 0.0)
-                circularity = 4.0 * CV_PI * area / (perimeter * perimeter);
-
-            if ((circularity >= MINIMUM_CONTOUR_CIRCULARITY) && (area > MINIMUM_CONTOUR_SIZE_PX))
-            {
-                circFiltered.push_back(std::move(r));
-            }
-            else
-            {
-                RCLCPP_DEBUG(logger_, "Rejected (circularity=%.3f)", circularity);
-            }
+            circularity = 4.0 * CV_PI * area / (perimeter * perimeter);
         }
 
-        if (circFiltered.size() >= 2)
+        if ((circularity >= config_.minCircularity) && (area > config_.minContourAreaPx))
         {
-            // --- Step 2: filter by distance from mean ---
-            cv::Point2f mean(0, 0);
-            for (auto &r : circFiltered)
-                mean += r.centroid;
-            mean *= 1.0f / circFiltered.size();
-
-            const float maxDist = 300.0f; // tune
-            ContourResults distFiltered;
-            distFiltered.reserve(circFiltered.size());
-
-            for (auto &r : circFiltered)
-            {
-                float distance = cv::norm(r.centroid - mean);
-                if (distance < maxDist)
-                {
-                    distFiltered.push_back(std::move(r));
-                }
-                else
-                {
-                    RCLCPP_DEBUG(logger_, "Rejected (dist=%.2f)", distance);
-                }
-            }
-
-            results.swap(distFiltered);
+            circFiltered.push_back(std::move(r));
         }
         else
         {
-            results.swap(circFiltered);
+            RCLCPP_DEBUG(logger_, "Rejected (circularity=%.3f)", circularity);
         }
     }
 
-    // DEBUG
-    for (const auto &r : results)
+    if ((circFiltered.size() >= 2) && contourMean_)
     {
-        debugContours_.push_back(r.contour);
+        // --- Step 2: filter by distance from mean of last good combination---
+        const float maxDist = 250.0f; // TODO: make configurable
+        ContourResults distFiltered;
+        distFiltered.reserve(circFiltered.size());
+
+        for (auto &r : circFiltered)
+        {
+            float distance = cv::norm(r.centroid - (*contourMean_));
+            if (distance < maxDist)
+            {
+                distFiltered.push_back(std::move(r));
+            }
+            else
+            {
+                RCLCPP_DEBUG(logger_, "Rejected (dist=%.2f)", distance);
+            }
+        }
+
+        results.swap(distFiltered);
+    }
+    else
+    {
+        results.swap(circFiltered);
+    }
+}
+
+// --- helper to extract contours from ROI around a previous detection ---
+Contours FaesslerLedMotionEstimator::extractRoiContours(const cv::Mat &mask,
+                                                        const std::vector<cv::Point2f> &prevDetections, int roiSize)
+{
+    Contours contours;
+    for (const auto &prev : prevDetections)
+    {
+        // build ROI rectangle around previous detection
+        cv::Rect roi(std::max(0, static_cast<int>(prev.x - roiSize / 2.0f)),
+                     std::max(0, static_cast<int>(prev.y - roiSize / 2.0f)), roiSize, roiSize);
+
+        // clamp ROI so it doesn't go outside the image
+        roi &= cv::Rect(0, 0, mask.cols, mask.rows);
+
+        cv::Mat roiMask = mask(roi);
+        Contours roiContours;
+        cv::findContours(roiMask, roiContours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+
+        // shift coords back to global image space
+        for (auto &c : roiContours)
+        {
+            for (auto &pt : c)
+            {
+                pt += cv::Point(roi.x, roi.y);
+            }
+        }
+
+        contours.insert(contours.end(), roiContours.begin(), roiContours.end());
     }
 
-    // if empty then no valid contours
-    if (results.empty())
+    return contours;
+}
+
+ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame, const cv::Mat &mask, int roiSize = 60)
+{
+    // Contours contours;
+
+    ContourResults contourResults;
+    bool usedRoi = true;
+    bool lowReprojectionError = (lastReprojectionError_ < LK_MAXIMUM_PROJECTION_ERROR);
+
+    preFilterContours_.clear();
+    postFilterContours_.clear();
+
+    // --- search in ROI first ---
+    if (lowReprojectionError)
     {
-        return results;
+        Contours roiContours;
+
+        if (prevDetections_.size() == MAX_TRACKED_POINTS)
+        {
+            roiContours = extractRoiContours(mask, prevDetections_, roiSize);
+            contourResults = computeContourResults(roiContours);
+
+            profilingMetrics_.contoursThisUpdate = roiContours.size();
+        }
+        else // look for more!
+        {
+            roiContours = extractRoiContours(mask, prevDetections_, roiSize);
+            ContourResults roiResults = computeContourResults(roiContours);
+            contourResults.insert(contourResults.end(), roiResults.begin(), roiResults.end());
+
+            // do global search
+            Contours extraContours;
+            cv::findContours(mask, extraContours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+            ContourResults extraResults = computeContourResults(extraContours);
+
+            // DEBUG
+            for (auto &c : extraContours)
+            {
+                preFilterContours_.push_back(c);
+            }
+
+            filterContourResults(extraResults);
+
+            // DEBUG
+            for (const auto &r : contourResults)
+            {
+                postFilterContours_.push_back(r.contour);
+            }
+
+            // deduplicate contours
+            for (const auto &extra : extraResults)
+            {
+                bool isDuplicate = false;
+                for (const auto &roi : roiResults)
+                {
+                    if (cv::norm(extra.centroid - roi.centroid) < 5.0f)
+                    {
+                        isDuplicate = true;
+                        break;
+                    }
+                }
+
+                if (!isDuplicate)
+                {
+                    contourResults.push_back(extra);
+                }
+            }
+        }
+
+        profilingMetrics_.contoursThisUpdate = contourResults.size();
+    }
+
+    // if high reproj error OR after ROI we dont have enough, do global search
+    if (contourResults.size() < MIN_NUMBER_DETECTIONS)
+    {
+        usedRoi = false;
+        contourResults.clear(); // clean start
+
+        Contours contours;
+        cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+
+        profilingMetrics_.contoursThisUpdate = contours.size();
+
+        // DEBUG
+        for (auto &c : contours)
+        {
+            preFilterContours_.push_back(c);
+        }
+
+        contourResults = computeContourResults(contours);
+        filterContourResults(contourResults);
+
+        // DEBUG
+        for (const auto &r : contourResults)
+        {
+            postFilterContours_.push_back(r.contour);
+        }
+    }
+
+    profilingMetrics_.useROI = usedRoi;
+
+    // if empty then no valid contours
+    if (contourResults.empty())
+    {
+        return contourResults;
     }
 
     // --- Get brightest contours ---
@@ -252,16 +324,16 @@ ContourResults FaesslerLedMotionEstimator::getContours(const cv::Mat &videoFrame
     cv::cvtColor(videoFrame, grayFrame, cv::COLOR_BGR2GRAY);
 
     // Sort contours by mean brightness inside contour
-    std::sort(results.begin(), results.end(), [&](const ContourResult &a, const ContourResult &b)
+    std::sort(contourResults.begin(), contourResults.end(), [&](const ContourResult &a, const ContourResult &b)
               { return getContourBrightness(grayFrame, a.contour) > getContourBrightness(grayFrame, b.contour); });
 
     // get the top MAX_TRACKED_POINTS
-    if (results.size() > MAX_TRACKED_POINTS)
+    if (contourResults.size() > MAX_TRACKED_POINTS)
     {
-        results.resize(MAX_TRACKED_POINTS);
+        contourResults.resize(MAX_TRACKED_POINTS);
     }
 
-    return results;
+    return contourResults;
 }
 
 TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, bool debugVisualizeEnable = false)
@@ -274,10 +346,10 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     profilingMetrics_.startUpdateTime = clock_->now();
 
     // Convert the frame from BGR to HSV color space
-    cv::Mat hsvFrame;
-    cv::cvtColor(videoFrame, hsvFrame, cv::COLOR_BGR2HSV);
+    cv::Mat grayFrame;
+    cv::cvtColor(videoFrame, grayFrame, cv::COLOR_BGR2GRAY); // if your camera delivers BGR
 
-    cv::Mat mask = getBoundsMask(hsvFrame);
+    cv::Mat mask = getBoundsMask(grayFrame);
 
     profilingMetrics_.maskProcessingTime = clock_->now();
 
@@ -292,6 +364,15 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     // carry out algorithm from the Faessler paper
     if (contourResults.size() >= MIN_NUMBER_DETECTIONS)
     {
+
+        // update mean if we have enough detections
+        contourMean_ = cv::Point2f(0, 0);
+        for (auto &d : detections)
+        {
+            (*contourMean_) += d;
+        }
+        (*contourMean_) *= 1.0f / detections.size();
+
         std::optional<Correspondences> correspondences = std::nullopt;
 
         bool enoughVelocityData = !prevDetections_.empty() && !prevPrevDetections_.empty();
@@ -414,8 +495,9 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
         // Show the result
         if (debugVisualizeEnable)
         {
-            drawDetectedContours(debugContours_, videoFrame, cv::Scalar(0, 0, 255)); // red
-            drawDetectedContours(contours, videoFrame, cv::Scalar(0, 255, 0));       // green
+            drawDetectedContours(preFilterContours_, videoFrame, cv::Scalar(255, 0, 0));  // blue
+            drawDetectedContours(postFilterContours_, videoFrame, cv::Scalar(0, 0, 255)); // red
+            drawDetectedContours(contours, videoFrame, cv::Scalar(0, 255, 0));            // green
 
             // draw the index of each detection on the mask
             for (size_t i = 0; i < detections.size(); ++i)
@@ -455,11 +537,27 @@ TrackingResult FaesslerLedMotionEstimator::update(const cv::Mat &videoFrame, boo
     }
     else
     {
+        result.reprojectionErr = std::numeric_limits<float>::infinity();
+        lastReprojectionError_ = std::numeric_limits<float>::infinity();
+        contourMean_ = std::nullopt;
         RCLCPP_WARN(logger_, "Not enough contours! Detected: %zu", contourResults.size());
     }
 
     if (debugVisualizeEnable)
     {
+        drawDetectedContours(preFilterContours_, videoFrame, cv::Scalar(255, 0, 0));  // blue
+        drawDetectedContours(postFilterContours_, videoFrame, cv::Scalar(0, 0, 255)); // red
+        drawDetectedContours(contours, videoFrame, cv::Scalar(0, 255, 0), true);      // green
+
+        // --- draw contour center of mass ---
+        int radius = 5;
+        cv::Scalar color(0, 255, 255); // Yellow in BGR
+        int thickness = -1;            // -1 fills the circle
+        if (contourMean_)
+        {
+            cv::circle(videoFrame, (*contourMean_), radius, color, thickness);
+        }
+
         result.debugVideoFrame = videoFrame.clone();
         result.debugMaskFrame = mask.clone();
     }
@@ -771,10 +869,48 @@ double FaesslerLedMotionEstimator::calculateReprojectionError(const cv::Mat &rve
     return meanReprojectionError;
 }
 
-cv::Mat FaesslerLedMotionEstimator::getBoundsMask(const cv::Mat &hsvFrame)
+double FaesslerLedMotionEstimator::computeCachedAdaptiveThreshold(const cv::Mat &grayFrame, double minThresh = 100.0,
+                                                                  double maxThresh = 240.0)
+{
+    auto now = clock_->now();
+    auto duration = (now - lastAdaptiveThresholdUpdate_).seconds();
+
+    bool firstThresholdSet = lastAdaptiveThreshold_ != std::numeric_limits<double>::infinity();
+    bool exceeded_duration = duration > ADAPTIVE_THRESHOLD_PERIOD_SECS;
+    if (!firstThresholdSet || exceeded_duration)
+    {
+        // Flatten to 1D
+        cv::Mat flat = grayFrame.reshape(1, 1);
+
+        // Sort descending (brightest first)
+        cv::Mat sorted;
+        cv::sort(flat, sorted, cv::SORT_DESCENDING);
+
+        // Take the mean of the top 0.1% brightest pixels
+        int n = std::max(1, static_cast<int>(config_.adaptiveTopFraction * sorted.cols));
+        cv::Mat topSlice = sorted.colRange(0, n);
+
+        cv::Scalar meanVal = cv::mean(topSlice);
+        double thresholdValue = meanVal[0] * config_.adaptiveThresholdFactor;
+
+        // save values
+        lastAdaptiveThresholdUpdate_ = now;
+        lastAdaptiveThreshold_ = thresholdValue;
+
+        return std::clamp(thresholdValue, minThresh, maxThresh);
+    }
+    else
+    {
+        return lastAdaptiveThreshold_;
+    }
+}
+
+cv::Mat FaesslerLedMotionEstimator::getBoundsMask(const cv::Mat &grayFrame)
 {
     cv::Mat mask;
-    cv::inRange(hsvFrame, config_.hsvLowerBound, config_.hsvUpperBound, mask);
+    double threshold = computeCachedAdaptiveThreshold(grayFrame);
+    cv::threshold(grayFrame, mask, threshold, 255.0, cv::THRESH_BINARY);
+    profilingMetrics_.adaptiveThresholdVal = threshold;
 
     // Apply Gaussian blur before morphology
     // As done in the Faessler paper
@@ -814,13 +950,38 @@ std::vector<Point2f> FaesslerLedMotionEstimator::calculateContourCentroids(std::
 }
 
 void FaesslerLedMotionEstimator::drawDetectedContours(const std::vector<Contour> &contours, cv::Mat videoFrame,
-                                                      const cv::Scalar &color) const
+                                                      const cv::Scalar &color, bool drawStats) const
 {
     for (size_t i = 0; i < contours.size(); i++)
     {
         double area = cv::contourArea(contours[i]);
         if (area > minimumContourArea_)
         {
+            if (drawStats)
+            {
+                double circularity = 0;
+                double perimeter = cv::arcLength(contours[i], true);
+                if (perimeter > 0.0)
+                {
+                    circularity = 4.0 * CV_PI * area / (perimeter * perimeter);
+                }
+
+                // Compute centroid using moments
+                cv::Moments mu = cv::moments(contours[i]);
+                if (mu.m00 != 0)
+                {
+                    cv::Point2f center(mu.m10 / mu.m00, mu.m01 / mu.m00);
+                    center.y -= 25.0f; // move it a bit
+
+                    // Format circularity to 2 decimals
+                    std::string text = "Circ: " + cv::format("%.2f", circularity);
+
+                    // Draw text at center
+                    auto circColor = cv::Scalar(0, 0, 255);
+                    cv::putText(videoFrame, text, center, cv::FONT_HERSHEY_SIMPLEX, 0.6, circColor, 1, cv::LINE_AA);
+                }
+            }
+
             // Draw the contour itself
             cv::drawContours(videoFrame, contours, static_cast<int>(i), color, 2);
         }

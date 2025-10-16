@@ -1,3 +1,6 @@
+# standard header
+std_msgs/Header header
+
 # Faessler-specific profiling metrics
 float32 mask_processing_ms
 float32 contours_ms
@@ -14,3 +17,5 @@ bool pnp_success
 
 uint32 contours_this_update
 uint32 detections_this_update
+
+float64 adaptive_threshold_value
