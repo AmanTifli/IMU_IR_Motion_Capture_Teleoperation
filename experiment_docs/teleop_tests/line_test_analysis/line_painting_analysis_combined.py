@@ -68,7 +68,7 @@ for csv_file in csv_files:
         # Combined Figure (Line + Bar)
         # =======================
         fig, (ax_line, ax_bar) = plt.subplots(1, 2, figsize=(14, 5))
-        fig.suptitle(f"End-Effector Analysis — {os.path.basename(csv_file)}", fontsize=12, fontweight='bold')
+        fig.suptitle("End-Effector Analysis", fontsize=12, fontweight='bold')
 
         # ---- Line Chart ----
         for axis_name, group in df.groupby('topic'):

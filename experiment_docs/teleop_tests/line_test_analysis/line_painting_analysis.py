@@ -71,7 +71,7 @@ for csv_file in csv_files:
         for axis_name, group in df.groupby('topic'):
             ax.plot(group[time_col], group[group.columns[-1]], label=axis_name)
 
-        ax.set_title(f"End-Effector Axes vs Time\n{os.path.basename(csv_file)}")
+        ax.set_title(f"End-Effector Axes vs Time")
         ax.set_xlabel("Elapsed Time (s)")
         ax.set_ylabel("Axis Value")
         ax.legend()
@@ -122,7 +122,7 @@ for csv_file in csv_files:
             ax.set_xticks(x_positions)
             ax.set_xticklabels(axes_labels)
             ax.set_ylabel("Value")
-            ax.set_title(f"Axis Statistics — {os.path.basename(csv_file)}")
+            ax.set_title(f"Axis Statistics")
             ax.legend()
             ax.grid(True, axis='y', linestyle='--', alpha=0.6)
 
