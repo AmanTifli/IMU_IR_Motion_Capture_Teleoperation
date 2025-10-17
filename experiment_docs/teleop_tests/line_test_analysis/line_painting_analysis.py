@@ -1,9 +1,22 @@
 import os
 import pandas as pd
+import numpy as np
 import matplotlib.pyplot as plt
 
 # Root directory (current folder)
 root_dir = "."
+
+def fit_3d_line_and_msre(x, y, z):
+    """Fit a 3D line using least squares and return Mean Squared Residual Error (MSRE)."""
+    data = np.vstack((x, y, z)).T
+    centroid = np.mean(data, axis=0)
+    data_centered = data - centroid
+    _, _, vh = np.linalg.svd(data_centered)
+    direction = vh[0]  # principal direction vector
+    projection = (data_centered @ direction[:, np.newaxis]) * direction[np.newaxis, :]
+    residuals = data_centered - projection
+    msre = np.mean(np.sum(residuals**2, axis=1))
+    return msre
 
 # Collect all CSV files recursively
 csv_files = []
@@ -14,44 +27,79 @@ for dirpath, _, filenames in os.walk(root_dir):
 
 print(f"Found {len(csv_files)} CSV files.")
 
-# Iterate over each CSV file
 for csv_file in csv_files:
     try:
         df = pd.read_csv(csv_file)
         
-        # Try to find time column
-        time_col = None
-        for col in df.columns:
-            if 'time' in col.lower():
-                time_col = col
-                break
-        
+        # Find time column
+        time_col = next((col for col in df.columns if 'time' in col.lower()), None)
         if time_col is None:
             print(f"⚠️ No time column found in {csv_file}, skipping.")
             continue
 
-        # Expect columns like ['elapsed_time', 'topic', 'value']
         if 'topic' not in df.columns:
             print(f"⚠️ No 'topic' column found in {csv_file}, skipping.")
             continue
 
-        # Plot X, Y, Z data
+        # Pivot data into columns (X, Y, Z)
+        pivot_df = df.pivot(index=time_col, columns='topic', values=df.columns[-1])
+
+        # Attempt to extract X, Y, Z columns
+        possible_xyz = [col for col in pivot_df.columns if any(axis in col.lower() for axis in ['x', 'y', 'z'])]
+        if len(possible_xyz) < 3:
+            print(f"⚠️ Not enough XYZ data in {csv_file}, skipping 3D fit.")
+            msre = None
+            std_devs = None
+        else:
+            x_col = next(col for col in possible_xyz if 'x' in col.lower())
+            y_col = next(col for col in possible_xyz if 'y' in col.lower())
+            z_col = next(col for col in possible_xyz if 'z' in col.lower())
+
+            x = pivot_df[x_col].dropna().values
+            y = pivot_df[y_col].dropna().values
+            z = pivot_df[z_col].dropna().values
+
+            msre = fit_3d_line_and_msre(x, y, z)
+            std_devs = {
+                'X': np.std(x),
+                'Y': np.std(y),
+                'Z': np.std(z)
+            }
+
+        # Plot each topic over time
         fig, ax = plt.subplots(figsize=(8, 5))
         for axis_name, group in df.groupby('topic'):
             ax.plot(group[time_col], group[group.columns[-1]], label=axis_name)
-        
+
         ax.set_title(f"End-Effector Axes vs Time\n{os.path.basename(csv_file)}")
         ax.set_xlabel("Elapsed Time (s)")
         ax.set_ylabel("Axis Value")
         ax.legend()
         ax.grid(True)
+
+        # Display metrics (MSRE + std dev)
+        metrics_text = ""
+        if msre is not None:
+            metrics_text += f"3D Line Fit MSRE = {msre:.6f}\n"
+        if std_devs is not None:
+            metrics_text += f"σx = {std_devs['X']:.6f}, σy = {std_devs['Y']:.6f}, σz = {std_devs['Z']:.6f}"
+
+        if metrics_text:
+            ax.text(
+                0.02, 0.95, metrics_text,
+                transform=ax.transAxes,
+                fontsize=10,
+                color='red',
+                verticalalignment='top',
+                bbox=dict(facecolor='white', alpha=0.7, edgecolor='none')
+            )
+
         plt.tight_layout()
 
-        # Save figure next to CSV file
         output_path = os.path.splitext(csv_file)[0] + "_plot.png"
         plt.savefig(output_path)
         plt.close()
-        print(f"✅ Saved plot to {output_path}")
+        print(f"✅ Saved plot with MSRE + std devs to {output_path}")
 
     except Exception as e:
         print(f"❌ Failed to process {csv_file}: {e}")
