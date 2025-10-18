@@ -27,7 +27,8 @@ for file in csv_files:
             continue
 
         std = axis_data.std()
-        delta = abs(axis_data.iloc[-1] - axis_data.iloc[0])
+        # Average absolute deviation from the first point
+        delta = (axis_data - axis_data.iloc[0]).abs().mean()
 
         results[axis]["std"].append(std)
         results[axis]["delta"].append(delta)
@@ -42,7 +43,7 @@ avg_delta = {axis: sum(values["delta"]) / len(values["delta"]) if values["delta"
 summary_df = pd.DataFrame({
     "axis": ["roll", "pitch", "yaw"],
     "avg_std": [avg_std[a] for a in ["roll", "pitch", "yaw"]],
-    "avg_delta": [avg_delta[a] for a in ["roll", "pitch", "yaw"]]
+    "avg_mean_abs_delta": [avg_delta[a] for a in ["roll", "pitch", "yaw"]]
 })
 summary_df.to_csv("pose_metrics_summary.csv", index=False)
 print("✅ Summary saved as pose_metrics_summary.csv")
@@ -55,13 +56,29 @@ delta_values = [avg_delta[a] for a in axes]
 x = range(len(axes))
 width = 0.35
 
-plt.bar([p - width/2 for p in x], std_values, width=width, label="Std Dev")
-plt.bar([p + width/2 for p in x], delta_values, width=width, label="Delta (|final - first|)")
+fig, ax = plt.subplots()
+bars1 = ax.bar([p - width/2 for p in x], std_values, width=width, label="Std Dev")
+bars2 = ax.bar([p + width/2 for p in x], delta_values, width=width, label="Mean |Δ from start|")
 
-plt.xticks(x, axes)
-plt.ylabel("Value (°)")
-plt.title("Average Std Dev and Delta per Axis")
-plt.legend()
+# Add value labels above bars
+for bars in [bars1, bars2]:
+    for bar in bars:
+        height = bar.get_height()
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            height,
+            f"{height:.4f}",
+            ha="center",
+            va="bottom",
+            fontsize=9
+        )
+
+ax.set_xticks(x)
+ax.set_xticklabels(axes)
+ax.set_ylabel("Value (°)")
+ax.set_title("Average Std Dev and Mean Absolute Delta per Axis")
+ax.legend()
+ax.grid(True, linestyle='--', alpha=0.6)
 plt.tight_layout()
 
 # Save as PDF and show
