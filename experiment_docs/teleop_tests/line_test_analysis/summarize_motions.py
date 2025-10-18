@@ -25,7 +25,7 @@ def fit_3d_line_and_msre(x, y, z):
     residuals = data_centered - projection
     return np.mean(np.sum(residuals**2, axis=1))
 
-# Collect CSV files
+# Collect all CSV files
 csv_files = []
 for dirpath, _, filenames in os.walk(root_dir):
     for file in filenames:
@@ -67,7 +67,7 @@ for csv_file in csv_files:
         z = pivot_df[z_col].dropna().values
 
         stds = [np.std(x), np.std(y), np.std(z)]
-        deltas = [x[-1] - x[0], y[-1] - y[0], z[-1] - z[0]]  # keep directional delta
+        deltas = [abs(x[-1] - x[0]), abs(y[-1] - y[0]), abs(z[-1] - z[0])]  # use absolute magnitude of delta
 
         results[motion].append({"std": stds, "delta": deltas})
 
@@ -94,7 +94,7 @@ for motion, entries in results.items():
 
     fig, ax = plt.subplots(figsize=(7, 5))
     std_bars = ax.bar(x_positions - bar_width/2, mean_stds, bar_width, label="Mean Std Dev (σ)")
-    delta_bars = ax.bar(x_positions + bar_width/2, mean_deltas, bar_width, label="Mean Delta (Δ)")
+    delta_bars = ax.bar(x_positions + bar_width/2, mean_deltas, bar_width, label="Mean |Delta| (|Δ|)")
 
     # Add numeric labels above each bar
     def add_labels(bars):
@@ -102,9 +102,9 @@ for motion, entries in results.items():
             height = bar.get_height()
             ax.text(
                 bar.get_x() + bar.get_width()/2,
-                height + np.sign(height)*0.003,  # offset slightly above/below for negative values
+                height + 0.003,
                 f"{height:.4f}",
-                ha='center', va='bottom' if height >= 0 else 'top',
+                ha='center', va='bottom',
                 fontsize=8, color='black'
             )
 
