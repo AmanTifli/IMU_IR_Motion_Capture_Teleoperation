@@ -23,6 +23,13 @@ using TransformStamped = geometry_msgs::msg::TransformStamped;
 using ControllerPressedMsg = teleop_messages::msg::ControllerPressed;
 using std::placeholders::_1;
 
+enum ControlMode
+{
+    Unconstrained,
+    DepthAndOrientation,
+    Painting
+};
+
 class TeleopControlNode : public rclcpp::Node
 {
   private:
@@ -43,6 +50,9 @@ class TeleopControlNode : public rclcpp::Node
     // movement scaling
     double translationScaleFactor_;
     double rotationScaleFactor_;
+
+    // movement modes
+    ControlMode controlMode_ = DepthAndOrientation;
 
   public:
     TeleopControlNode() : Node(NODE_NAME)
@@ -131,10 +141,6 @@ class TeleopControlNode : public rclcpp::Node
                 double moveY = deltaY * translationScaleFactor_;
                 double moveZ = deltaZ * (translationScaleFactor_);
 
-                twistMsg.twist.linear.x = moveX;
-                twistMsg.twist.linear.y = moveY;
-                twistMsg.twist.linear.z = moveZ;
-
                 // calculate rotation velocities
                 tf2::Quaternion qDelta;
                 tf2::fromMsg(deltaTf.transform.rotation, qDelta);
@@ -153,9 +159,26 @@ class TeleopControlNode : public rclcpp::Node
                 double angle = qDelta.getAngle();
                 double deltaAngularVel = angle / dtSec;
 
-                twistMsg.twist.angular.x = deltaAxis.x() * deltaAngularVel * rotationScaleFactor_;
-                twistMsg.twist.angular.y = deltaAxis.y() * deltaAngularVel * rotationScaleFactor_;
-                twistMsg.twist.angular.z = deltaAxis.z() * deltaAngularVel * rotationScaleFactor_ * 0.1;
+                // command depends on control mode
+                if (controlMode_ == Unconstrained)
+                {
+                    twistMsg.twist.linear.x = moveX;
+                    twistMsg.twist.angular.x = deltaAxis.x() * deltaAngularVel * rotationScaleFactor_;
+                    twistMsg.twist.angular.y = deltaAxis.y() * deltaAngularVel * rotationScaleFactor_;
+                    twistMsg.twist.angular.z = deltaAxis.z() * deltaAngularVel * rotationScaleFactor_ * 0.1;
+                }
+                else if (controlMode_ == DepthAndOrientation)
+                {
+                    twistMsg.twist.linear.z = moveZ;
+                    twistMsg.twist.angular.x = deltaAxis.x() * deltaAngularVel * rotationScaleFactor_;
+                    twistMsg.twist.angular.y = deltaAxis.y() * deltaAngularVel * rotationScaleFactor_;
+                    twistMsg.twist.angular.z = deltaAxis.z() * deltaAngularVel * rotationScaleFactor_ * 0.1;
+                }
+                else if (controlMode_ == Painting)
+                {
+                    twistMsg.twist.linear.y = moveY;
+                    twistMsg.twist.linear.z = moveZ;
+                }
 
                 twistPublisher_->publish(twistMsg);
             }
