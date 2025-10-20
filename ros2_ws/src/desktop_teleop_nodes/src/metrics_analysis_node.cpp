@@ -1,3 +1,4 @@
+#include "std_msgs/msg/bool.hpp"
 #include "std_msgs/msg/float32.hpp"
 #include "std_msgs/msg/float64.hpp"
 #include "std_msgs/msg/u_int64.hpp"
@@ -18,6 +19,7 @@
 #include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp/time.hpp>
+#include <std_msgs/msg/bool.hpp>
 #include <std_msgs/msg/float32.hpp>
 #include <std_msgs/msg/float64.hpp>
 #include <std_msgs/msg/u_int64.hpp>
@@ -154,6 +156,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr useFaesslerCorrPub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr pnpSuccessPub_;
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr pnpFailPub_;
+    rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr paintGunOnPub_;
 
     // contour recovery
     rclcpp::Publisher<std_msgs::msg::UInt64>::SharedPtr recoverToMinDetPub_;
@@ -295,6 +298,8 @@ class MetricsAnalysisNode : public rclcpp::Node
         headCompMetricsPub_ = this->create_publisher<CompensationMetricsMsg>("metrics/head_compensation", 10);
         // teleop button press latency
         teleopLatencyPub_ = this->create_publisher<std_msgs::msg::Float32>("metrics/teleop_latency_ms", 10);
+        // simulated paint gun status
+        paintGunOnPub_ = this->create_publisher<std_msgs::msg::Bool>("/gun_on", 10);
 
         // Marker Publisher for rviz visualization
         teleopMarkerPub_ = this->create_publisher<visualization_msgs::msg::Marker>("/marker/tool0_path", 10);
@@ -318,6 +323,7 @@ class MetricsAnalysisNode : public rclcpp::Node
     void timer23MsCallback()
     {
         retransmitControllerTfPose();
+        publishPaintGunStatus();
 
         if (isPainting_ && isControllerPressed_)
         {
@@ -1253,6 +1259,13 @@ class MetricsAnalysisNode : public rclcpp::Node
             RCLCPP_INFO(this->get_logger(), "Button pressed at %.6f", pressTimestamp_.seconds());
         }
         buttonPreviouslyPressed_ = isControllerPressed_;
+    }
+
+    void publishPaintGunStatus()
+    {
+        std_msgs::msg::Bool paintGunMsg;
+        paintGunMsg.data = isPainting_;
+        paintGunOnPub_->publish(paintGunMsg);
     }
 };
 } // namespace teleop_tracking
