@@ -63,7 +63,8 @@ ament_target_dependencies(
   tf2_ros
   teleop_messages
   tf2_geometry_msgs
-  moveit_msgs)
+  moveit_msgs
+  std_srvs)
 
 # ----- metrics analysis node -----
 add_executable(metrics_analysis_node src/metrics_analysis_node.cpp)

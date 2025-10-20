@@ -1,6 +1,8 @@
+#include "std_msgs/msg/u_int32.hpp"
 #include "teleop_messages/msg/controller_pressed.hpp"
 #include "tf2_ros/buffer.h"
 #include "tf2_ros/transform_listener.h"
+#include <chrono>
 #include <cmath>
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <memory>
@@ -9,6 +11,7 @@
 #include <rclcpp/node.hpp>
 #include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <std_srvs/srv/trigger.hpp>
 #include <tf2/LinearMath/Transform.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
@@ -25,9 +28,9 @@ using std::placeholders::_1;
 
 enum ControlMode
 {
-    Unconstrained,
     DepthAndOrientation,
-    Painting
+    Painting,
+    Unconstrained,
 };
 
 class TeleopControlNode : public rclcpp::Node
@@ -54,6 +57,15 @@ class TeleopControlNode : public rclcpp::Node
     // movement modes
     ControlMode controlMode_ = DepthAndOrientation;
 
+    // services
+    rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr activatePaintingService_;
+    rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr activateDepthAndOrientationService_;
+    rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr activateUnconstrainedService_;
+
+    // paint control mode publisher
+    rclcpp::Publisher<std_msgs::msg::UInt32>::SharedPtr paintingModePub_;
+    rclcpp::TimerBase::SharedPtr paintingModePubTimer_;
+
   public:
     TeleopControlNode() : Node(NODE_NAME)
     {
@@ -70,17 +82,31 @@ class TeleopControlNode : public rclcpp::Node
 
         // publishers
         twistPublisher_ = this->create_publisher<geometry_msgs::msg::TwistStamped>("/servo_node/delta_twist_cmds", 10);
+        paintingModePub_ = this->create_publisher<std_msgs::msg::UInt32>("/control_node/painting_mode", 10);
 
         // subscibers
         controllerPressedSubscriber_ = this->create_subscription<teleop_messages::msg ::ControllerPressed>(
             buttonPressedTopic_, rclcpp::SensorDataQoS(),
             std::bind(&TeleopControlNode::onControllerButtonMsg, this, _1));
 
+        // Services
+        activatePaintingService_ = this->create_service<std_srvs::srv::Trigger>(
+            "teleopctl_paint", std::bind(&TeleopControlNode::activatePaintingControlCallback, this,
+                                         std::placeholders::_1, std::placeholders::_2));
+        activateDepthAndOrientationService_ = this->create_service<std_srvs::srv::Trigger>(
+            "teleopctl_depth", std::bind(&TeleopControlNode::activateDepthControlCallback, this, std::placeholders::_1,
+                                         std::placeholders::_2));
+        activateUnconstrainedService_ = this->create_service<std_srvs::srv::Trigger>(
+            "teleop_ctl_free", std::bind(&TeleopControlNode::activateUnconstrainedControlCallback, this,
+                                         std::placeholders::_1, std::placeholders::_2));
+
         // timers
-        double cameraFps = 60.0;
+        double cameraFps = 86; // double actual FPS
         int periodMs = static_cast<int>(1000.0 / cameraFps);
         controllerReadTimer_ = this->create_wall_timer(std::chrono::milliseconds(periodMs),
                                                        std::bind(&TeleopControlNode::onReadControllerPose, this));
+        paintingModePubTimer_ = this->create_wall_timer(
+            std::chrono::milliseconds(250), std::bind(&TeleopControlNode::publishPaintingControlMode, this));
 
         RCLCPP_INFO(this->get_logger(), "Teleop Control Node initialzied");
 
@@ -226,6 +252,47 @@ class TeleopControlNode : public rclcpp::Node
         delta_msg.transform = tf2::toMsg(tfDelta);
 
         return delta_msg;
+    }
+
+    void publishPaintingControlMode()
+    {
+        long controlModeId;
+
+        switch (controlMode_)
+        {
+        case DepthAndOrientation:
+            controlModeId = 0;
+            break;
+        case Painting:
+            controlModeId = 1;
+            break;
+        default:
+            controlModeId = 2;
+        }
+
+        std_msgs::msg::UInt32 idMsg;
+        idMsg.data = controlModeId;
+        paintingModePub_->publish(idMsg);
+    }
+
+    // -------------------- Services -----------------------------
+    void activatePaintingControlCallback(const std::shared_ptr<std_srvs::srv::Trigger::Request>,
+                                         std::shared_ptr<std_srvs::srv::Trigger::Response> resp)
+    {
+        controlMode_ = Painting;
+        resp->message = "Control mode: PAINTING";
+    }
+    void activateDepthControlCallback(const std::shared_ptr<std_srvs::srv::Trigger::Request>,
+                                      std::shared_ptr<std_srvs::srv::Trigger::Response> resp)
+    {
+        controlMode_ = DepthAndOrientation;
+        resp->message = "Control mode: DEPTH AND ORIENTATION";
+    }
+    void activateUnconstrainedControlCallback(const std::shared_ptr<std_srvs::srv::Trigger::Request>,
+                                              std::shared_ptr<std_srvs::srv::Trigger::Response> resp)
+    {
+        controlMode_ = Unconstrained;
+        resp->message = "Control mode: UNCONSTRAINED";
     }
 };
 } // namespace teleop_tracking
