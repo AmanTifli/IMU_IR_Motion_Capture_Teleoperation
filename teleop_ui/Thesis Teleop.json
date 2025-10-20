@@ -6,14 +6,23 @@
         {
           "title": "Optical",
           "layout": {
-            "first": "RawMessages!2wp0m0d",
-            "second": "Image!1bzwpyz",
+            "first": {
+              "first": "Indicator!182tdxy",
+              "second": "Indicator!49gyh6d",
+              "direction": "column"
+            },
+            "second": "Image!1cntteg",
             "direction": "column"
           }
         },
         {
           "title": "Comp",
-          "layout": "RawMessages!1d4kl17"
+          "layout": {
+            "first": "RawMessages!1d4kl17",
+            "second": "Image!4j4p2wn",
+            "direction": "column",
+            "splitPercentage": 57.48031496062992
+          }
         }
       ]
     },
@@ -85,54 +94,51 @@
       ],
       "foxglovePanelTitle": "System Status"
     },
-    "RawMessages!3xn0j8m": {
-      "diffEnabled": false,
-      "diffMethod": "custom",
-      "diffTopicPath": "",
-      "showFullMessageForDiff": false,
-      "topicPath": "/metrics/optical_pose_rpy",
-      "fontSize": 12
-    },
-    "Plot!2hkjtnv": {
-      "paths": [
+    "Indicator!182tdxy": {
+      "path": "/control_node/painting_mode.data",
+      "style": "background",
+      "fontSize": 36,
+      "fallbackColor": "#a0a0a0",
+      "fallbackLabel": "Unrecognized",
+      "rules": [
         {
-          "timestampMethod": "receiveTime",
-          "value": "/rpi_led/pose.reprojection_error",
-          "enabled": true,
-          "color": "#bf0404"
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#0200ff",
+          "label": "Depth/Rot"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#00ff36",
+          "label": "Painting"
+        },
+        {
+          "operator": "=",
+          "rawValue": "2",
+          "color": "#ff8b00",
+          "label": "Unconstrained"
         }
       ],
-      "minYValue": 0,
-      "maxYValue": 5,
-      "showXAxisLabels": true,
-      "showYAxisLabels": true,
-      "showLegend": true,
-      "legendDisplay": "floating",
-      "showPlotValuesInLegend": false,
-      "isSynced": true,
-      "xAxisVal": "timestamp",
-      "sidebarDimension": 240,
-      "foxglovePanelTitle": "Reprojection error"
+      "foxglovePanelTitle": "Paint control mode"
     },
-    "RawMessages!2wp0m0d": {
-      "diffEnabled": false,
-      "diffMethod": "custom",
-      "diffTopicPath": "",
-      "showFullMessageForDiff": false,
-      "topicPath": "/metrics/optical_pose_stats",
-      "fontSize": 12,
-      "expansion": {
-        "header": "c",
-        "stamp~header": "e",
-        "mean": "e",
-        "header~mean": "e",
-        "stamp~header~mean": "e",
-        "std_dev": "c",
-        "header~std_dev": "e",
-        "stamp~header~std_dev": "e"
-      }
+    "Indicator!49gyh6d": {
+      "path": "/gun_on.data",
+      "style": "background",
+      "fontSize": 36,
+      "fallbackColor": "#a0a0a0",
+      "fallbackLabel": "Gun off",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "true",
+          "color": "#0bff00",
+          "label": "Gun on"
+        }
+      ],
+      "foxglovePanelTitle": "Paint control mode"
     },
-    "Image!1bzwpyz": {
+    "Image!1cntteg": {
       "cameraState": {
         "distance": 20,
         "perspective": true,
@@ -187,13 +193,323 @@
       "expansion": {
         "header": "e",
         "stamp~header": "e",
-        "mean": "c",
+        "mean": "e",
         "header~mean": "c",
         "stamp~header~mean": "e",
         "std_dev": "c",
         "header~std_dev": "e",
         "stamp~header~std_dev": "e"
       }
+    },
+    "Image!4j4p2wn": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/rpi_led/debug_image/compressed"
+      }
+    },
+    "Tab!3y87y7b": {
+      "activeTabIdx": 0,
+      "tabs": [
+        {
+          "title": "Optical",
+          "layout": {
+            "first": "RawMessages!2m29chl",
+            "second": "Image!hdifdb",
+            "direction": "column",
+            "splitPercentage": 59.251968503937
+          }
+        },
+        {
+          "title": "Comp",
+          "layout": {
+            "first": "RawMessages!2pu89v3",
+            "second": "Image!jqpynh",
+            "direction": "column",
+            "splitPercentage": 57.48031496062992
+          }
+        }
+      ]
+    },
+    "Indicator!2cpe0f3": {
+      "path": "/rpi_button/pressed.is_pressed",
+      "style": "background",
+      "fontSize": 36,
+      "fallbackColor": "#a0a0a0",
+      "fallbackLabel": "Teleop OFF",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "true",
+          "color": "#68e24a",
+          "label": "Teleop ON (keep head still!)"
+        }
+      ],
+      "foxglovePanelTitle": "Teleop control"
+    },
+    "Indicator!21ow132": {
+      "path": "/teleop/status_filtered.data",
+      "style": "background",
+      "fontSize": 36,
+      "fallbackColor": "#ff0000",
+      "fallbackLabel": "Status UNKNOWN",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "0",
+          "color": "#68e24a",
+          "label": "Robot OK"
+        },
+        {
+          "operator": "=",
+          "rawValue": "1",
+          "color": "#ff7800",
+          "label": "Near Singularity - DECELERATING"
+        },
+        {
+          "operator": "=",
+          "rawValue": "2",
+          "color": "#ff7800",
+          "label": "Singularity - HALTED"
+        },
+        {
+          "operator": "=",
+          "rawValue": "3",
+          "color": "#ff7800",
+          "label": "Near Singularity - DECELERATING"
+        },
+        {
+          "operator": "=",
+          "rawValue": "4",
+          "color": "#ff7800",
+          "label": "Approaching Collision - DECELERATING"
+        },
+        {
+          "operator": "=",
+          "rawValue": "5",
+          "color": "#ff7800",
+          "label": "COLLISION detected - HALTED"
+        },
+        {
+          "operator": "=",
+          "rawValue": "6",
+          "color": "#ff7800",
+          "label": "Near Joint Limit - DECELERATING"
+        }
+      ],
+      "foxglovePanelTitle": "System Status"
+    },
+    "Tab!1fp2mcz": {
+      "activeTabIdx": 0,
+      "tabs": [
+        {
+          "title": "optical pose",
+          "layout": "RawMessages!40376fn"
+        },
+        {
+          "title": "comp pose",
+          "layout": "RawMessages!1vawgwz"
+        }
+      ]
+    },
+    "Plot!14tl3qt": {
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/rpi_led/pose.reprojection_error",
+          "enabled": true,
+          "color": "#bf0404"
+        }
+      ],
+      "minYValue": 0,
+      "maxYValue": 5,
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240,
+      "foxglovePanelTitle": "Reprojection error"
+    },
+    "RawMessages!2m29chl": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/optical_pose_stats",
+      "fontSize": 12,
+      "expansion": {
+        "header": "c",
+        "stamp~header": "e",
+        "mean": "e",
+        "header~mean": "e",
+        "stamp~header~mean": "e",
+        "std_dev": "c",
+        "header~std_dev": "e",
+        "stamp~header~std_dev": "e"
+      }
+    },
+    "Image!hdifdb": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/rpi_led/debug_image/compressed"
+      },
+      "foxglovePanelTitle": ""
+    },
+    "RawMessages!2pu89v3": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/tf_pose_stats",
+      "fontSize": 12,
+      "expansion": {
+        "header": "e",
+        "stamp~header": "e",
+        "mean": "e",
+        "header~mean": "c",
+        "stamp~header~mean": "e",
+        "std_dev": "c",
+        "header~std_dev": "e",
+        "stamp~header~std_dev": "e"
+      }
+    },
+    "Image!jqpynh": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/rpi_led/debug_image/compressed"
+      }
+    },
+    "RawMessages!40376fn": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/optical_pose_rpy",
+      "fontSize": 12
+    },
+    "RawMessages!1vawgwz": {
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "topicPath": "/metrics/tf_pose_rpy",
+      "fontSize": 12
     },
     "RawMessages!4gctr16": {
       "diffEnabled": false,
@@ -257,14 +573,6 @@
       "diffTopicPath": "",
       "showFullMessageForDiff": false,
       "topicPath": "/metrics/led_total_time",
-      "fontSize": 12
-    },
-    "RawMessages!26lc69a": {
-      "diffEnabled": false,
-      "diffMethod": "custom",
-      "diffTopicPath": "",
-      "showFullMessageForDiff": false,
-      "topicPath": "/metrics/contours_count_avg.data",
       "fontSize": 12
     },
     "RawMessages!3xagrrm": {
@@ -661,15 +969,7 @@
       },
       "foxglovePanelTitle": ""
     },
-    "RawMessages!1buxnoy": {
-      "diffEnabled": false,
-      "diffMethod": "custom",
-      "diffTopicPath": "",
-      "showFullMessageForDiff": false,
-      "topicPath": "/metrics/tf_tool0",
-      "fontSize": 12
-    },
-    "Plot!1kw2zbf": {
+    "Plot!32urdya": {
       "paths": [
         {
           "timestampMethod": "receiveTime",
@@ -715,7 +1015,8 @@
       "showPlotValuesInLegend": false,
       "isSynced": true,
       "xAxisVal": "timestamp",
-      "sidebarDimension": 240
+      "sidebarDimension": 240,
+      "foxglovePanelTitle": "Paint poses"
     },
     "Indicator!rwh9kb": {
       "path": "/rpi_button/pressed.is_pressed",
@@ -786,29 +1087,42 @@
       "foxglovePanelTitle": "System Status"
     },
     "Tab!7r3fjg": {
-      "activeTabIdx": 5,
+      "activeTabIdx": 6,
       "tabs": [
         {
-          "title": "Teleop control",
+          "title": "Teleopctl",
           "layout": {
             "first": "Tab!427ssa0",
             "second": {
+              "first": "Indicator!3a07dny",
+              "second": "Indicator!3w74dz4",
+              "direction": "column"
+            },
+            "direction": "row",
+            "splitPercentage": 41.03896103896104
+          }
+        },
+        {
+          "title": "Teleopctl (dev)",
+          "layout": {
+            "first": "Tab!3y87y7b",
+            "second": {
               "first": {
-                "first": "Indicator!3a07dny",
-                "second": "Indicator!3w74dz4",
+                "first": "Indicator!2cpe0f3",
+                "second": "Indicator!21ow132",
                 "direction": "column"
               },
               "second": {
-                "first": "RawMessages!3xn0j8m",
-                "second": "Plot!2hkjtnv",
+                "first": "Tab!1fp2mcz",
+                "second": "Plot!14tl3qt",
                 "direction": "column",
-                "splitPercentage": 41.229929099559506
+                "splitPercentage": 57.06319702602231
               },
               "direction": "row",
-              "splitPercentage": 75.44075471360087
+              "splitPercentage": 61.8348623853211
             },
             "direction": "row",
-            "splitPercentage": 23.36108220603538
+            "splitPercentage": 29.22077922077922
           }
         },
         {
@@ -838,31 +1152,27 @@
                     "direction": "row"
                   },
                   "second": {
-                    "first": {
-                      "first": "RawMessages!26lc69a",
-                      "second": "RawMessages!3xagrrm",
-                      "direction": "row"
-                    },
+                    "first": "RawMessages!3xagrrm",
                     "second": {
                       "first": "RawMessages!vjt8lh",
                       "second": "RawMessages!1yzu3tk",
                       "direction": "column",
-                      "splitPercentage": 27.514792899408302
+                      "splitPercentage": 69.91867316566783
                     },
                     "direction": "column",
-                    "splitPercentage": 24.721603563474375
+                    "splitPercentage": 41.98112301064478
                   },
                   "direction": "column",
-                  "splitPercentage": 20.811287477954146
+                  "splitPercentage": 28.893163853403824
                 },
                 "direction": "column",
-                "splitPercentage": 15.460006532633821
+                "splitPercentage": 20.50557632432311
               },
               "direction": "column",
-              "splitPercentage": 12.683578104138851
+              "splitPercentage": 17.20774943921694
             },
             "direction": "column",
-            "splitPercentage": 11.150652431791222
+            "splitPercentage": 15.85139104590516
           }
         },
         {
@@ -894,7 +1204,7 @@
                     "splitPercentage": 41.85993309975422
                   },
                   "direction": "column",
-                  "splitPercentage": 21.520277798918865
+                  "splitPercentage": 27.043902164974458
                 },
                 "second": {
                   "first": "RawMessages!6h1mkj",
@@ -904,14 +1214,15 @@
                       "second": {
                         "first": "RawMessages!37jjev5",
                         "second": "RawMessages!2nan9ik",
-                        "direction": "column"
+                        "direction": "column",
+                        "splitPercentage": 33.6260355614903
                       },
                       "direction": "column",
-                      "splitPercentage": 31.88413985027155
+                      "splitPercentage": 33.48857275891224
                     },
                     "second": "RawMessages!2kkrzsk",
                     "direction": "column",
-                    "splitPercentage": 64.67288234237718
+                    "splitPercentage": 72.33983805652122
                   },
                   "direction": "column",
                   "splitPercentage": 22.85115230884504
@@ -922,7 +1233,7 @@
               "splitPercentage": 18.135143670179907
             },
             "direction": "column",
-            "splitPercentage": 11.743772241992882
+            "splitPercentage": 16.594425045470242
           }
         },
         {
@@ -968,22 +1279,17 @@
           "layout": {
             "first": {
               "first": "Image!32tf2ao",
-              "second": "RawMessages!1buxnoy",
+              "second": "Plot!32urdya",
               "direction": "row",
-              "splitPercentage": 56.659729448491156
+              "splitPercentage": 47.01298701298701
             },
             "second": {
-              "first": "Plot!1kw2zbf",
-              "second": {
-                "first": "Indicator!rwh9kb",
-                "second": "Indicator!19zxrdg",
-                "direction": "column"
-              },
-              "direction": "row",
-              "splitPercentage": 58.317929759704256
+              "first": "Indicator!rwh9kb",
+              "second": "Indicator!19zxrdg",
+              "direction": "column"
             },
             "direction": "column",
-            "splitPercentage": 41.637010676156585
+            "splitPercentage": 54.32977461447213
           }
         }
       ]
