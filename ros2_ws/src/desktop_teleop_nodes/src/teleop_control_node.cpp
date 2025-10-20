@@ -101,7 +101,7 @@ class TeleopControlNode : public rclcpp::Node
                                          std::placeholders::_1, std::placeholders::_2));
 
         // timers
-        double cameraFps = 86; // double actual FPS
+        double cameraFps = 60; // double actual FPS
         int periodMs = static_cast<int>(1000.0 / cameraFps);
         controllerReadTimer_ = this->create_wall_timer(std::chrono::milliseconds(periodMs),
                                                        std::bind(&TeleopControlNode::onReadControllerPose, this));
@@ -189,21 +189,23 @@ class TeleopControlNode : public rclcpp::Node
                 if (controlMode_ == Unconstrained)
                 {
                     twistMsg.twist.linear.x = moveX;
+                    twistMsg.twist.linear.y = moveY;
+                    twistMsg.twist.linear.z = moveZ;
                     twistMsg.twist.angular.x = deltaAxis.x() * deltaAngularVel * rotationScaleFactor_;
                     twistMsg.twist.angular.y = deltaAxis.y() * deltaAngularVel * rotationScaleFactor_;
-                    twistMsg.twist.angular.z = deltaAxis.z() * deltaAngularVel * rotationScaleFactor_ * 0.1;
+                    twistMsg.twist.angular.z = deltaAxis.z() * deltaAngularVel * rotationScaleFactor_;
                 }
                 else if (controlMode_ == DepthAndOrientation)
                 {
                     twistMsg.twist.linear.z = moveZ;
                     twistMsg.twist.angular.x = deltaAxis.x() * deltaAngularVel * rotationScaleFactor_;
                     twistMsg.twist.angular.y = deltaAxis.y() * deltaAngularVel * rotationScaleFactor_;
-                    twistMsg.twist.angular.z = deltaAxis.z() * deltaAngularVel * rotationScaleFactor_ * 0.1;
+                    twistMsg.twist.angular.z = deltaAxis.z() * deltaAngularVel * rotationScaleFactor_;
                 }
                 else if (controlMode_ == Painting)
                 {
+                    twistMsg.twist.linear.x = moveX;
                     twistMsg.twist.linear.y = moveY;
-                    twistMsg.twist.linear.z = moveZ;
                 }
 
                 twistPublisher_->publish(twistMsg);
