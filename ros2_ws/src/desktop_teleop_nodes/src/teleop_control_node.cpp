@@ -97,8 +97,8 @@ class TeleopControlNode : public rclcpp::Node
             "teleopctl_depth", std::bind(&TeleopControlNode::activateDepthControlCallback, this, std::placeholders::_1,
                                          std::placeholders::_2));
         activateUnconstrainedService_ = this->create_service<std_srvs::srv::Trigger>(
-            "teleop_ctl_free", std::bind(&TeleopControlNode::activateUnconstrainedControlCallback, this,
-                                         std::placeholders::_1, std::placeholders::_2));
+            "teleopctl_free", std::bind(&TeleopControlNode::activateUnconstrainedControlCallback, this,
+                                        std::placeholders::_1, std::placeholders::_2));
 
         // timers
         double cameraFps = 60; // double actual FPS
