@@ -4,7 +4,7 @@
       "activeTabIdx": 0,
       "tabs": [
         {
-          "title": "Optical",
+          "title": "Painting info",
           "layout": {
             "first": {
               "first": "Indicator!182tdxy",
@@ -13,15 +13,6 @@
             },
             "second": "Image!1cntteg",
             "direction": "column"
-          }
-        },
-        {
-          "title": "Comp",
-          "layout": {
-            "first": "RawMessages!1d4kl17",
-            "second": "Image!4j4p2wn",
-            "direction": "column",
-            "splitPercentage": 57.48031496062992
           }
         }
       ]
@@ -111,13 +102,13 @@
           "operator": "=",
           "rawValue": "1",
           "color": "#00ff36",
-          "label": "Painting"
+          "label": "Paint XY"
         },
         {
           "operator": "=",
           "rawValue": "2",
           "color": "#ff8b00",
-          "label": "Unconstrained"
+          "label": "Free ctrl"
         }
       ],
       "foxglovePanelTitle": "Paint control mode"
@@ -182,68 +173,6 @@
         "imageTopic": "/rpi_led/debug_image/compressed"
       },
       "foxglovePanelTitle": ""
-    },
-    "RawMessages!1d4kl17": {
-      "diffEnabled": false,
-      "diffMethod": "custom",
-      "diffTopicPath": "",
-      "showFullMessageForDiff": false,
-      "topicPath": "/metrics/tf_pose_stats",
-      "fontSize": 12,
-      "expansion": {
-        "header": "e",
-        "stamp~header": "e",
-        "mean": "e",
-        "header~mean": "c",
-        "stamp~header~mean": "e",
-        "std_dev": "c",
-        "header~std_dev": "e",
-        "stamp~header~std_dev": "e"
-      }
-    },
-    "Image!4j4p2wn": {
-      "cameraState": {
-        "distance": 20,
-        "perspective": true,
-        "phi": 60,
-        "target": [
-          0,
-          0,
-          0
-        ],
-        "targetOffset": [
-          0,
-          0,
-          0
-        ],
-        "targetOrientation": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "thetaOffset": 45,
-        "fovy": 45,
-        "near": 0.5,
-        "far": 5000
-      },
-      "followMode": "follow-pose",
-      "scene": {},
-      "transforms": {},
-      "topics": {},
-      "layers": {},
-      "publish": {
-        "type": "point",
-        "poseTopic": "/move_base_simple/goal",
-        "pointTopic": "/clicked_point",
-        "poseEstimateTopic": "/initialpose",
-        "poseEstimateXDeviation": 0.5,
-        "poseEstimateYDeviation": 0.5,
-        "poseEstimateThetaDeviation": 0.26179939
-      },
-      "imageMode": {
-        "imageTopic": "/rpi_led/debug_image/compressed"
-      }
     },
     "Tab!3y87y7b": {
       "activeTabIdx": 0,
@@ -1087,7 +1016,7 @@
       "foxglovePanelTitle": "System Status"
     },
     "Tab!7r3fjg": {
-      "activeTabIdx": 6,
+      "activeTabIdx": 0,
       "tabs": [
         {
           "title": "Teleopctl",
@@ -1099,7 +1028,7 @@
               "direction": "column"
             },
             "direction": "row",
-            "splitPercentage": 41.03896103896104
+            "splitPercentage": 26.743688838747374
           }
         },
         {
