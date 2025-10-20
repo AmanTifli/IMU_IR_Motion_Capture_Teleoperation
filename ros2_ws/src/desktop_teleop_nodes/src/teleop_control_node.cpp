@@ -154,6 +154,15 @@ class TeleopControlNode : public rclcpp::Node
         {
             if (controllerFrame && lastControllerFrame_)
             {
+                rclcpp::Time t_current(controllerFrame->header.stamp);
+                rclcpp::Time t_last(lastControllerFrame_->header.stamp);
+                rclcpp::Duration dt = t_current - t_last;
+                double dtSec = dt.seconds();
+                if (dtSec <= 0.0)
+                {
+                    dtSec = 1e-3; // avoid divide-by-zero, assume 1ms
+                }
+
                 auto deltaTf = computeDeltaFromTfMsg(*lastControllerFrame_, *controllerFrame);
                 double deltaX = deltaTf.transform.translation.x;
                 double deltaY = deltaTf.transform.translation.y;
@@ -163,23 +172,14 @@ class TeleopControlNode : public rclcpp::Node
                 twistMsg.header.stamp = this->get_clock()->now();
                 twistMsg.header.frame_id = "tool0";
 
-                double moveX = deltaX * translationScaleFactor_;
-                double moveY = deltaY * translationScaleFactor_;
-                double moveZ = deltaZ * (translationScaleFactor_);
+                double moveX = (deltaX / dtSec) * translationScaleFactor_;
+                double moveY = (deltaY / dtSec) * translationScaleFactor_;
+                double moveZ = (deltaZ / dtSec) * translationScaleFactor_;
 
                 // calculate rotation velocities
                 tf2::Quaternion qDelta;
                 tf2::fromMsg(deltaTf.transform.rotation, qDelta);
                 qDelta.normalize();
-
-                rclcpp::Time t_current(controllerFrame->header.stamp);
-                rclcpp::Time t_last(lastControllerFrame_->header.stamp);
-                rclcpp::Duration dt = t_current - t_last;
-                double dtSec = dt.seconds();
-                if (dtSec <= 0.0)
-                {
-                    dtSec = 1e-3; // avoid divide-by-zero, assume 1ms
-                }
 
                 tf2::Vector3 deltaAxis = qDelta.getAxis();
                 double angle = qDelta.getAngle();
