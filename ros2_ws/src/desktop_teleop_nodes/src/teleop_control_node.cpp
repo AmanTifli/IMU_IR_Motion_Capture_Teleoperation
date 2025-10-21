@@ -55,7 +55,7 @@ class TeleopControlNode : public rclcpp::Node
     double rotationScaleFactor_;
 
     // movement modes
-    ControlMode controlMode_ = DepthAndOrientation;
+    ControlMode controlMode_ = Painting;
 
     // services
     rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr activatePaintingService_;
