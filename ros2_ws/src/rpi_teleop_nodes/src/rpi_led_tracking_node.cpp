@@ -73,11 +73,11 @@ class RpiLedTrackingNode : public rclcpp::Node
         config.minCircularity = 0.7f;
         config.minContourAreaPx = 100.0f;
         config.ledCoords = {
-            {0.0f, 0.0f, 0.0f},      // top LED
-            {-35.0f, 6.0f, -5.0f},   // middle row
-            {17.0f, 19.0f, -12.0f},  // middle row
-            {-28.0f, 30.0f, -17.0f}, // bottom row
-            {40.0f, 40.0f, -22.0f},  // bottom row
+            {0.0f, 0.0f, 0.0f},      // LED 0
+            {-35.0f, 6.0f, -5.0f},   // LED 1
+            {17.0f, 19.0f, -12.0f},  // LED 2
+            {-28.0f, 30.0f, -17.0f}, // LED 3
+            {40.0f, 40.0f, -22.0f},  // LED 4
         }; // coordinates in mm
 
         std::string packagePath = ament_index_cpp::get_package_share_directory("rpi_teleop_nodes");
