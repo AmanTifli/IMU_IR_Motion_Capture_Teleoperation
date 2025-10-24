@@ -251,18 +251,18 @@ class TfSensorPublisherNode : public rclcpp::Node
         PoseStamped teleopPose = filterAndPredictControllerPose(msg);
 
         // camera_optical -> controller
-        TransformStamped t;
-        t.header.stamp = timeStamp;
-        t.header.frame_id = tfCameraOpticalFrameName_;
-        t.child_frame_id = tfControllerFrameName_;
-        t.transform.translation.x = teleopPose.pose.position.x;
-        t.transform.translation.y = teleopPose.pose.position.y;
-        t.transform.translation.z = teleopPose.pose.position.z;
-        t.transform.rotation = teleopPose.pose.orientation;
-        tfBroadcaster_->sendTransform(t);
-
-        RCLCPP_INFO_ONCE(this->get_logger(), "Published frame %s with child %s", tfCameraOpticalFrameName_.c_str(),
-                         tfControllerFrameName_.c_str());
+        // TransformStamped t;
+        // t.header.stamp = timeStamp;
+        // t.header.frame_id = tfCameraOpticalFrameName_;
+        // t.child_frame_id = tfControllerFrameName_;
+        // t.transform.translation.x = teleopPose.pose.position.x;
+        // t.transform.translation.y = teleopPose.pose.position.y;
+        // t.transform.translation.z = teleopPose.pose.position.z;
+        // t.transform.rotation = teleopPose.pose.orientation;
+        // tfBroadcaster_->sendTransform(t);
+        //
+        // RCLCPP_INFO_ONCE(this->get_logger(), "Published frame %s with child %s", tfCameraOpticalFrameName_.c_str(),
+        //                  tfControllerFrameName_.c_str());
 
         // set the head neutral for rotation compenstation
         if (!haveHead0_)
@@ -292,6 +292,10 @@ class TfSensorPublisherNode : public rclcpp::Node
             Tco_ctl.transform.translation.z = teleopPose.pose.position.z;
             Tco_ctl.transform.rotation =
                 fuseControllerOrientation(teleopPose.pose.orientation, controllerOrientationBeta_);
+            tfBroadcaster_->sendTransform(t);
+
+            RCLCPP_INFO_ONCE(this->get_logger(), "Published frame %s with child %s", tfCameraOpticalFrameName_.c_str(),
+                             tfControllerFrameName_.c_str());
 
             // Build RAW world pose
             auto Tw_ctl_raw =
