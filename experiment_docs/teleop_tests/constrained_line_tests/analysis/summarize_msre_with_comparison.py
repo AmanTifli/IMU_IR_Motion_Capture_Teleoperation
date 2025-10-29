@@ -88,30 +88,49 @@ for group, values in results.items():
 if not mean_msres:
     print("❌ No MSRE data available to plot.")
 else:
+    # Reference unconstrained values
+    unconstrained_values = {
+        "Vertical": 0.000031,
+        "Horizontal": 0.000113,
+    }
+
     fig, ax = plt.subplots(figsize=(6, 4))
-    colors = ["#4a90e2", "#f5a623"]
-    bars = ax.bar(groups, mean_msres, color=colors)
+    bar_width = 0.35
+    x = np.arange(len(groups))
+
+    bars_constrained = ax.bar(x - bar_width/2, mean_msres, width=bar_width, color="#4a90e2", label="Constrained")
+    bars_unconstrained = ax.bar(
+        x + bar_width/2,
+        [unconstrained_values[g] for g in groups],
+        width=bar_width,
+        color="#f5a623",
+        label="Unconstrained"
+    )
 
     ax.set_ylabel("Average MSRE")
-    ax.set_title("Average 3D Line Fit MSRE — Vertical vs Horizontal Motion")
+    ax.set_title("Comparison of Average 3D Line Fit MSRE\nConstrained vs Unconstrained Motion")
+    ax.set_xticks(x)
+    ax.set_xticklabels(groups)
     ax.grid(True, axis="y", linestyle="--", alpha=0.6)
+    ax.legend()
 
     # Add numeric labels on bars
-    for bar in bars:
-        height = bar.get_height()
-        ax.text(
-            bar.get_x() + bar.get_width() / 2,
-            height,
-            f"{height:.6f}",
-            ha="center",
-            va="bottom",
-            fontsize=9,
-            color="black",
-        )
+    for bars in [bars_constrained, bars_unconstrained]:
+        for bar in bars:
+            height = bar.get_height()
+            ax.text(
+                bar.get_x() + bar.get_width() / 2,
+                height,
+                f"{height:.6f}",
+                ha="center",
+                va="bottom",
+                fontsize=8,
+                color="black",
+            )
 
     plt.tight_layout()
-    output_path = "motion_axis_msre_summary.png"
+    output_path = "motion_axis_msre_comparison.png"
     plt.savefig(output_path)
     plt.close()
-    print(f"✅ Saved axis-level MSRE summary chart → {output_path}")
+    print(f"✅ Saved MSRE comparison chart → {output_path}")
 
