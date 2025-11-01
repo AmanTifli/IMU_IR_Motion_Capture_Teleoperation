@@ -10,7 +10,7 @@ Technische Universität München (TUM), 2025.
 
 ---
 
-## 📖 Overview
+## Overview
 
 This project explores the development of a **fully wearable teleoperation system** designed for intuitive robot control in **construction-site environments**. The system combines **infrared (IR) LED-based monocular pose estimation** with **inertial sensing (IMU)** to track the position and orientation of a handheld controller relative to a helmet-mounted camera.  
 
@@ -25,7 +25,7 @@ Unlike conventional laboratory motion-capture systems, the proposed approach emp
 
 ---
 
-## 🧠 Thesis Context
+## Thesis Context
 
 The code in this repository forms the core software implementation of the thesis.  
 Key goals addressed by this work include:
@@ -37,7 +37,7 @@ Key goals addressed by this work include:
 
 ---
 
-## 🗂 Repository Structure
+## Repository Structure
 
 The workspace follows the standard ROS 2 layout (`ros2_ws/src`).  
 Below is a short summary of the key packages:
@@ -56,7 +56,7 @@ Below is a short summary of the key packages:
 
 ---
 
-## 🧩 System Requirements
+## System Requirements
 
 ### Desktop
 - **Ubuntu 24.04 LTS**  
