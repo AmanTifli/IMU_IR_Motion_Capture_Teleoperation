@@ -83,6 +83,7 @@ git clone <this-repo-url> .
 
 ### 2. Install dependencies
 ```bash
+cd ros2_ws
 sudo apt install python3-colcon-common-extensions python3-rosdep python3-vcstool
 sudo rosdep init
 rosdep update
@@ -91,9 +92,33 @@ rosdep install --from-paths src --ignore-src -r -y
 
 ### 3. Run desktop nodes
 ```bash
-cd ~/ros2_ws
-colcon build --symlink-install
+colcon build --symlink-install --packages-skip rpi_teleop_nodes
 source install/setup.bash
 
 ros2 launch teleop_bringup desktop_teleop_nodes.launch.py
 ```
+## Run GUI
+
+#### 1. Install foxglove
+```bash
+sudo apt install ros-jazzy-foxglove-bridge
+```
+
+#### 2. Run foxglove bridge
+```bash
+cd ros2_ws
+source install/setup.bash
+ros2 launch foxglove_bridge foxglove_bridge_launch.xml port:=8765
+```
+
+#### 3. Load layout
+
+- **Go to https://foxglove.dev/**
+- **Sign in (Only a free account is necessary)**
+- **Choose: "Open Connection"**
+- **Type websocket URL: ws://localhost:8765**
+- **Import layout from teleop_ui/Thesis_Teleop.json**
+
+## Raspberry Pi Nodes Build and Run Instructions
+
+- Build and Run instructions in ros2_ws/src/rpi_teleop_nodes/README.md
