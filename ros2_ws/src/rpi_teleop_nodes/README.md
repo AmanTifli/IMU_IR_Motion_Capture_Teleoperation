@@ -75,7 +75,15 @@ source install/setup.bash
 
 ---
 
-### 4. Run the Raspberry Pi Teleoperation Nodes
+### 4. Install OpenCV
+
+Run the following to install:
+```bash
+sudo apt update
+sudo apt install python3-opencv libopencv-dev
+```
+
+### 5. Run the Raspberry Pi Teleoperation Nodes
 
 Launch the complete tracking and IMU pipeline on the Raspberry Pi:
 
