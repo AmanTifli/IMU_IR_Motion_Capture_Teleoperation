@@ -2,10 +2,8 @@
 
 ## Overview
 
-`desktop_teleop_nodes` is a ROS 2 package providing a set of nodes for teleoperation and analysis in a mixed-reality or camera-based robotic control environment.  
+`desktop_teleop_nodes` is a ROS 2 package providing a set of nodes for teleoperation and analysis.
 It includes components for **visual tracking**, **teleoperation control**, **data publishing**, **GUI feedback**, and **metrics analysis**.  
-
-These nodes are designed to work together in a teleoperation system where a remote operator can control a robot while various modules handle vision-based tracking, coordinate transformations, and performance monitoring.
 
 ---
 
