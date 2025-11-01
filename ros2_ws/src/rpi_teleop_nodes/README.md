@@ -72,8 +72,8 @@ rosdep install --from-paths src --ignore-src -r -y
 
 ```bash
 cd ~/ros2_ws
-colcon build --packages-up-to rpi_teleop_nodes --allow-overriding motion_estimation teleop_messages
-colcon build --packages-select teleop_bringup --allow-overriding motion_estimation teleop_messages
+colcon build --packages-up-to rpi_teleop_nodes
+colcon build --packages-select teleop_bringup
 ```
 
 Then source the workspace:
@@ -84,15 +84,7 @@ source install/setup.bash
 
 ---
 
-### 4. Install OpenCV
-
-Run the following to install:
-```bash
-sudo apt update
-sudo apt install python3-opencv libopencv-dev
-```
-
-### 5. Run the Raspberry Pi Teleoperation Nodes
+### 4. Run the Raspberry Pi Teleoperation Nodes
 
 Launch the complete tracking and IMU pipeline on the Raspberry Pi:
 
