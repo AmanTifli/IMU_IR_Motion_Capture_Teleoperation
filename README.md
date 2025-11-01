@@ -90,7 +90,7 @@ rosdep update
 rosdep install --from-paths src --ignore-src -r -y
 ```
 
-### 3. Run desktop nodes
+### 3. Build and Run desktop nodes
 ```bash
 colcon build --symlink-install --packages-skip rpi_teleop_nodes
 source install/setup.bash
