@@ -1,4 +1,3 @@
-````markdown
 # Raspberry Pi 5 Setup — Vision and Motion Estimation Nodes
 
 This directory contains the ROS 2 nodes that run directly on the Raspberry Pi 5.  
