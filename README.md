@@ -145,5 +145,6 @@ cd teleoperation-thesis
 python3 paint_control_buttons_gui.py
 ```
 - **Setup rviz2**
-  - In rviz2:  Add -> rviz_default_plugins -> Marker
+  - In rviz2:  ``Add -> rviz_default_plugins -> Marker``
   - Set topic to ``/marker/tool0_path``
+- **Paint!**
