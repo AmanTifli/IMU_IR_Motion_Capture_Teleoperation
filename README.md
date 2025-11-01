@@ -4,7 +4,7 @@ This repository contains the complete ROS 2 workspace developed as part of the M
 
 > **Real-Time Wearable IR-IMU Motion Capture for Semi-Autonomous Robotic Painting**
 
-by **Muhammad Aman Tifli**,  
+by **Muhammad Aman Bin Ahmad Tifli**,  
 Technische Universität München (TUM), 2025.
 
 ---
@@ -145,7 +145,7 @@ ros2 launch foxglove_bridge foxglove_bridge_launch.xml port:=8765
 ```bash
 ros2 launch teleop_bringup desktop_teleop_nodes.launch.py
 ```
-- **Run the metrics_analysis_node**
+- **Run the metrics_analysis_node** - On the desktop computer
 ```bash
 ros2 run desktop_teleop_nodes metrics_analysis_node  --ros-args -p world_frame:=world
 ```
