@@ -1,13 +1,12 @@
-# Raspberry Pi 5 Setup — Vision, IMU, and Teleop Button Nodes
+# Raspberry Pi 5 Setup: Vision, IMU, and Teleop Button Nodes
 
-This directory contains the ROS 2 nodes that run directly on the Raspberry Pi 5.  
-These nodes handle **real-time video acquisition**, **infrared LED blob detection**, and **pose estimation** for the handheld controller.
+These instructions detail the setup required to ensure the Ubuntu system can retrieve video images from the Raspberry Pi camera via GStreamer.
 
 ---
 
 ## Overview
 
-The Raspberry Pi 5 acts as the primary perception unit of the teleoperation interface.  
+The Raspberry Pi 5 acts as the primary perception unit of the teleoperation interface.
 It captures images from the Pi Camera using **libcamera**, streams them through **GStreamer**, and performs local preprocessing before transmitting pose data to the desktop ROS 2 environment.
 
 Because this project runs **Ubuntu 24.04 (ARM64)** instead of Raspberry Pi OS, both **libcamera** and **rpicam-apps** must be built manually from source.
@@ -17,23 +16,24 @@ Because this project runs **Ubuntu 24.04 (ARM64)** instead of Raspberry Pi OS, b
 ## Prerequisites
 
 Ensure the system is up to date and that basic development tools are installed:
+
 ```bash
 sudo apt update && sudo apt upgrade -y
 sudo apt install -y build-essential git cmake meson ninja-build python3-pip
-````
+```
 
 ---
 
 ## 1. Install and Build the Camera Stack
 
-### 🧱 Build libcamera and rpicam-apps manually
+### Build libcamera and rpicam-apps manually
 
 Because Ubuntu does not ship the Raspberry Pi camera stack by default, follow the official Raspberry Pi documentation to build **libcamera** and **rpicam-apps** from source:
 
-📖 **Official guide:**
-➡️ [https://www.raspberrypi.com/documentation/computers/camera_software.html#build-libcamera-and-rpicam-apps](https://www.raspberrypi.com/documentation/computers/camera_software.html#build-libcamera-and-rpicam-apps)
+**Official guide:**
+[https://www.raspberrypi.com/documentation/computers/camera_software.html#build-libcamera-and-rpicam-apps](https://www.raspberrypi.com/documentation/computers/camera_software.html#build-libcamera-and-rpicam-apps)
 
-### ⚠️ Important — Required Meson Flags
+### Important: Required Meson Flags
 
 When configuring the build with Meson, ensure the following options are set:
 
@@ -84,7 +84,7 @@ rpicam-hello
 
 ---
 
-## 🎥 2. Install GStreamer
+## 2. Install GStreamer
 
 GStreamer is used for high-performance streaming between the Pi and the desktop system.
 
@@ -120,7 +120,7 @@ If a preview window opens, GStreamer and libcamera are working correctly.
 
 ---
 
-## 🔧 3. Environment Setup
+## 3. Environment Setup
 
 To ensure the system can find the manually built libraries, add the following to `~/.bashrc`:
 
@@ -135,25 +135,11 @@ Then reload:
 source ~/.bashrc
 ```
 
----
-
-## ✅ 4. Verification
-
-Run a quick end-to-end test:
-
-```bash
-rpicam-vid -t 0 --inline --width 640 --height 480 --framerate 30 -o - | \
-gst-launch-1.0 fdsrc ! h264parse ! avdec_h264 ! autovideosink
-```
-
-If video appears, the camera and GStreamer integration are configured correctly.
-
----
-
-## 🧠 Notes
+## Notes
 
 * The Raspberry Pi nodes assume a functioning `libcamera` pipeline and rely on GStreamer for efficient frame transport.
 * Tested on **Ubuntu 24.04 (ARM64)** with **Raspberry Pi 5 4 GB**.
 * The setup has been verified for real-time operation under variable lighting conditions typical of construction environments.
 
 ---
+
