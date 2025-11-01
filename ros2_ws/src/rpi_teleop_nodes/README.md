@@ -61,6 +61,15 @@ These ensure the camera and IMU nodes operate correctly.
 
 Once the environment and hardware are configured, build the ROS 2 workspace:
 
+**Prerequisites:**
+```bash
+cd ros2_ws
+sudo apt install python3-rosdep python3-colcon-common-extensions python3-vcstool build-essential cmake git
+sudo rosdep init
+rosdep update
+rosdep install --from-paths src --ignore-src -r -y
+```
+
 ```bash
 cd ~/ros2_ws
 colcon build --packages-up-to rpi_teleop_nodes --allow-overriding motion_estimation teleop_messages
