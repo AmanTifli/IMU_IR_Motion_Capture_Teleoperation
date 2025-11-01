@@ -1,4 +1,3 @@
-<!-- ros2 service call /servo_node/switch_command_type moveit_msgs/srv/ServoCommandType "{command_type: 1}" -->
 # Real-Time Wearable IR-IMU Motion Capture for Semi-Autonomous Robotic Painting
 
 This repository contains the complete ROS 2 workspace developed as part of the Master's Thesis:
@@ -65,9 +64,10 @@ Below is a short summary of the key packages:
 - **colcon**, **rosdep**, **vcstool**  
 
 ### Raspberry Pi 5
-- **Developed on 4GM RAM model**
+- **Developed on 4GB RAM model**
 - **Ubuntu 24.04 LTS**
 - **ROS 2 Jazzy**
+- **CMake ≥ 3.10**  
 - **colcon rosdep vcstool**
 - **Camera software: libacmera, rpicam-apps, gstreamer**
 

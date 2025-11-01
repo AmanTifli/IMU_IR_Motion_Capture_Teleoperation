@@ -1,11 +1,11 @@
-# Raspberry Pi 5 Setup — Vision and Motion Estimation Nodes
+# Raspberry Pi 5 Setup — Vision, IMU, and Teleop Button Nodes
 
 This directory contains the ROS 2 nodes that run directly on the Raspberry Pi 5.  
 These nodes handle **real-time video acquisition**, **infrared LED blob detection**, and **pose estimation** for the handheld controller.
 
 ---
 
-## 🧩 Overview
+## Overview
 
 The Raspberry Pi 5 acts as the primary perception unit of the teleoperation interface.  
 It captures images from the Pi Camera using **libcamera**, streams them through **GStreamer**, and performs local preprocessing before transmitting pose data to the desktop ROS 2 environment.
@@ -14,7 +14,7 @@ Because this project runs **Ubuntu 24.04 (ARM64)** instead of Raspberry Pi OS, b
 
 ---
 
-## ⚙️ Prerequisites
+## Prerequisites
 
 Ensure the system is up to date and that basic development tools are installed:
 ```bash
@@ -24,7 +24,7 @@ sudo apt install -y build-essential git cmake meson ninja-build python3-pip
 
 ---
 
-## 📷 1. Install and Build the Camera Stack
+## 1. Install and Build the Camera Stack
 
 ### 🧱 Build libcamera and rpicam-apps manually
 
@@ -103,7 +103,7 @@ sudo apt install -y gstreamer1.0-tools \
   libgstreamer-plugins-base1.0-dev
 ```
 
-Optional (for Pi camera GStreamer source):
+For Pi camera GStreamer source:
 
 ```bash
 sudo apt install -y gstreamer1.0-libcamera libcamera-apps
@@ -153,15 +153,8 @@ If video appears, the camera and GStreamer integration are configured correctly.
 ## 🧠 Notes
 
 * The Raspberry Pi nodes assume a functioning `libcamera` pipeline and rely on GStreamer for efficient frame transport.
-* Tested on **Ubuntu 24.04 (ARM64)** with **Raspberry Pi 5 8 GB**.
+* Tested on **Ubuntu 24.04 (ARM64)** with **Raspberry Pi 5 4 GB**.
 * The setup has been verified for real-time operation under variable lighting conditions typical of construction environments.
 
 ---
-
-## 🪜 Next Steps
-
-After completing setup:
-
-1. Build and run the `motion_estimation` node.
-2. Launch the full teleoperation pipeline from the desktop computer (`desktop_teleop_nodes`).
 
