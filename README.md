@@ -97,6 +97,20 @@ source install/setup.bash
 
 ros2 launch teleop_bringup desktop_teleop_nodes.launch.py
 ```
+#### Troubleshooting:
+
+In case of an error:
+```bash
+Failed to load library libsdformat_urdf_plugin.so:
+libsdformat14.so.14: cannot open shared object file: No such file or directory
+```
+
+Also install:
+```bash
+sudo apt install ros-jazzy-sdformat-vendor ros-jazzy-sdformat-urdf
+```
+
+
 ## Run GUI
 
 #### 1. Install foxglove
