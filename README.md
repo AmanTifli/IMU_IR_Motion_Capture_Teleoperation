@@ -140,7 +140,8 @@ ros2 launch foxglove_bridge foxglove_bridge_launch.xml port:=8765
 # For running the teleoperated painting simulation
 
 - **Setup and build the nodes for the desktop computer and the nodes on the Raspberry Pi as previously described.**
-- **Run the desktop nodes**
+- **Ensure both the desktop computer and the raspberry pi are on the same network and have IPs set within the same subnet.**
+- **Run the desktop nodes** - On the desktop computer
 ```bash
 ros2 launch teleop_bringup desktop_teleop_nodes.launch.py
 ```
@@ -148,12 +149,12 @@ ros2 launch teleop_bringup desktop_teleop_nodes.launch.py
 ```bash
 ros2 run desktop_teleop_nodes metrics_analysis_node  --ros-args -p world_frame:=world
 ```
-- **Run the Raspberry Pi nodes** (run on the Raspberry Pi)
+- **Run the Raspberry Pi nodes** - On the Raspberry Pi
 ```bash
 ros2 launch teleop_bringup rpi_teleop_nodes.launch.py
 ```
-- **Run the Foxglove GUI (optional, but helpful)**
-- **Run the extra GUI buttons (optional, but helpful)**
+- **Run the Foxglove GUI (optional, but helpful)** - On Dekstop Computer
+- **Run the extra GUI buttons (optional, but helpful)** - On Desktop Computer
 ```bash
 cd teleoperation-thesis
 python3 paint_control_buttons_gui.py
