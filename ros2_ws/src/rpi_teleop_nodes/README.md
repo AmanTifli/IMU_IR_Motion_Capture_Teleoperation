@@ -95,3 +95,45 @@ ros2 launch teleop_bringup rpi_teleop_nodes.launch.py
 This will start the camera capture, LED detection, and IMU nodes.
 All pose and motion data will then be streamed to the desktop system for further processing and robot control.
 
+# Raspberry Pi Teleoperation Nodes Overview
+
+This package contains three ROS 2 nodes that run on the Raspberry Pi 5 to support the wearable IR-IMU teleoperation system.  
+
+---
+
+## 1. `rpi_led_tracking_node`
+
+**Purpose:**  
+Performs infrared LED detection and pose estimation of the handheld controller using the Raspberry Pi camera.  
+
+**Interfaces:**  
+- **Publishes:** Camera Pose, Profiling Messages, Debug Images
+- **Notes:**  
+  - Runs the extended pose estimation pipeline based on Faessler et al. (from `motion_estimation` package)
+
+---
+
+## 2. `rpi_olive_imu_node`
+
+**Purpose:**  
+Reads and publishes data from connected Olive IMUs (one on the helmet and one on the handheld controller).  
+
+**Interfaces:**  
+- **Publishes:**  
+  - `/olive/imu/<id>/ahrs`, `/acceleration`, `/magneticfield`, `/temperature`, `/velocity`, `/status`.  
+- **Notes:**  
+  - Each IMU is assigned a fixed subnet and device ID.  
+  - Uses ROS 2 message types from `sensor_msgs` and publishes at fixed rate.  
+
+---
+
+## 3. `rpi_teleop_button_node`
+
+**Purpose:**  
+Handles physical button input on the Raspberry Pi controller for user interaction (e.g., enabling/disabling teleoperation).
+
+**Interfaces:**  
+- **Publishes:** A custom message (from `teleop_messages`) indicating button state or mode change.  
+- **Notes:**  
+  - Provides simple, operator button control signals to higher-level teleoperation nodes.  
+
