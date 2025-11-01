@@ -121,7 +121,7 @@ ros2 launch foxglove_bridge foxglove_bridge_launch.xml port:=8765
 
 ## Raspberry Pi Nodes Build and Run Instructions
 
-- Build and Run instructions in ros2_ws/src/rpi_teleop_nodes/README.md
+- Build and Run instructions in ``ros2_ws/src/rpi_teleop_nodes/README.md``
 
 # For running the teleoperated painting simulation
 
