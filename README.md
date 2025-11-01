@@ -5,7 +5,7 @@ This repository contains the complete ROS 2 workspace developed as part of the M
 
 > **Real-Time Wearable IR-IMU Motion Capture for Semi-Autonomous Robotic Painting**
 
-by **Aman [Your Last Name]**,  
+by **Muhammad Aman Tifli**,  
 Technische Universität München (TUM), 2025.
 
 ---
@@ -22,8 +22,6 @@ Unlike conventional laboratory motion-capture systems, the proposed approach emp
 - **Ease of use** – no external calibration or setup required  
 - **Robustness** – reliable under variable lighting and cluttered environments  
 - **Practical deployment** – suitable for real-world construction sites  
-
-This implementation builds on and extends the algorithm from *Faessler et al., “A Monocular Pose Estimation System Based on Infrared LEDs,” ICRA 2014*, adapting it for wearable tracking and teleoperation in a new domain.
 
 ---
 
@@ -46,16 +44,12 @@ Below is a short summary of the key packages:
 
 | Package | Description |
 |----------|--------------|
-| **motion_estimation** | Core IR-LED tracking and pose estimation node. Implements blob detection, correspondence search (Faessler algorithm), and pose optimization. |
-| **teleop_messages** | Custom ROS 2 message definitions for teleoperation data exchange (poses, velocities, IMU readings). |
-| **teleop_bringup** | Launch files and configuration for running the full desktop teleoperation pipeline. |
-| **iiwa_moveit2** | MoveIt 2 configuration and Servo setup for the KUKA iiwa robot used in experiments. |
-| **iiwa_description** / **iiwa_description_moveit_config** | Robot description (URDF/Xacro) and MoveIt configuration files for visualization and motion planning. |
-| **iiwa_bringup** | Launch files for initializing the iiwa hardware interface and controllers. |
-| **iiwa_hardware** | Simulated hardware interface for the KUKA iiwa, adapted from open-source implementations. |
-| **external_torque_sensor_broadcaster** | Publishes simulated or measured joint torque values. |
-| **impedance_controller** | Example controller for compliant robot behavior. |
-| **rpi_teleop_nodes** | Lightweight nodes intended to run on the Raspberry Pi 5 (camera capture, LED detection, IMU acquisition). Excluded from the default desktop build for performance reasons. |
+| **motion_estimation** | Core IR-LED tracking and pose estimation node. Implements blob detection, correspondence search (extended algorithm from Faessler et al.), and pose optimization. |
+| **teleop_messages** | Custom ROS 2 message definitions for teleoperation data exchange, debug information, and profiling. |
+| **teleop_bringup** | Launch files and configuration for running the full desktop and raspberry pi teleoperation pipeline. |
+| **rpi_teleop_nodes** |Nodes intended to run on the Raspberry Pi 5 (camera capture, LED detection, IMU acquisition, Control Button Input). |
+| **desktop_teleop_nodes** | Nodes that run on the desktop computer to receive tracking data, apply head-motion compensation, and stream real-time control commands to the robot via MoveIt Servo |
+| **iiwa_ros2** | Complete ROS 2 integration for the KUKA iiwa robot |
 
 > **Note:**  
 > The `iiwa_ros2` components are adapted from publicly available repositories and serve only as a base for robot description and control integration. They are not original contributions of this work.
@@ -64,28 +58,39 @@ Below is a short summary of the key packages:
 
 ## 🧩 System Requirements
 
+### Desktop
 - **Ubuntu 24.04 LTS**  
 - **ROS 2 Jazzy**  
 - **CMake ≥ 3.10**  
 - **colcon**, **rosdep**, **vcstool**  
-- Tested with **Raspberry Pi 5** (tracking nodes) and **desktop PC** (MoveIt 2 Servo control)
+
+### Raspberry Pi 5
+- **Developed on 4GM RAM model**
+- **Ubuntu 24.04 LTS**
+- **ROS 2 Jazzy**
+- **colcon rosdep vcstool**
+- **Camera software: libacmera, rpicam-apps, gstreamer**
 
 ---
 
-## ⚙️ Build and Run Instructions
+## Desktop Nodes Build and Run Instructions
 
 ### 1. Clone the repository
 
 ```bash
-mkdir -p ~/ros2_ws/src
-cd ~/ros2_ws/src
 git clone <this-repo-url> .
+```
 
+### 2. Install dependencies
+```bash
 sudo apt install python3-colcon-common-extensions python3-rosdep python3-vcstool
 sudo rosdep init
 rosdep update
 rosdep install --from-paths src --ignore-src -r -y
+```
 
+### 3. Run desktop nodes
+```bash
 cd ~/ros2_ws
 colcon build --symlink-install
 source install/setup.bash
