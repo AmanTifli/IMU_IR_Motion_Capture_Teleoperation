@@ -134,7 +134,7 @@ ros2 launch teleop_bringup desktop_teleop_nodes.launch.py
 ```bash
 ros2 run desktop_teleop_nodes metrics_analysis_node  --ros-args -p world_frame:=world
 ```
-- **Run the Raspberry Pi nodes**
+- **Run the Raspberry Pi nodes** (run on the Raspberry Pi)
 ```bash
 ros2 launch teleop_bringup rpi_teleop_nodes.launch.py
 ```
