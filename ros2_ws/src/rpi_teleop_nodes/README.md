@@ -1,4 +1,4 @@
-# 🧩 Raspberry Pi 5 Setup
+# Raspberry Pi 5 Setup
 
 The Raspberry Pi runs **Ubuntu 22.04 LTS (ARM)** with **ROS 2 Jazzy** installed.  
 Before building or running any nodes, ensure that the RPi is properly configured to communicate with the desktop PC over a static IP network.
