@@ -101,7 +101,7 @@ This package contains three ROS 2 nodes that run on the Raspberry Pi 5 to suppor
 
 ---
 
-## 1. `rpi_led_tracking_node`
+## 1. `rpi_led_tracking_node` ("LED Node" in the thesis)
 
 **Purpose:**  
 Performs infrared LED detection and pose estimation of the handheld controller using the Raspberry Pi camera.  
@@ -113,7 +113,7 @@ Performs infrared LED detection and pose estimation of the handheld controller u
 
 ---
 
-## 2. `rpi_olive_imu_node`
+## 2. `rpi_olive_imu_node` ("IMU Node" in the thesis)
 
 **Purpose:**  
 Reads and publishes data from connected Olive IMUs (one on the helmet and one on the handheld controller).  
@@ -127,7 +127,7 @@ Reads and publishes data from connected Olive IMUs (one on the helmet and one on
 
 ---
 
-## 3. `rpi_teleop_button_node`
+## 3. `rpi_teleop_button_node` ("Teleop Button Node" in the thesis)
 
 **Purpose:**  
 Handles physical button input on the Raspberry Pi controller for user interaction (e.g., enabling/disabling teleoperation).

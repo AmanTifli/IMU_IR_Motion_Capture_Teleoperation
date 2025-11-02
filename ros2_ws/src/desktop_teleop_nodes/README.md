@@ -26,7 +26,7 @@ Used for experiments and evaluation.
 
 ---
 
-### 2. `tf_sensor_publisher_node`
+### 2. `tf_sensor_publisher_node` ("TF Publisher Node" in the thesis)
 
 **Purpose:**  
 Publishes **TF transforms** between sensor frames and the robot/world frame.  
@@ -45,7 +45,7 @@ No explicit publishers; main functionality is within `tf2_ros` broadcasting and 
 
 ---
 
-### 3. `teleop_control_node`
+### 3. `teleop_control_node` ("Teleop Control Node" in the thesis)
 
 **Purpose:**  
 Translates user inputs (e.g., from VR controller or joystick) into **velocity commands** for robot teleoperation.  
