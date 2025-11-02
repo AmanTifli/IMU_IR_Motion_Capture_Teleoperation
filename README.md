@@ -112,8 +112,8 @@ sudo apt install ros-jazzy-sdformat-vendor ros-jazzy-sdformat-urdf
 
 2. In case the launch script gets stuck in `Waiting to receive robot state update`
 
-This is a known issue due to a strange race condition in the servo_node configuration provided by the `iiwa_ros2` project.
-In the large majority of cases the launch script provided in teleop_bringup will work, but sometimes `servo_node` can lock up due to unclean shutdown in an earlier run.
+This is a known issue due to a strange race condition in the `servo_node` configuration provided by the `iiwa_ros2` project.
+In the large majority of cases the launch script provided in `teleop_bringup` will work, but sometimes `servo_node` can lock up due to unclean shutdown in an earlier run.
 The best solution in this case is either to ensure all `servo_node` processes are killed or restarting the desktop computer, and then relaunching `desktop_teleop_nodes.launch.py`
 
 ## Run GUI
