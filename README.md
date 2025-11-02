@@ -99,7 +99,7 @@ ros2 launch teleop_bringup desktop_teleop_nodes.launch.py
 ```
 #### Troubleshooting:
 
-1. In case of an error:
+**1. In case of an error:**
 ```bash
 Failed to load library libsdformat_urdf_plugin.so:
 libsdformat14.so.14: cannot open shared object file: No such file or directory
@@ -110,7 +110,7 @@ Also install:
 sudo apt install ros-jazzy-sdformat-vendor ros-jazzy-sdformat-urdf
 ```
 
-2. In case the launch script gets stuck in `Waiting to receive robot state update`
+**2. In case the launch script gets stuck in `Waiting to receive robot state update`**
 
 This is a known issue due to a strange race condition in the `servo_node` configuration provided by the `iiwa_ros2` project.
 In the large majority of cases the launch script provided in `teleop_bringup` will work, but sometimes `servo_node` can lock up due to unclean shutdown in an earlier run.
