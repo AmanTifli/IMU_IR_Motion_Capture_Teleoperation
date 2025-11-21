@@ -9,6 +9,25 @@
 
 namespace teleop_tracking
 {
+/**
+ * @class FaesslerLedMotionEstimator
+ * @brief Implements monocular 6DoF pose estimation using LED markers based on Faessler et al. (2014).
+ *
+ * This class estimates the position and orientation of a rigid body equipped with LEDs
+ * observed by a single camera. The algorithm performs the following steps each frame:
+ *
+ * 1. Adaptive thresholding and contour extraction from the grayscale image.
+ * 2. Contour filtering based on circularity and brightness.
+ * 3. Correspondence estimation between 2D LED detections and 3D LED coordinates:
+ *    - Velocity-based prediction (if stable)
+ *    - Brute-force histogram voting (Faessler's method)
+ * 4. Pose recovery using `cv::solvePnP` and refinement via Levenberg–Marquardt.
+ * 5. Optional real-time debugging visualization with detected contours, axes, and IDs.
+ *
+ * It is designed to run in real-time and tolerate partial occlusions, variable illumination,
+ * and small detection errors. Detailed profiling metrics are available for performance analysis.
+ */
+
 struct Led3dCombo
 {
     std::array<std::size_t, 3> combinationIndices;
@@ -171,18 +190,106 @@ class FaesslerLedMotionEstimator
     std::optional<cv::Point2f> contourMean_ = std::nullopt;
 
   public:
+    /**
+     * @brief Constructs a Faessler LED motion estimator.
+     *
+     * Initializes calibration matrices, LED permutations, and histogram voting parameters
+     * required for 6DoF estimation.
+     *
+     * @param config Configuration parameters including LED layout, camera calibration file,
+     *        and adaptive threshold settings.
+     * @param logger ROS2 logger for diagnostic and debug output.
+     *
+     * @throws std::runtime_error if the calibration file cannot be opened or parsed.
+     */
     FaesslerLedMotionEstimator(const FaesslerConfig config, rclcpp::Logger logger);
+
+    /**
+     * @brief Destructor.
+     *
+     * cleans up OpenCV windows originally used for debugging.
+     *
+     * Potentially obsolete.
+     */
     ~FaesslerLedMotionEstimator();
+
+    /**
+     * @brief Processes a new video frame and updates the estimated 6DoF pose.
+     *
+     * This is the main entry point for tracking. It performs contour extraction, LED
+     * correspondence estimation, and pose recovery using the PnP algorithm.
+     *
+     * When `debugVisualizeEnable` is true, the function overlays debugging visualizations
+     * such as contours, LED indices, and axes on the frame.
+     *
+     * @param videoFrame The current RGB (BGR) camera frame.
+     * @param debugVisualizeEnable Whether to draw debug visualizations directly on the frame.
+     *
+     * @return A `TrackingResult` struct containing:
+     *         - `success`: Whether pose estimation succeeded this frame.
+     *         - `reprojectionErr`: Mean reprojection error for the estimated pose.
+     *         - `debugVideoFrame`: (Optional) visualization frame.
+     *         - `debugMaskFrame`: (Optional) thresholded binary mask.
+     */
     TrackingResult update(const cv::Mat &videoFrame, bool debugVisualizeEnable);
+
+    /**
+     * @brief Returns the most recent translation vector.
+     *
+     * The translation is expressed in the camera coordinate frame.
+     *
+     * @return A 3x1 `cv::Mat` containing the estimated translation (in world units, typically meters).
+     */
     const cv::Mat &getTranslation() const;
+
+    /**
+     * @brief Returns the most recent rotation vector.
+     *
+     * The rotation is expressed as a Rodrigues vector (axis-angle representation)
+     * describing the orientation of the LED rig relative to the camera.
+     *
+     * @return A 3x1 `cv::Mat` containing the rotation vector.
+     */
     const cv::Mat &getRotation() const;
+
+    /**
+     * @brief Returns the frame-to-frame translation delta.
+     *
+     * Represents the change in translation between the current and previous successful pose estimates.
+     *
+     * @return A 3x1 `cv::Mat` representing delta translation.
+     */
     const cv::Mat &getTranslationDelta() const;
+
+    /**
+     * @brief Returns the frame-to-frame rotation delta.
+     *
+     * Represents the change in rotation (in Rodrigues form) between the current and previous poses.
+     *
+     * @return A 3x1 `cv::Mat` representing delta rotation.
+     */
     const cv::Mat &getRotationDelta() const;
+
+    /**
+     * @brief Returns profiling metrics for the most recent update cycle.
+     *
+     * These include timestamps for each processing stage (mask generation, contour extraction,
+     * correspondence estimation, PnP solving), as well as flags indicating which methods
+     * were used (ROI search, velocity-based matching, brute-force matching).
+     *
+     * This is useful for debugging timing bottlenecks and analyzing runtime performance.
+     *
+     * @return A reference to a `ProfilingMetrics` struct containing detailed timing information.
+     */
     const ProfilingMetrics &getProfilingMetrics() const { return profilingMetrics_; }
 
   private:
     void loadCalibrationMatrices();
+
+    // This function only exists because there used to be two constructors and both call init.
+    // Should be safe to be refactored out but I dont want to change any of the code before handing in lol.
     void initialize();
+
     cv::Mat getBoundsMask(const cv::Mat &hsvFrame);
     double computeCachedAdaptiveThreshold(const cv::Mat &grayFrame, double minThresh, double maxThresh);
 

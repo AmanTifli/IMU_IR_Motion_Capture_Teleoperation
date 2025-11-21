@@ -292,7 +292,7 @@ class TfSensorPublisherNode : public rclcpp::Node
             Tco_ctl.transform.translation.z = teleopPose.pose.position.z;
             Tco_ctl.transform.rotation =
                 fuseControllerOrientation(teleopPose.pose.orientation, controllerOrientationBeta_);
-            tfBroadcaster_->sendTransform(t);
+            tfBroadcaster_->sendTransform(Tco_ctl);
 
             RCLCPP_INFO_ONCE(this->get_logger(), "Published frame %s with child %s", tfCameraOpticalFrameName_.c_str(),
                              tfControllerFrameName_.c_str());
